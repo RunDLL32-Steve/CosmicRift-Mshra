@@ -67,7 +67,7 @@ public sealed class PilotKillRewardsTests
     public void BountyBuysCashAndPoints_AndAssistsShareWithinThePointRadius()
     {
         // killer 100, victim 500: cash 75 + 500 + 10 = 585; points 0 + 500 + 10 = 510; killer bounty (int)(510 * 0.08f) = 40.
-        // Share (point block): (int)(510f / 1000 * 250) = 127; assist bounty (int)(510 * 0.02f) = 10. Cash share radius 0: no cash.
+        // Share (point block): (int)(510f / 1000 * 250) = 127; assist bounty (int)(510 * 0.02f) = 10, paid twice (20) because the pilot is only in the point radius (emulator quirk). Cash share radius 0: no cash.
         var mates = new[]
         {
             new KillWitness("near", new Vector2(1000 + 499, 2000)),
@@ -76,7 +76,19 @@ public sealed class PilotKillRewardsTests
         };
         var award = Rules().Calculate("k", 100, 500, new Vector2(1000, 2000), mates);
         Assert.Equal(new PilotKillPayout("k", 585, 0, 510, 40), award.Killer);
-        Assert.Equal([new PilotKillPayout("near", 0, 0, 127, 10)], award.Assists);
+        Assert.Equal([new PilotKillPayout("near", 0, 0, 127, 20)], award.Assists);
+    }
+
+    [Fact]
+    public void AssistBounty_IsPaidOnceInsideTheCashRadius_TwiceOutsideIt()
+    {
+        // Cash radius 100 (share 333): a mate 50 away is paid in the cash loop, so the point loop's bounty is the only one: once.
+        // A mate 400 away is only in the point radius: the bounty is added in the point loop and again in the last loop: twice.
+        var cfg = PinnedCfg.Replace("[Cash]\nShareRadius=0\nSharePercent=0", "[Cash]\nShareRadius=100\nSharePercent=333");
+        var rules = PilotKillRewards.From(OriginalCfg.Parse(cfg.Replace("\r", ""), "quirk.cfg"));
+        var award = rules.Calculate("k", 100, 500, Vector2.Zero, [new KillWitness("cash", new Vector2(50, 0)), new KillWitness("points", new Vector2(400, 0))]);
+        Assert.Equal(10, award.Assists.Single(a => a.PilotId == "cash").Bounty);
+        Assert.Equal(20, award.Assists.Single(a => a.PilotId == "points").Bounty);
     }
 
     [Fact]
@@ -126,7 +138,7 @@ public sealed class PilotKillRewardsTests
 
         var award = Rules().Resolve(roster, "a1", "b1", bounties, positions)!;
         Assert.Equal(new PilotKillPayout("a1", 585, 0, 510, 40), award.Killer);
-        Assert.Equal([new PilotKillPayout("a2", 0, 0, 127, 10)], award.Assists);
+        Assert.Equal([new PilotKillPayout("a2", 0, 0, 127, 20)], award.Assists);
 
         Assert.Null(Rules().Resolve(roster, "a1", "a2", bounties, positions)); // team kill pays nothing
         Assert.Null(Rules().Resolve(roster, "a1", "a1", bounties, positions));

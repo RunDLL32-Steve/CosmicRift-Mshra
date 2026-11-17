@@ -63,7 +63,7 @@ public sealed class PilotKillRewards(OriginalRewardBlock cash, OriginalRewardBlo
     /// <summary>
     /// Calculates the kill of an enemy-team victim. <paramref name="teammates"/> are the killer's team members other than the
     /// killer. Each one inside the cash, experience or point radius is an assist recipient: cash, experience and points come only
-    /// from the radius of their own block, and the assist bounty comes with the point radius (Rewards.cs:262, 310).
+    /// from the radius of their own block, and the assist bounty comes with the point radius, twice for a pilot outside the cash and experience radii (Rewards.cs:263, 304).
     /// </summary>
     public PilotKillAward Calculate(string killerId, int killerBounty, int victimBounty, Vector2 deathPoint, IEnumerable<KillWitness> teammates)
     {
@@ -84,7 +84,10 @@ public sealed class PilotKillRewards(OriginalRewardBlock cash, OriginalRewardBlo
             var inExp = InRange(deathPoint, mate.Position, Experience.ShareRadius);
             var inPoints = InRange(deathPoint, mate.Position, Points.ShareRadius);
             if (!inCash && !inExp && !inPoints) continue;
-            assists.Add(new PilotKillPayout(mate.PilotId, inCash ? cashShare : 0, inExp ? expShare : 0, inPoints ? pointsShare : 0, inPoints ? bountyShare : 0));
+            assists.Add(new PilotKillPayout(mate.PilotId, inCash ? cashShare : 0, inExp ? expShare : 0, inPoints ? pointsShare : 0,
+                // ORIGINAL quirk (Rewards.cs:263 and :304): the assist bounty is added in the point-radius loop and again in the last loop
+                // for a point-radius pilot the cash/experience loops did not already pay, so a pilot inside only the point radius gets it twice.
+                inPoints ? (inCash || inExp ? bountyShare : 2 * bountyShare) : 0));
         }
         return new PilotKillAward(killer, assists);
     }
