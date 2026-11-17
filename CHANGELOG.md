@@ -1,5 +1,10 @@
 # Changelog
 
+## Team spawns and respawns use the original warp groups — November 17, 2026
+
+-   A pilot who joins a team, and a ship that respawns after destruction, now appears at a random valid point of the team's original LIO warp rows (group 0) instead of one fixed point per team: a team-1 pilot lands in one of the four Northern Cross boxes. The server draws the choice from a seeded random source; the team assignment rule, the 20% credit penalty and the kept weapons and items are unchanged, and a ship saved on the map still resumes at its saved position on relaunch.
+-   `data/sectors/rogue_map.json` carries all 13 LIO warp rows (positions are the LIO value minus the 48 pixel offset). New reusable `WarpResolver` (the emulator's `Logic_Lio.Warp` algorithm) and `OriginalWarpField` reader for the later Free Trader and Hyper Jump features. RT-F052 stays open (native verification, stronghold choice).
+
 ## The hangar keeps working after a failed save — November 16, 2026
 
 -   Fixed: one failed profile write while flying (a periodic ship save, for example) left the save core refusing every later ship save until the game was relaunched. The Hangar and the ship picker then refused every ship change ("could not be saved (ProfileNotOpen)"), and the damage taken after the failure was never saved, so a relaunch brought back the older, healthier hull. A ship save that hits such a refusal now reads the profile back from disk once and saves the same condition again, so the next save after the disk recovers goes through and the hangar parks the ship exactly as it docked. Covered by `OwnedShipSessionTests.TheHangar_StillSwitchesAfterAFailedShipSave_AndParksTheLatestHull` (fails on main with `ProfileNotOpen`).

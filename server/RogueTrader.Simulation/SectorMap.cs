@@ -59,7 +59,8 @@ public sealed class SectorMap
 
     /// <param name="terrainRules">Safe-zone rules per terrain (16 entries); omitted means open space everywhere.</param>
     public SectorMap(int width, int height, byte[] tiles, IReadOnlyList<int> terrainPrizeExpireSeconds, int lioOffsetX = 0, int lioOffsetY = 0,
-        IReadOnlyList<TerrainRule>? terrainRules = null)
+        IReadOnlyList<TerrainRule>? terrainRules = null, IReadOnlyList<WarpFieldDefinition>? warpFields = null,
+        int initialEntryWarpGroup = 0, int respawnWarpGroup = 0)
     {
         ArgumentNullException.ThrowIfNull(tiles);
         ArgumentNullException.ThrowIfNull(terrainPrizeExpireSeconds);
@@ -79,7 +80,20 @@ public sealed class SectorMap
             throw new ArgumentException($"A map needs {TerrainCount} terrain rules.", nameof(terrainRules));
         _rules = terrainRules?.ToArray() ?? Enumerable.Repeat(TerrainRule.Open, TerrainCount).ToArray();
         LioOffset = new Vector2(lioOffsetX, lioOffsetY);
+        if (warpFields is not null && warpFields.Any(w => w is null)) throw new ArgumentException("Null warp field.", nameof(warpFields));
+        WarpFields = warpFields?.ToArray() ?? [];
+        InitialEntryWarpGroup = initialEntryWarpGroup;
+        RespawnWarpGroup = respawnWarpGroup;
     }
+
+    /// <summary>Every LIO warp row of the sector in file order (RT-F052); empty for a map without them. <see cref="WarpResolver"/> reads them.</summary>
+    public IReadOnlyList<WarpFieldDefinition> WarpFields { get; }
+
+    /// <summary>The warp group a pilot entering the sector is sent through (CFG [WarpGroup] InitialEntry; [Event] JoinTeam warp=).</summary>
+    public int InitialEntryWarpGroup { get; }
+
+    /// <summary>The warp group a destroyed ship is sent through (CFG [Event] KilledByEnemy / KilledByTeam warp=).</summary>
+    public int RespawnWarpGroup { get; }
 
     /// <summary>Width in tiles.</summary>
     public int Width { get; }
@@ -203,7 +217,8 @@ public sealed class SectorMap
         if (document.Tiles is null || document.TerrainPrizeExpireSeconds is null) throw new JsonException("Sector map needs tiles and terrain expiry.");
         var tiles = DecodeTiles(Convert.FromBase64String(document.Tiles), checked(document.Width * document.Height));
         return new SectorMap(document.Width, document.Height, tiles, document.TerrainPrizeExpireSeconds,
-            document.LioOffset?.X ?? 0, document.LioOffset?.Y ?? 0, document.TerrainRules);
+            document.LioOffset?.X ?? 0, document.LioOffset?.Y ?? 0, document.TerrainRules, document.WarpFields,
+            document.InitialEntryWarpGroup, document.RespawnWarpGroup);
     }
 
     /// <summary>
@@ -267,6 +282,9 @@ public sealed class SectorMap
         public Offset? LioOffset { get; set; }
         public int[]? TerrainPrizeExpireSeconds { get; set; }
         public TerrainRule[]? TerrainRules { get; set; }
+        public WarpFieldDefinition[]? WarpFields { get; set; }
+        public int InitialEntryWarpGroup { get; set; }
+        public int RespawnWarpGroup { get; set; }
         public string? Tiles { get; set; }
     }
 

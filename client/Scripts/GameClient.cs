@@ -617,7 +617,7 @@ public partial class GameClient : Node2D
     /// was saved, and requeues the rewards that were taken from it but not yet saved to the profile. Only a save folder with
     /// no sector file (or an unreadable one, which is quarantined) starts a fresh sector with a new sector instance id.
     /// </summary>
-    private WorldSimulation NewWorld(bool restoreSavedShip, bool loadSector)
+    private WorldSimulation NewWorld(bool restoreSavedShip, bool loadSector, bool afterDestruction = false)
     {
         // Give the outgoing world's unpaid kills and unsaved pickups one last try; whatever is still unsaved stays queued.
         CommitKills(force: true);
@@ -654,6 +654,16 @@ public partial class GameClient : Node2D
         // drawing random ids, so every acceptance run lays the field out the same way.
         var worldId = _smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(++_smokeWorlds);
         _worldInstanceId = worldId.ToString("N");
+        // A pilot entering the sector, or whose ship was destroyed, is placed by the original warp group (RT-F052), drawn by the
+        // server from the world id so a logged id replays it. A saved ship position is still restored below (ShipPlacement).
+        if (_map is not null && _team is { } warpTeam)
+        {
+            var warpRandom = new SeededWarpRandom(BitConverter.ToUInt64(worldId.ToByteArray(), 8) ^ 0x57415250UL);
+            var entry = afterDestruction
+                ? TeamEntry.Respawn(_playCatalog.Sector, _map, warpTeam.Index, 1, warpRandom)
+                : TeamEntry.Enter(_playCatalog.Sector, _map, warpTeam.Index, 1, warpRandom);
+            _playCatalog = new GameCatalog(_playCatalog.Ship, _playCatalog.Weapon, _playCatalog.Sector with { PlayerSpawn = entry });
+        }
         var minerals = _minerals?.ForWorld(BitConverter.ToUInt64(worldId.ToByteArray(), 0));
         // The hold is the saved inventory plus the pickups still owed to the profile.
         var hold = _pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()), _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId));
@@ -1003,7 +1013,7 @@ public partial class GameClient : Node2D
     {
         _pendingDestruction = null;
         _nextDestructionRetryTick = 0;
-        _world = NewWorld(restoreSavedShip: false, loadSector: false);
+        _world = NewWorld(restoreSavedShip: false, loadSector: false, afterDestruction: true);
         _view?.SetWorld(_world);
         SaveShip();
         Notice(message, warning: true);
