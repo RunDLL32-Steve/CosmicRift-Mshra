@@ -18,6 +18,7 @@ public sealed class StationPriceTable : IPriceSource
     private readonly Dictionary<(string Station, string Item), long> _sell = new();
     private readonly Dictionary<(string Station, string Upgrade), long> _upgrade = new();
     private readonly Dictionary<(string Station, string Repair), long> _repair = new();
+    private readonly Dictionary<(string Station, string Repair), string[]> _repairRemovals = new();
     private readonly Dictionary<(string Station, string Hull), long> _ship = new();
     private readonly Dictionary<(string Station, string Hull), IReadOnlyCollection<string>> _shipRequirement = new();
     private readonly Dictionary<(string Station, string Recipe), (string Input, string Output)> _refine = new();
@@ -124,6 +125,28 @@ public sealed class StationPriceTable : IPriceSource
     public bool TryGetRepairPrice(string stationId, string repairId, out long price) =>
         _repair.TryGetValue((stationId, repairId), out price);
 
+    public bool TryGetRepairRemovals(string stationId, string repairId, out IReadOnlyList<string> upgradeIds)
+    {
+        var found = _repairRemovals.TryGetValue((stationId, repairId), out var ids);
+        upgradeIds = found ? ids! : [];
+        return found;
+    }
+
+    /// <summary>Repairs that take an owned upgrade off instead of restoring hull (RT-F047 Remove Armor). Returns this table.</summary>
+    public StationPriceTable WithRepairRemovals(IEnumerable<(string RepairId, IReadOnlyList<string> UpgradeIds)> removals, IEnumerable<string>? at = null)
+    {
+        ArgumentNullException.ThrowIfNull(removals);
+        var batch = removals.ToArray();
+        foreach (var (repair, ids) in batch)
+            if (string.IsNullOrEmpty(repair) || ids is null || ids.Count == 0 || ids.Any(string.IsNullOrEmpty))
+                throw new ArgumentException($"Invalid repair removal for '{repair}'.", nameof(removals));
+        var stations = Stations(at);
+        foreach (var (repair, ids) in batch)
+            foreach (var station in stations)
+                _repairRemovals[(station, repair)] = ids.ToArray();
+        return this;
+    }
+
     public bool TryGetRefineRecipe(string stationId, string recipeId, out string inputItemId, out string outputItemId)
     {
         var found = _refine.TryGetValue((stationId, recipeId), out var recipe);
@@ -170,8 +193,8 @@ public sealed class StationPriceTable : IPriceSource
         AddPrices(prices, _ship, "ship", at);
 
     /// <summary>
-    /// Adds explicit repair prices. The original repair rows (ids 39/40/43) have buy 0 and no decoded cost (RT-F047), so no price
-    /// is ever derived from original data: every repair price here is authored and NEW/provisional.
+    /// Adds explicit repair prices. The Repair Dock prices come from the VEH id 407 product Cost (RT-F047); the station data says
+    /// which ones are original and which are NEW.
     /// </summary>
     public StationPriceTable WithRepairPrices(IEnumerable<(string RepairId, long Price)> prices, IEnumerable<string>? at = null) =>
         AddPrices(prices, _repair, "repair", at);

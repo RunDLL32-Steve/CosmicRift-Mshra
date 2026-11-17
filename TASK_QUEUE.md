@@ -34,6 +34,8 @@ Only after every earlier cloud-eligible row is claimed, merged or blocked. Apply
 
 -   RT-F043 (wreckage/drop lifecycle): a destroyed hull drops its original VEH f[68]/f[69] Wreckage where it died. IN REVIEW on `claude/project-thread-mddct7` (November 9, 2026); NWS row 338/340 quantities and spec/team-change order remain open.
 
+-   RT-F047 (Repair Docks): the original VEH 407 services (Repair 5 for 10, Repair 10 for 20, Remove Armor for 100, 1.5 s each) plus Steve's NEW Full Repair, CFG radius 250. IN REVIEW on `claude/project-thread-ypyib7-rt-f047`, stacked on RT-F045 (November 17, 2026). Native acceptance remains open.
+
 -   RT-F045 (Trading Posts): the original all-held/free/timed VEH 404 trades, CFG radius 250, one timed order at a time across refineries and posts. IN REVIEW on `claude/project-thread-ypyib7`, stacked on RT-F044 (November 17, 2026). Native acceptance remains open.
 
 -   RT-F044 (public refinery): both LIO refineries, plus the original all-held/free/timed refine with CFG radius 250 and one timed order at a time. IN REVIEW on `claude/project-thread-v252zd` (November 16, 2026). Native acceptance remains open.

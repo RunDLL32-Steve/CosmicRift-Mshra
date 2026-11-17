@@ -214,10 +214,19 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             readWorld().RestorePlayer(player.Position, player.Heading, player.Definition.Defense.MaximumHull - 20);
             var walletBefore = session.Profile!.Wallet;
             Press($"repair:{repair.Id}");
+            // The original 'Repair 5 Hull Points' takes Time 150 x 10 ms: nothing is charged or restored until it is delivered.
+            Require(session.RepairOrders.Count == 1 && session.Profile!.Wallet == walletBefore && FindAction($"repair:{repair.Id}").Disabled,
+                "A repair must wait its 1.5 s before it is charged, and the dock takes one repair at a time.");
+            for (var frame = 0; frame < 600 && session.RepairOrders.Count > 0; frame++) await nextPhysicsFrame();
+            Require(session.RepairOrders.Count == 0, "The repair must be delivered after its repair time.");
+            await nextPhysicsFrame();
+            Require(repair.Price == 10 && repair.HullPoints == 5, "The first Repair Dock service is the original 'Repair 5 Hull Points' for 10 credits.");
             Require(session.Profile!.Wallet == walletBefore - repair.Price, "A repair on a damaged ship must debit its price.");
             Require(Math.Abs(readWorld().Player.Hull - (player.Definition.Defense.MaximumHull - 20 + repair.HullPoints)) < 0.01f,
                 "The repair must restore its original amount of hull.");
-            // Full Repair: 500 credits back to a full hull (Steve, Nov 4 2026).
+            var removeArmor = station.Repairs.Single(r => r.RemovesUpgrade);
+            Require(FindAction($"repair:{removeArmor.Id}").Disabled, "Remove Armor must be disabled with no armour fitted.");
+            // Full Repair: 500 credits back to a full hull (Steve, Nov 4 2026); NEW and instant, the original dock does not sell it.
             var fullRepair = station.Repairs.Single(r => r.Name == "Full Repair");
             readWorld().RestorePlayer(player.Position, player.Heading, 1);
             walletBefore = session.Profile!.Wallet;
@@ -365,7 +374,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             await nextPhysicsFrame();
             Require(hud.CreditsText == $"CREDITS  {reopened.Wallet:N0}", "The HUD must show the reopened wallet.");
             GD.Print($"STATION SMOKE PASS: reload and reopen restored revision {reopened.Revision}, wallet {reopened.Wallet}, hull {ship.Hull:0} at ({ship.X:0}, {ship.Y:0}), {reopened.Upgrades.Count} upgrade(s)");
-            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post instant wreckage trade and timed refined-ore trade, Repair Dock repair guard, Cold Harbor store and hangar for the first pilot's team, upgrade effect, inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen verified.");
+            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post instant wreckage trade and timed refined-ore trade, Repair Dock timed original repair and guard, Cold Harbor store and hangar for the first pilot's team, upgrade effect, inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen verified.");
             return true;
         }
         catch (Exception exception)

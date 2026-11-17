@@ -28,8 +28,8 @@ public static class OriginalStationBuilder
     private const float DockRadius = 150;
     /// <summary>CFG [Event] FirstTimeInvSetup runs setcash=0; RPG f[38]=3499 (upstream name CashAdjustment) is the unproven alternative.</summary>
     private const long StartingWallet = 0;
-    /// <summary>Repair rows have raw buy 0 (no dock cost); price = 10 credits per raw amount point.</summary>
-    private const long RepairPricePerPoint = 10;
+    /// <summary>Steve's Full Repair price (Nov 4 2026); the original Repair Dock (VEH id 407) does not sell a Full Repair.</summary>
+    private const long FullRepairPrice = 500;
     /// <summary>The original repair that fills the hull (ITM id 43, raw amount 50 = every original hull's points).</summary>
     private const string FullRepairName = "Full Repair";
     /// <summary>Raw modifier f[42..44] read as thousandths of forward thrust / maximum speed / rotation speed.</summary>
@@ -37,11 +37,11 @@ public static class OriginalStationBuilder
 
     private static readonly string[] NewValueNotes =
     [
-        "Position: the main station is the Cold Harbor SpaceDock (LIO row 11, map 1936, 1696), whose terrain 10 is the original store zone; it sells upgrades and hulls and holds the hangar. Every other team's home store stands at the open store-zone (terrain 10) point nearest the centre of its LIO station-area row. Dock radius 150 map pixels at the stores and Repair Docks; the refineries and Trading Posts use the original CFG ComputerProduceRadius 250.",
+        "Position: the main station is the Cold Harbor SpaceDock (LIO row 11, map 1936, 1696), whose terrain 10 is the original store zone; it sells upgrades and hulls and holds the hangar. Every other team's home store stands at the open store-zone (terrain 10) point nearest the centre of its LIO station-area row. Dock radius 150 map pixels at the stores; the refineries, Trading Posts and Repair Docks use the original CFG ComputerProduceRadius 250.",
         "Services (Steve, November 4, 2026): goods and the Trading Outpost recipes trade only at the Trading Posts (LIO type 5 rows placing actor -404, VEH 404 Trading Outpost, terrain 15), and repairs are sold only at the Repair Docks (actor -407, VEH 407 Repair Dock, terrain 9). Upgrades and hulls sell at every team's home store (NEW: whether the original restricted a store to its team is unknown).",
         "Starting wallet 0 (follows CFG FirstTimeInvSetup setcash=0; RPG f[38]=3499 unproven alternative).",
         "Trading Posts (RT-F045): every recipe value is original (VEH id 404 ComputerProduct blocks read with the emulator's ArenaComputer rules: every unit held is handed in, one credit item per unit, free; Trade Tellerium and Trade Krandazite take Time 150 x 10 ms = 1.5 s, Wreckage and Alloy are instant; each credit item pays its ITM f[31] Cash, applied by Player.applyMultiItem), and the posts are used within CFG [Vehicle] ComputerProduceRadius=250. NEW, as at the refineries: the order is committed in one transaction when its time ends, and 'one timed order at a time' (ComputerProduceInParallel=0) is kept per pilot across the refineries and Trading Posts.",
-        "Repair raw f[33] amount read as hull points; price 10 credits per point (original buy is 0). Full Repair (500 credits, Steve's price) restores the whole hull.",
+        "Repair Docks (RT-F047): the services are the original VEH id 407 product blocks read with the emulator's ArenaComputer rules: 'Repair 5 Hull Points' (MultiItem 39 Minor Repair, f[33] Health 5) for Cost 10, 'Repair 10 Hull Points' (MultiItem 40 Major Repair, Health 10) for Cost 20, and 'Remove Armor' (UpgradeItem 41, which swaps the first armour held for the empty ArmorRemoveHack 42, emulator Player.applyUpgradeItem) for Cost 100, each taking Time 150 x 10 ms = 1.5 s, within CFG [Vehicle] ComputerProduceRadius=250. NEW: Health is read as hull points; Full Repair (ITM 43, 500 credits, Steve's price, instant) restores the whole hull although the original dock does not sell it; a hull repair at full hull and Remove Armor with no armour are refused and never charged; as at the refineries, the order is committed when its time ends and one timed order runs at a time per pilot.",
         "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
         "Collectible piles: placement (offsets from the station) and quantities.",
         "Refinery (RT-F044): both original refineries stand where LIO type 5 rows 13 'RefineryA' and 14 'RefineryB' place actor -400, and every recipe value is original (VEH id 400 ComputerProduct blocks, CFG [Vehicle] ComputerProduceRadius=250 and ComputerProduceInParallel=0, read with the emulator's ArenaComputer rules). NEW: the order is committed in one transaction when the refining time ends (the emulator takes the ore when the order is placed), so a lost order never loses or duplicates cargo; and 'one timed order at a time' is kept per pilot, because the emulator's single production line belongs to the whole arena.",
@@ -77,7 +77,7 @@ public static class OriginalStationBuilder
         var home = teams.FirstOrDefault(t => t.Index == OriginalMapBuilder.PilotTeam)?.Name;
         var produceRadius = OriginalCfg.LoadRogue(assetsRoot).Section("Vehicle").Int(ComputerProduceRadiusKey);
         var (refinery, moreRefineries) = Refineries(veh, lio, items, map, produceRadius);
-        return Build(items, OriginalTradingPost.FromRecords(veh, items), home ?? StationName(veh), refinery,
+        return Build(items, OriginalTradingPost.FromRecords(veh, items), home ?? StationName(veh), refinery, OriginalRepairDock.FromRecords(veh, items),
             OriginalShipBuilder.StationShips(OriginalHullCatalog.Load(assetsRoot), items), [.. moreRefineries, .. Outposts(veh, lio, map, teams, produceRadius)]);
     }
 
@@ -94,7 +94,7 @@ public static class OriginalStationBuilder
         foreach (var (actor, service, vehicle, prefix, radius) in new[]
                  {
                      (TradingPostActor, SiteServices.Trade, OriginalTradingPost.VehicleId, "trading_post", produceRadius),
-                     (RepairDockActor, SiteServices.Repair, RepairDockVehicleId, "repair_dock", DockRadius),
+                     (RepairDockActor, SiteServices.Repair, RepairDockVehicleId, "repair_dock", produceRadius),
                  })
         {
             var name = VehName(veh, vehicle);
@@ -162,7 +162,8 @@ public static class OriginalStationBuilder
     }
 
     public static StationDefinition Build(OriginalItemCatalog items, IReadOnlyList<OriginalTradeRecipe> recipes, string stationName,
-        RefineryDefinition? refinery = null, IReadOnlyList<StationShip>? ships = null, IReadOnlyList<ServiceSite>? outposts = null)
+        RefineryDefinition? refinery = null, IReadOnlyList<OriginalRepairService>? repairDock = null, IReadOnlyList<StationShip>? ships = null,
+        IReadOnlyList<ServiceSite>? outposts = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(recipes);
@@ -175,12 +176,21 @@ public static class OriginalStationBuilder
             InputQuantity = r.InputQuantity.Value,
             Cost = r.Cost.Value,
         }).ToList();
-        var repairs = OriginalEffectAmountRow.All(items).Select(r => new StationRepair(Key(r.Item.Id), r.Item.Name,
-            r.Amount.Value * RepairPricePerPoint, r.Amount.Value, $"ITM id {r.Item.Id} f[33]={r.Amount.Value}")
-        {
-            // Steve (Nov 4 2026): the repair costs 500 credits and fills the hull, including a legacy hull above the raw 50.
-            RestoresFullHull = r.Item.Name == FullRepairName,
-        }).ToList();
+        var repairs = (repairDock ?? []).Select(r => new StationRepair(Key(r.ProductId.Value), r.Name, r.Cost.Value, r.HullPoints,
+                r.RemovesItemIds.Count > 0
+                    ? $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 15 UpgradeItem '{r.Product.Name}', removes {string.Join("/", r.RemovesItemIds)} for {r.ReplacementItemId}), Cost {r.Cost.Value}, Time {r.Time.Value}"
+                    : $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 1 MultiItem '{r.Product.Name}' f[33] Health {r.HullPoints}), Cost {r.Cost.Value}, Time {r.Time.Value}")
+            {
+                Time = r.Time.Value,
+                RemovesUpgrades = r.RemovesItemIds.Count > 0 ? r.RemovesItemIds.Select(Key).ToList() : null,
+            })
+            // Steve (Nov 4 2026): the Full Repair costs 500 credits and fills the hull. NEW: the original dock does not sell it.
+            .Concat(OriginalEffectAmountRow.All(items).Where(r => r.Item.Name == FullRepairName).Select(r => new StationRepair(Key(r.Item.Id), r.Item.Name,
+                FullRepairPrice, r.Amount.Value, $"ITM id {r.Item.Id} f[33]={r.Amount.Value}; NEW: not a VEH id 407 product, price {FullRepairPrice} set by Steve")
+            {
+                RestoresFullHull = true,
+            }))
+            .ToList();
         var upgrades = OriginalUpgrade.All(items).Select(u => Upgrade(u.Item, u.Family))
             .Concat(OriginalArmor.All(items).Select(a => Upgrade(a.Item, OriginalArmor.ArmorCategory)))
             .ToList();
