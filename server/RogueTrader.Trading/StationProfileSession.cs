@@ -227,6 +227,43 @@ public sealed class StationProfileSession
                 new Dictionary<string, int>()), ct).ConfigureAwait(false);
     }
 
+    /// <summary>Stable transaction id for one pilot's payout from one pilot-versus-pilot kill: world instance, kill tick, victim and payee.</summary>
+    public static string PilotKillTransactionId(string worldInstanceId, long tick, string victimId, string payeeId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(worldInstanceId);
+        ArgumentException.ThrowIfNullOrEmpty(victimId);
+        ArgumentException.ThrowIfNullOrEmpty(payeeId);
+        ArgumentOutOfRangeException.ThrowIfNegative(tick);
+        return StableId("pilotkill", $"{worldInstanceId}-{tick.ToString(System.Globalization.CultureInfo.InvariantCulture)}-{victimId}-{payeeId}");
+    }
+
+    /// <summary>
+    /// The pilot's bounty now: the saved bounty, never below <c>[Bounty] Start</c> (a profile that never had one starts at it).
+    /// Set <see cref="PilotKillRewards"/> and pass <see cref="PilotKillRewards.CreatePersistenceOptions"/> to the constructor.
+    /// </summary>
+    public int PilotBounty => (int)Math.Min(int.MaxValue, Math.Max(Profile?.Bounty ?? 0, PilotRewards?.Bounty.Start ?? 0));
+
+    /// <summary>The emulator's player-kill reward rules (RT-F051); null when pilot kills are not rewarded in this session.</summary>
+    public PilotKillRewards? PilotRewards { get; init; }
+
+    /// <summary>
+    /// Pays this pilot's share of a kill (killer or assist) once: the cash and the bounty gain in one idempotent transaction whose
+    /// id is fixed by the world instance, kill tick, victim and payee. Returns null when the payout is empty. The payout is
+    /// computed once when the kill is decided (<see cref="PilotKillRewards.Resolve"/>) and a retry passes the same payout, so the
+    /// request fingerprint matches. Points and experience have no stored stat yet (not stored; the kill text shows them).
+    /// </summary>
+    public Task<TransactionResult?> GrantPilotKillPayoutAsync(string worldInstanceId, long tick, string victimId, PilotKillPayout payout, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(payout);
+        var profileId = RequireProfile();
+        if (payout.Cash <= 0 && payout.Bounty <= 0) return Task.FromResult<TransactionResult?>(null);
+        return GrantAsync();
+
+        async Task<TransactionResult?> GrantAsync() => await _processor.GrantRewardAsync(new TransactionContext(profileId, StationAccessVerified: false),
+            new GrantRewardRequest(PilotKillTransactionId(worldInstanceId, tick, victimId, payout.PilotId), profileId, $"pilotkill:{victimId}",
+                Math.Max(0, payout.Cash), new Dictionary<string, int>(), Math.Max(0, payout.Bounty)), ct).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Saves the ship's hull and position to the profile (last write wins; no wallet or cargo change), marked with the coordinate
     /// version it was flown in (<see cref="ShipCondition.MapPixels"/> on the full-size map, the default).

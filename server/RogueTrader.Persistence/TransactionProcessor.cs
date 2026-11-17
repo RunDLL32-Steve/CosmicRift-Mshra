@@ -128,12 +128,12 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         // Snapshot the caller's dictionary once: shape check, fingerprint and application then see the same items
         // even if the caller mutates its collection while the request waits for the profile lock.
         var items = SnapshotItems(r.Items);
-        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.SourceId) && r.Currency >= 0 && items is not null
-            && (r.Currency > 0 || items.Count > 0);
+        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.SourceId) && r.Currency >= 0 && r.BountyDelta >= 0 && items is not null
+            && (r.Currency > 0 || items.Count > 0 || r.BountyDelta > 0);
         if (shapeOk)
             foreach (var (item, qty) in items!)
                 if (!IdOk(item) || qty <= 0) { shapeOk = false; break; }
-        return ExecuteAsync(ctx, new Req(TransactionKind.GrantReward, r.TransactionId, r.ProfileId, r.SourceId, null, null, 0, r.Currency, items, shapeOk), ct);
+        return ExecuteAsync(ctx, new Req(TransactionKind.GrantReward, r.TransactionId, r.ProfileId, r.SourceId, null, null, 0, r.Currency, items, shapeOk, r.BountyDelta), ct);
     }
 
     public Task<TransactionResult> RecordConductAsync(TransactionContext ctx, RecordConductRequest r, CancellationToken ct = default)
@@ -247,7 +247,7 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
     // ---- Pipeline ------------------------------------------------------------------------------------------
 
     private sealed record Req(TransactionKind Kind, string? TransactionId, string? ProfileId, string? Place, string? ItemId,
-        string? UpgradeId, int Quantity, long Currency, IReadOnlyDictionary<string, int>? Items, bool ShapeOk)
+        string? UpgradeId, int Quantity, long Currency, IReadOnlyDictionary<string, int>? Items, bool ShapeOk, long BountyDelta = 0)
     {
         public bool NeedsStation => Kind is not (TransactionKind.GrantReward or TransactionKind.RecordConduct or TransactionKind.ShipDestroyed);
     }
@@ -446,6 +446,9 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                         deltas[item] = qty;
                         increases = true;
                     }
+                    if (q.BountyDelta > 0)
+                        bounty = Math.Min(_options.MaximumPilotBounty,
+                            checked(Math.Max(c.Bounty, _options.PilotBountyStart ?? 0) + q.BountyDelta));
                     break;
                 }
                 case TransactionKind.RecordConduct:
@@ -490,6 +493,8 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     foreach (var (item, held) in c.Inventory) deltas[item] = -held;
                     inventory.Clear();
                     ship = null;
+                    // RT-F051 (ORIGINAL, ScriptArena.cs:1000): a death resets the pilot's bounty to [Bounty] Start.
+                    if (_options.PilotBountyStart is { } bountyStart) bounty = bountyStart;
                     currencyDelta = -penalty;
                     walletAfter = c.Wallet - penalty;
                     break;
@@ -537,6 +542,8 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                 sb.Append(L(item)).Append('=').Append(qty.ToString(CultureInfo.InvariantCulture));
             }
         }
+        // Appended only when set, so every fingerprint recorded before the pilot bounty existed still matches its replay.
+        if (q.BountyDelta != 0) sb.Append("|bounty=").Append(q.BountyDelta.ToString(CultureInfo.InvariantCulture));
         return ProfileSerializer.Sha256Hex(sb.ToString());
     }
 }

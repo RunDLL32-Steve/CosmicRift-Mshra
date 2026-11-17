@@ -1,5 +1,11 @@
 # Changelog
 
+## Pilot kill rewards use the original formula — November 17, 2026
+
+-   Added the original kill-reward formula from the InfantryOnline emulator (`Rewards.cs` calculatePlayerKillRewards) with the pinned `rogue.cfg` [Cash], [Experience], [Point] and [Bounty] numbers: cash and points grow with the victim's and the killer's bounty, the killer's bounty rises, teammates within 500 units of the death share points and bounty, and team kills pay nothing. The float math and truncation order are the emulator's.
+-   Each pilot has a bounty that starts at the [Bounty] Start value, is capped at 30000, is saved with the profile (a relogin keeps it) and goes back to the start when the ship is destroyed. Kill cash and bounty are paid in one idempotent transaction, so a retry or replay pays once.
+-   Not wired yet: there is no pilot-versus-pilot combat in the simulation, so the formula waits for the multiplayer server. Practice targets still pay the flat 75 (NEW). Points and experience are computed but have no stat to store them.
+
 ## The hangar keeps working after a failed save — November 16, 2026
 
 -   Fixed: one failed profile write while flying (a periodic ship save, for example) left the save core refusing every later ship save until the game was relaunched. The Hangar and the ship picker then refused every ship change ("could not be saved (ProfileNotOpen)"), and the damage taken after the failure was never saved, so a relaunch brought back the older, healthier hull. A ship save that hits such a refusal now reads the profile back from disk once and saves the same condition again, so the next save after the disk recovers goes through and the hangar parks the ship exactly as it docked. Covered by `OwnedShipSessionTests.TheHangar_StillSwitchesAfterAFailedShipSave_AndParksTheLatestHull` (fails on main with `ProfileNotOpen`).
