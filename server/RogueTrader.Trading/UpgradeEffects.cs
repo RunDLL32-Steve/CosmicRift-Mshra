@@ -3,7 +3,7 @@ using RogueTrader.GameData;
 namespace RogueTrader.Trading;
 
 /// <summary>
-/// Applies owned upgrades to a ship definition (NEW/provisional; RT-F048 effects are undecoded). Upgrades sharing a held
+/// Applies owned upgrades to a ship definition (RT-F048: original UtilityItem fields, NEW unit readings listed per upgrade). Upgrades sharing a held
 /// category (raw ITM f[20]) occupy one slot, so only the highest-priced owned one per category is active. Fractions add to 1
 /// and multiply the base value; the result never drops below 10% of the base, hull bonuses add points, and armour protection adds type by type.
 /// </summary>
@@ -39,13 +39,13 @@ public static class UpgradeEffects
             MaximumSpeed = Scale(physics.MaximumSpeed, Sum(e => e.MaximumSpeed)),
             RotationSpeed = Scale(physics.RotationSpeed, Sum(e => e.RotationSpeed)),
         };
-        // The Shift boost scales with the same thrust and speed fractions, so an upgraded ship never boosts slower or weaker than
-        // it flies (review R1-2 on #120). Which upgrades the original applied to hyper only (AfterBurners) is RT-F048, still NEW.
+        // The Shift boost's top speed takes the original Vehicle Hyper Top Speed (f[43]), so the AfterBurners raise only the boost.
+        // Its thrust follows Vehicle Thrust (f[44]) like forward flight: the utility item has no separate hyper thrust (NEW).
         ShipHyper? Hyper(ShipHyper? hyper) => hyper is null ? null : hyper with
         {
             ForwardThrust = Scale(hyper.ForwardThrust, Sum(e => e.ForwardThrust)),
             ReverseThrust = Scale(hyper.ReverseThrust, Sum(e => e.ForwardThrust)),
-            MaximumSpeed = Scale(hyper.MaximumSpeed, Sum(e => e.MaximumSpeed)),
+            MaximumSpeed = Scale(hyper.MaximumSpeed, Sum(e => e.HyperMaximumSpeed)),
         };
         return ship with
         {
@@ -56,8 +56,10 @@ public static class UpgradeEffects
             Terrains = ship.Terrains?.Select(t => t with { Physics = Physics(t.Physics), Hyper = Hyper(t.Hyper) }).ToList(),
             Reactor = ship.Reactor with
             {
-                MaximumEnergy = Scale(ship.Reactor.MaximumEnergy, Sum(e => e.MaximumEnergy)),
-                EnergyRegenerationPerSecond = Scale(ship.Reactor.EnergyRegenerationPerSecond, Sum(e => e.EnergyRegeneration)),
+                // Original Extra Capacity and Recharge Rate add in the hull's own energy units (ITM f[33], f[34] / 10 per second).
+                MaximumEnergy = MathF.Max(Floor * ship.Reactor.MaximumEnergy, Scale(ship.Reactor.MaximumEnergy, Sum(e => e.MaximumEnergy)) + Sum(e => e.ExtraEnergy)),
+                EnergyRegenerationPerSecond = MathF.Max(Floor * ship.Reactor.EnergyRegenerationPerSecond,
+                    Scale(ship.Reactor.EnergyRegenerationPerSecond, Sum(e => e.EnergyRegeneration)) + Sum(e => e.ExtraEnergyPerSecond)),
             },
             Defense = ship.Defense with
             {

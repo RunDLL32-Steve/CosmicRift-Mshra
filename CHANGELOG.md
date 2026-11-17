@@ -1,5 +1,11 @@
 # Changelog
 
+## Upgrades do what their original descriptions say — November 17, 2026
+
+-   Engine, thruster and power mods now read the original item fields by their real names (InfantryOnline emulator UtilityItem layout): Vehicle Top Speed, Vehicle Hyper Top Speed, Vehicle Thrust, Vehicle Rotate, Extra Capacity and Recharge Rate. Before, the first three fields were read as thrust, top speed and rotation.
+-   What changes in play: TurboBoosters raise top speed and Shift boost top speed by 5% and no longer raise thrust. The AfterBurners only raise the boost's top speed. The Reaction Thrusters raise thrust and the Maneuver Thrusters raise turning. Capacitors add 150 to 400 energy, the Chargers add 10 or 20 energy per second, and boosters cost some recharge ("at an overall energy cost").
+-   RECONSTRUCTED: the speed, thrust and turning values are read as per mille of the hull value (50 = +5%), because the emulator stores these fields but never applies them. HyperDrive systems still have no effect, and slots and stacking are unchanged.
+
 ## The hangar keeps working after a failed save — November 16, 2026
 
 -   Fixed: one failed profile write while flying (a periodic ship save, for example) left the save core refusing every later ship save until the game was relaunched. The Hangar and the ship picker then refused every ship change ("could not be saved (ProfileNotOpen)"), and the damage taken after the failure was never saved, so a relaunch brought back the older, healthier hull. A ship save that hits such a refusal now reads the profile back from disk once and saves the same condition again, so the next save after the disk recovers goes through and the hangar parks the ship exactly as it docked. Covered by `OwnedShipSessionTests.TheHangar_StillSwitchesAfterAFailedShipSave_AndParksTheLatestHull` (fails on main with `ProfileNotOpen`).

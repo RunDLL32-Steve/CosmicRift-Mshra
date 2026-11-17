@@ -77,16 +77,22 @@ public sealed record StationShip(string HullId, string Name, long Price, string?
 }
 
 /// <summary>
-/// Provisional effect of one upgrade, as fractions of the base ship value (0.1 = +10%) except <see cref="MaximumHull"/>
-/// (hull points). See <see cref="StationUpgrade.EffectBasis"/> for where each number comes from.
+/// Effect of one upgrade, as fractions of the base ship value (0.1 = +10%) except <see cref="MaximumHull"/> (hull points),
+/// <see cref="ExtraEnergy"/> and <see cref="ExtraEnergyPerSecond"/> (energy units). See <see cref="StationUpgrade.EffectBasis"/> for where each number comes from.
 /// </summary>
 public sealed record UpgradeEffect
 {
     public float ForwardThrust { get; init; }
     public float MaximumSpeed { get; init; }
+    /// <summary>Fraction of the Shift boost's top speed (original Vehicle Hyper Top Speed, ITM f[43] per mille).</summary>
+    public float HyperMaximumSpeed { get; init; }
     public float RotationSpeed { get; init; }
     public float MaximumEnergy { get; init; }
     public float EnergyRegeneration { get; init; }
+    /// <summary>Energy capacity added, in the hull's own energy units (original Extra Capacity, ITM f[33]).</summary>
+    public float ExtraEnergy { get; init; }
+    /// <summary>Energy recharge added per second (original Recharge Rate, ITM f[34], in the hull's tenths per second).</summary>
+    public float ExtraEnergyPerSecond { get; init; }
     public float MaximumHull { get; init; }
     /// <summary>Protection against each hull damage type (armour, RT-F041); null for an upgrade that gives none.</summary>
     public RogueTrader.GameData.ShipArmor? Armor { get; init; }
