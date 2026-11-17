@@ -20,8 +20,13 @@ public static class FlightInput
         new("flight_reset", "Reset sector", [Key.R]),
         new("station_dock", "Dock at station", [Key.F]),
         new("original_content", "Original content viewer", [Key.F2]),
-        new(MapAction, "Sector map", [Key.M])
+        new(MapAction, "Sector map", [Key.M]),
+        // RT-F054 (NEW keys; the archived keys.txt names none): J / K were free. The server decides every jump.
+        new(HyperJumpAction, "Hyper Jump", [Key.J]),
+        new(HyperRecallAction, "Hyper Recall", [Key.K])
     ];
+    public const string HyperJumpAction = "hyper_jump";
+    public const string HyperRecallAction = "hyper_recall";
     /// <summary>Opens and closes the full-screen sector map (NEW).</summary>
     public const string MapAction = "sector_map";
     private const string SettingsPath = "user://controls.cfg";

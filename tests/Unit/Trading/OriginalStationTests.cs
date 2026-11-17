@@ -42,7 +42,8 @@ public sealed class OriginalStationTests
         Assert.Equal((5000L, 14), (boosters.Price, boosters.HeldCategory));
         Assert.Equal(new[] { 50, 50, 0 }, boosters.RawModifiers);
         Assert.Equal(new[] { -75, -75, -20 }, station.Upgrades.Single(u => u.Name == "Duraplas Armor").RawModifiers);
-        Assert.All(station.Upgrades.Where(u => u.Family == "HyperDrive Systems"), u => Assert.Equal(UpgradeEffect.None, u.Effect));
+        Assert.All(station.Upgrades.Where(u => u.Family == "HyperDrive Systems" && u.Effect.WarpAbility is null), u => Assert.Equal(UpgradeEffect.None, u.Effect));
+        Assert.Equal(new[] { "2011", "25", "31" }, station.Upgrades.Where(u => u.Effect.WarpAbility is not null).Select(u => u.Id).OrderBy(i => i, StringComparer.Ordinal));
         Assert.NotEmpty(station.NewValues);
     }
 }

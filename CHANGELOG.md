@@ -1,5 +1,10 @@
 # Changelog
 
+## HyperCore, Hyper Jump and Hyper Recall — November 17, 2026
+
+-   Buy a HyperCore (5,000), Hyper Jump (2,500) and Hyper Recall (2,500) at any home store; each is owned once, kept when the ship is destroyed and saved with the profile like the other upgrades. Press J to Hyper Jump or K to Hyper Recall (new keys, rebindable). The server checks that you own the system and the HyperCore, that the ship has full energy and is not in a terrain that forbids it, and that the delay since the last warp has passed; it then picks the landing itself. Hyper Jump lands on a random open point of the original RandomHyperJump box (15,000 x 15,000); Hyper Recall puts you back in your team's own warp box (the militia's SpaceDock side). The jump spends all the ship's energy, keeps its velocity, and is saved at the new position at once.
+-   NEW/provisional readings, listed in `HyperDrive`: the -2 in the item's per-terrain energy block means "needs and spends full energy" (the Warp-Start and Warp-Team descriptions say "Requires full energy"), f[54] fireDelay is a 0.5 s delay between warps and f[57] entryFireDelay a 10 s delay after the ship enters the world. Hyper Beacon, Controlled Hyper Jump, Hyper Gate, Portal, Warp-Start and Warp-Team stay open; no object of the pinned Rogue.lio carries relative id 10, so Recall has no buoy to home on and always uses the team's spawn group. RT-F054 stays open.
+
 ## Team spawns and respawns use the original warp groups — November 17, 2026
 
 -   A pilot who joins a team, and a ship that respawns after destruction, now appears at a random valid point of the team's original LIO warp rows (group 0) instead of one fixed point per team: a team-1 pilot lands in one of the four Northern Cross boxes. The server draws the choice from a seeded random source; the team assignment rule, the 20% credit penalty and the kept weapons and items are unchanged, and a ship saved on the map still resumes at its saved position on relaunch.

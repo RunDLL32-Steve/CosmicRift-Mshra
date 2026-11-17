@@ -380,11 +380,35 @@ public partial class GameClient : Node2D
             SetStationVisible(true);
             GetViewport().SetInputAsHandled();
         }
+        else if (!_paused && (input.IsActionPressed(FlightInput.HyperJumpAction) || input.IsActionPressed(FlightInput.HyperRecallAction)))
+        {
+            UseHyperDrive(input.IsActionPressed(FlightInput.HyperJumpAction) ? WarpAbility.JumpId : WarpAbility.RecallId);
+            GetViewport().SetInputAsHandled();
+        }
         else if (input.IsActionPressed("flight_reset"))
         {
             ResetSector();
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    // RT-F054: the server's own random source for hyperdrive landings; the client never chooses a destination.
+    private readonly SeededWarpRandom _hyperRandom = new((ulong)System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue) << 17 ^ (ulong)Time.GetTicksUsec());
+
+    /// <summary>
+    /// Asks the server to use an owned Hyper Jump / Hyper Recall (RT-F054). Ownership, HyperCore, energy, terrain, delay and the
+    /// destination are all decided in <see cref="HyperDrive"/>; the ship is saved at its new place at once, like any move.
+    /// </summary>
+    private void UseHyperDrive(string upgradeId)
+    {
+        if (_session?.Profile is not { } profile)
+        {
+            Notice("Hyperdrive needs a loaded profile.", warning: true);
+            return;
+        }
+        var result = HyperDrive.Use(_world, _stationDefinition, profile.Upgrades, upgradeId, _playCatalog.Sector, _team?.Index ?? 0, _hyperRandom);
+        Notice(result.Message, warning: !result.Succeeded);
+        if (result.Succeeded) SaveShip();
     }
 
     /// <summary>Keys the open sector map takes: its own key or Escape close it, +/- and PageUp/PageDown zoom, Home centres.

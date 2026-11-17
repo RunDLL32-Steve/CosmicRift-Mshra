@@ -1,6 +1,22 @@
 namespace RogueTrader.OriginalData;
 
 /// <summary>
+/// f[93] of a type-17 warp row, numbered as the emulator's <c>ItemInfo.WarpItem.WarpMode</c> (InfantryOnline bb97579,
+/// <c>dotnetcore/Assets/Itm/ItmInfo.WarpItem.cs</c>). In the pinned file Hyper Jump is 0, Controlled Hyper Jump 1, Hyper Gate 3,
+/// Hyper Beacon / Portal 5 and Hyper Recall / Warp-Start 6; the emulator's field layout reproduces every distinguishing value.
+/// </summary>
+public enum OriginalWarpItemMode
+{
+    RandomWarp = 0,
+    WarpTeam = 1,
+    WarpAnyone = 2,
+    SummonTeam = 3,
+    SummonAnyone = 4,
+    Portal = 5,
+    Lio = 6,
+}
+
+/// <summary>
 /// Raw view of one HyperCore / warp item row of ITM/Rogue_mp.itm for RT-F054 (data only). The rows are the single
 /// type-4 HyperCore (id 2011, 31 fields) and every type-17 row of the file (8 rows, 113 fields): the five
 /// "HyperDrive Systems" abilities (ids 25, 29, 30, 31, 33) plus the three base-warp rows of other categories
@@ -62,6 +78,35 @@ public sealed class OriginalWarpItem
     /// <summary>Raw ints at <see cref="DistinguishingIntFields"/> that exist in this record (all 36 for type 17; the first indexes below 31 for HyperCore).</summary>
     public IReadOnlyList<OriginalInt> DistinguishingInts =>
         DistinguishingIntFields.Where(i => i < Item.Record.FieldCount).Select(Item.Record.Int).ToList();
+
+    // ---- Named fields of a type-17 row (emulator ItmInfo.WarpItem.Load indexes; raw values, nothing scaled) ----------------
+    public const int UseAmmoIdField = 31, AmmoUsedPerShotField = 32, AmmoCapacityField = 33, RequiredItemField = 34,
+        RequiredItemAmountField = 35, EnergyCostTerrain0Field = 36, FireDelayField = 54, FireDelayOtherField = 55,
+        MaxFireDelayField = 56, EntryFireDelayField = 57, ReloadDelayAsynchronousField = 60, WarpModeField = 93,
+        WarpGroupField = 94, AreaEffectRadiusField = 96, AccuracyRadiusField = 97, PortalTimeField = 98;
+
+    public int UseAmmoId => Ability(UseAmmoIdField);
+    public int AmmoUsedPerShot => Ability(AmmoUsedPerShotField);
+    /// <summary>f[34]: the item that must be owned (HyperCore 2011 for the HyperDrive Systems rows; 0 = none).</summary>
+    public int RequiredItem => Ability(RequiredItemField);
+    public int RequiredItemAmount => Ability(RequiredItemAmountField);
+    /// <summary>f[54], in 10 ms units (the unit of the weapon fire delays, G10).</summary>
+    public int FireDelay => Ability(FireDelayField);
+    public int FireDelayOther => Ability(FireDelayOtherField);
+    public int MaxFireDelay => Ability(MaxFireDelayField);
+    public int EntryFireDelay => Ability(EntryFireDelayField);
+    public int ReloadDelayAsynchronous => Ability(ReloadDelayAsynchronousField);
+    public OriginalWarpItemMode WarpMode => (OriginalWarpItemMode)Ability(WarpModeField);
+    /// <summary>f[94]: the LIO warp group a Lio-mode (and, here, a random-mode) row warps into.</summary>
+    public int WarpGroup => Ability(WarpGroupField);
+    public int AreaEffectRadius => Ability(AreaEffectRadiusField);
+    public int AccuracyRadius => Ability(AccuracyRadiusField);
+    public int PortalTime => Ability(PortalTimeField);
+
+    /// <summary>The raw energyCostTerrain0..15 (f[36..51]); 16 values for a type-17 row, empty otherwise.</summary>
+    public IReadOnlyList<int> EnergyCostTerrain => IsAbility ? Item.Record.Ints(EnergyCostTerrain0Field, 16).Select(i => i.Value).ToList() : [];
+
+    private int Ability(int index) => IsAbility ? Item.Record.Int(index).Value : 0;
 
     public OriginalInt Int(int index) => Item.Record.Int(index);
     public string Text(int index) => Item.Record.Value(index);
