@@ -111,10 +111,7 @@ public partial class GameClient : Node2D
             // The local server holds this one pilot, who joins the sector and so the first team (Cold Harbor). A new ship, and
             // a ship respawned after its destruction, starts at the team's spawn.
             _teams = new TeamRoster(_shipCatalogs[_roster.StarterHullId].Sector.Teams);
-            _team = _teams.Join(LocalProfileId);
-            if (_team is { } team)
-                foreach (var (hullId, catalog) in _shipCatalogs.ToArray())
-                    _shipCatalogs[hullId] = new GameCatalog(catalog.Ship, catalog.Weapon, catalog.Sector with { PlayerSpawn = catalog.Sector.SpawnOf(team.Index) });
+            AssignTeam(_teams.Join(LocalProfileId));
             _catalog = _shipCatalogs[_roster.StarterHullId];
             var starterJson = ReadDefinition($"ships/{_roster.Ships.First(s => s.HullId == _roster.StarterHullId).Definition}");
             _practiceCatalog = GameCatalog.FromJson(starterJson, WeaponJsonFor(starterJson), practiceJson);
@@ -136,6 +133,8 @@ public partial class GameClient : Node2D
             }
             if (hullSpriteCheck) SeedHullSpriteCheckProfile();
             OpenProfile();
+            // A relogin keeps the hand-chosen team (RT-F053); no join event runs, so nothing is wiped or moved.
+            AssignTeam(TeamSwitch.Restore(_teams, LocalProfileId, _session?.Profile?.ChosenTeam));
             FlyActiveShip();
             _world = NewWorld(restoreSavedShip: true, loadSector: true);
             _originals = OriginalSpriteLibrary.LoadIfAvailable();
@@ -159,6 +158,8 @@ public partial class GameClient : Node2D
             _hud.QuitRequested += () => GetTree().Quit();
             _hud.OriginalContentRequested += () => SetInspectionVisible(true);
             _hud.ReloadProfileRequested += () => ReloadProfile();
+            _hud.FreeTradersTeam = FreeTradersTeam ?? -1;
+            _hud.JoinTeamRequested += team => SwitchTeam(team < 0 ? null : team);
             AddChild(_hud);
             _minimap = new MinimapView(_map, _view.Station, _view.Refinery, RadarLook.FromJson(ReadDefinition("ui/radar.json")),
                 OriginalUiArt.LoadIfAvailable()) { Outposts = _view.Outposts };
@@ -455,6 +456,84 @@ public partial class GameClient : Node2D
         _hud.SetMenuVisible(_paused);
     }
 
+    /// <summary>Makes <paramref name="team"/> the pilot's team and points every hull's spawn at it (the new world is then placed by the warp group).</summary>
+    private void AssignTeam(TeamDefinition? team)
+    {
+        _team = team;
+        if (team is null) return;
+        foreach (var (hullId, catalog) in _shipCatalogs.ToArray())
+            _shipCatalogs[hullId] = new GameCatalog(catalog.Ship, catalog.Weapon, catalog.Sector with { PlayerSpawn = catalog.Sector.SpawnOf(team.Index) });
+        if (_shipCatalogs.TryGetValue(ActiveHullId, out var active)) _catalog = active;
+    }
+
+    /// <summary>The Free Traders team number offered by the pause menu, or null when this sector has none.</summary>
+    public int? FreeTradersTeam => _teams.Teams.FirstOrDefault(t => !t.AutoBalanced)?.Index;
+
+    /// <summary>
+    /// Switches team by hand (RT-F053), validated by <see cref="TeamSwitch"/> the way the emulator's <c>?team</c> is: the ship must be on a
+    /// terrain that allows team changes and hold the minimum energy, and the team must have room. Joining wipes the hold's ore,
+    /// wreckage and deployables in the same save as the team (CFG [Event] ManualJoinTeam), refills the reactor and warps the ship
+    /// through warp group 0: a Free Trader lands in deep space. The hull is not repaired. <paramref name="team"/> null: back to the militia balance rule.
+    /// </summary>
+    public bool SwitchTeam(int? team)
+    {
+        if (_session?.Profile is null || _team is null)
+        {
+            Notice("Team changes need the saved profile; station services are offline.", warning: true);
+            return false;
+        }
+        if (_world.Player.IsDestroyed || _pendingDestruction is not null)
+        {
+            Notice("Refused: the ship's destruction must be saved first.", warning: true);
+            return false;
+        }
+        var terrainAllows = _map?.RuleAt(_world.Player.Position).TeamChangeEnabled ?? true;
+        var decision = TeamSwitch.Evaluate(_teams, LocalProfileId, team, _world.Player.Energy, terrainAllows);
+        if (!decision.Allowed || !decision.Changes)
+        {
+            Notice(decision.Allowed ? $"You are already on {decision.Target!.Name}." : TeamSwitchText(decision.Refusal, decision.Target), warning: decision.Allowed == false);
+            return false;
+        }
+        // Cargo picked up but not yet saved is saved first, so the wipe takes it and no late grant brings it back.
+        CommitPickups(force: true);
+        if (_pickups.Count > 0)
+        {
+            Notice("Refused: collected cargo is not saved yet; try again in a moment.", warning: true);
+            return false;
+        }
+        var outcome = Await(TeamSwitch.SwitchAsync(_teams, _session, LocalProfileId, team, _world.Player.Energy, terrainAllows));
+        if (!outcome.Succeeded)
+        {
+            Notice(TeamSwitchText(outcome.Refusal, outcome.Team) + (outcome.SaveReason != RejectionReason.None ? $" ({outcome.SaveReason})" : ""), warning: true);
+            if (outcome.SaveReason is RejectionReason.PersistenceFailed or RejectionReason.PersistenceConflict) ReloadProfile();
+            return false;
+        }
+        AssignTeam(outcome.Team);
+        // The ship keeps its hull (a switch is no repair); the new world places it through the team's warp group and fills the reactor.
+        var hull = _world.Player.Hull;
+        _world = NewWorld(restoreSavedShip: false, loadSector: false);
+        _world.RestorePlayer(_world.Player.Position, _world.Player.Heading, hull);
+        _view.SetWorld(_world);
+        _paused = false;
+        _hud.SetMenuVisible(false);
+        SaveShip();
+        ReconcileHold();
+        var lost = outcome.Wiped.Sum(w => w.Value);
+        Notice($"Joined {outcome.Team!.Name}." + (lost > 0 ? $" The join dropped {lost:N0} cargo unit{(lost == 1 ? "" : "s")} from your hold: {string.Join(", ", outcome.Wiped.Select(w => $"{w.Value} {_stationDefinition.NameOf(w.Key)}"))}." : ""));
+        return true;
+    }
+
+    private static string TeamSwitchText(TeamSwitchRefusal refusal, TeamDefinition? team) => refusal switch
+    {
+        TeamSwitchRefusal.Disabled => "Manual team switching is disabled.",
+        TeamSwitchRefusal.WrongTerrain => "Can't change team from this terrain; fly into a SpaceDock store zone first.",
+        TeamSwitchRefusal.NotEnoughEnergy => $"Cannot switch teams unless you have at least {TeamSwitch.MinimumEnergy} energy.",
+        TeamSwitchRefusal.TeamFull => team is null ? "Every station team is full." : $"{team.Name} is full.",
+        TeamSwitchRefusal.NotChoosable => "That team cannot be joined by hand.",
+        TeamSwitchRefusal.NotInSector => "You are not in the sector.",
+        _ => "The team change was not saved.",
+    };
+
     private void ResetSector()
     {
         // A destroyed ship respawns only through its saved destruction (20% of credits); a reset is never a free way round it.
@@ -533,6 +612,9 @@ public partial class GameClient : Node2D
         _repository = null;
         _sectorStore = null;
         OpenProfile();
+        // A relaunched process knows nothing of the old roster: it joins again and the profile's chosen team (Free Traders) is kept.
+        _teams = new TeamRoster(_teams.Teams);
+        AssignTeam(TeamSwitch.Restore(_teams, LocalProfileId, _session?.Profile?.ChosenTeam));
         FlyActiveShip();
         _world = NewWorld(restoreSavedShip: true, loadSector: true);
         _view.SetWorld(_world);

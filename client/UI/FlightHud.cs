@@ -14,6 +14,10 @@ public partial class FlightHud : CanvasLayer
     public event Action? QuitRequested;
     public event Action? OriginalContentRequested;
     public event Action? ReloadProfileRequested;
+    /// <summary>The pause menu asks to change team (RT-F053): a team number, or -1 for the militia balance rule. The server decides.</summary>
+    public event Action<int>? JoinTeamRequested;
+    /// <summary>The Free Traders team number the menu button asks for; set by the client from the sector's team list, -1 hides the button.</summary>
+    public int FreeTradersTeam { get; set; } = -1;
     private Label _credits = null!;
     private Label _cargo = null!;
     private Label _profileStatus = null!;
@@ -261,6 +265,18 @@ public partial class FlightHud : CanvasLayer
         reset.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         reset.Pressed += () => ResetRequested?.Invoke();
         actions.AddChild(reset);
+        var teams = new HBoxContainer();
+        column.AddChild(teams);
+        var freeTraders = Button("JOIN FREE TRADERS");
+        freeTraders.Name = "JoinFreeTraders";
+        freeTraders.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        freeTraders.Pressed += () => { if (FreeTradersTeam >= 0) JoinTeamRequested?.Invoke(FreeTradersTeam); };
+        teams.AddChild(freeTraders);
+        var militia = Button("JOIN A STATION TEAM");
+        militia.Name = "JoinStationTeam";
+        militia.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        militia.Pressed += () => JoinTeamRequested?.Invoke(-1);
+        teams.AddChild(militia);
         _profileStatus = Label("", 12, Muted);
         _profileStatus.Name = "ProfileStatus";
         _profileStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;

@@ -71,7 +71,7 @@ public sealed class StationProfileSessionTests
         foreach (var b in station.ServiceSites.Where(b => b != a))
             Assert.True(System.Numerics.Vector2.Distance(new(a.X, a.Y), new(b.X, b.Y)) > a.DockRadius + b.DockRadius, $"{a.Name} overlaps {b.Name}.");
         // Every team's home store is a store of this station.
-        foreach (var team in TestWorld.RogueCatalog().Sector.Teams)
+        foreach (var team in TestWorld.RogueCatalog().Sector.Teams.Where(t => t.HasHomeStation))
             Assert.Contains(station.SitesOffering(SiteServices.Store), s => s.StationId == team.HomeStationId);
     }
 

@@ -352,7 +352,24 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             await nextPhysicsFrame();
             Require(hud.CreditsText == $"CREDITS  {reopened.Wallet:N0}", "The HUD must show the reopened wallet.");
             GD.Print($"STATION SMOKE PASS: reload and reopen restored revision {reopened.Revision}, wallet {reopened.Wallet}, hull {ship.Hull:0} at ({ship.X:0}, {ship.Y:0}), {reopened.Upgrades.Count} upgrade(s)");
-            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post trade of wreckage and refined ore, Repair Dock repair guard, Cold Harbor store and hangar for the first pilot's team, upgrade effect, inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen verified.");
+
+            // RT-F053 Free Traders: the pause menu's join is checked by the server (store zone, energy), enters deep space, keeps the hull
+            // and survives a relaunch. Going back is refused in open deep space (CFG TeamChangeEnabled=0 on terrain 0).
+            var hullBeforeJoin = readWorld().Player.Hull;
+            Require(client.Team?.Name == "Cold Harbor" && client.FreeTradersTeam == 4, $"The pilot must start on Cold Harbor with Free Traders on offer, got {client.Team?.Name}.");
+            Require(client.SwitchTeam(client.FreeTradersTeam), $"Joining Free Traders from the Cold Harbor store zone must work: {hud.NoticeText}");
+            var deep = readWorld().Player.Position;
+            Require(client.Team?.Name == "Free Traders" && client.Session!.Profile!.ChosenTeam == 4
+                && deep.X > 11700 && deep.X < 21800 && deep.Y > 10800 && deep.Y < 20900 // the DeepSpaceWarpA box, 10000 x 10000 around (16784, 15840)
+                && Math.Abs(readWorld().Player.Hull - hullBeforeJoin) < 0.01f && !client.Paused,
+                $"A Free Trader must be saved on the profile, warped into the DeepSpaceWarpA box and keep its hull, got {client.Team?.Name} at {deep}.");
+            Require(!client.SwitchTeam(null) && client.Team?.Name == "Free Traders" && client.Session!.Profile!.ChosenTeam == 4,
+                "Leaving Free Traders in open deep space must be refused by the server (TeamChangeEnabled=0).");
+            client.ReopenProfileFromDisk();
+            Require(client.Team?.Name == "Free Traders" && Math.Abs(readWorld().Player.Position.X - deep.X) < 0.01f && Math.Abs(readWorld().Player.Position.Y - deep.Y) < 0.01f,
+                "A relaunch must keep the Free Traders team and the saved deep space position.");
+            GD.Print($"STATION SMOKE PASS: joined Free Traders from the store zone (server checked), warped to ({deep.X:0}, {deep.Y:0}) in deep space, leaving refused in open space, team kept across a relaunch");
+            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post trade of wreckage and refined ore, Repair Dock repair guard, Cold Harbor store and hangar for the first pilot's team, upgrade effect, inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen verified, Free Traders join into deep space kept across a relaunch.");
             return true;
         }
         catch (Exception exception)

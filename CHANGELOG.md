@@ -1,5 +1,11 @@
 # Changelog
 
+## Free Traders team and manual team switching — November 17, 2026
+
+-   The original fifth team, CFG `[TeamInfo4]` Free Traders (10 pilots, no station, no home store), is now in the team list. The pause menu has JOIN FREE TRADERS and JOIN A STATION TEAM. The server checks the switch the way the original `?team` command does: the ship must be in a SpaceDock store zone (CFG `TeamChangeEnabled`; open space, Repair Docks and Refineries refuse it), hold at least 500 energy (`TeamSwitchMinEnergy` 500000 / 1000), and the team must have room.
+-   Joining costs cargo, as in the original (`ManualJoinTeam` and `JoinTeam` wipe the hold): unrefined Tellerium, Iron Ore, Krandazite, Wreckage and any deployable are removed in the same save as the team. Refined ore and Alloy stay. The ship keeps its hull (no repair), its reactor refills, and it is warped through warp group 0, which puts a Free Trader at a random open point of the DeepSpaceWarpA box in deep space.
+-   Free Traders is never filled by the balance rule (first pilot Cold Harbor, then the emptiest station team). The chosen team is saved on the profile (profile format 8), so a relogin keeps it; nothing is wiped or moved on a relogin. Private numbered frequencies are not built yet.
+
 ## Team spawns and respawns use the original warp groups — November 17, 2026
 
 -   A pilot who joins a team, and a ship that respawns after destruction, now appears at a random valid point of the team's original LIO warp rows (group 0) instead of one fixed point per team: a team-1 pilot lands in one of the four Northern Cross boxes. The server draws the choice from a seeded random source; the team assignment rule, the 20% credit penalty and the kept weapons and items are unchanged, and a ship saved on the map still resumes at its saved position on relaunch.

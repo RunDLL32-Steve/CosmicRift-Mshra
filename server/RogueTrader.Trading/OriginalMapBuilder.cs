@@ -48,6 +48,14 @@ public static class OriginalMapBuilder
     /// <summary>The team the first pilot joins: CFG [TeamInfo0] Cold Harbor (Steve, November 4, 2026).</summary>
     public const int PilotTeam = 0;
 
+    /// <summary>
+    /// CFG [TeamInfo4] Free Traders (RT-F053): MaxPlayers 10, no station area and no SpecificTeam warp in LIO, so it enters and
+    /// respawns through the Unassigned escape of warp group 0 (DeepSpaceWarpA). Pilots join it only by choice.
+    /// </summary>
+    public const int FreeTradersTeam = 4;
+
+    private const int UnassignedMode = 1;
+
     /// <summary>CFG [Terrain10], the SpaceDock store zone around each team's station. Spawns and stores sit on it.</summary>
     public const int StoreZoneTerrain = 10;
 
@@ -107,10 +115,10 @@ public static class OriginalMapBuilder
             var entry = section.Find("PrizeExpire") ?? throw new OriginalDataException($"CFG [Terrain{t}] has no PrizeExpire.");
             expire[t] = section.Int("PrizeExpire");
             lines.Add(entry.LineNumber.ToString(CultureInfo.InvariantCulture));
-            rules[t] = new TerrainRule(Flag(section, "Safety"), Flag(section, "DeleteLiveWeapons"), section.Int("EnergyRate"));
+            rules[t] = TerrainRuleOf(section);
         }
         return new SectorMapDocument(MapId, "ORIGINAL+RECONSTRUCTED+NEW",
-            $"Derived by OriginalMapBuilder from pinned {OriginalLevel.LvlRogue.RelativePath} (version {level.Version}, {grid.Width} x {grid.Height} tiles, offset {level.OffsetX}, {level.OffsetY}) through the G6 reader, and {OriginalCfg.Rogue.RelativePath} [Terrain0..15] PrizeExpire (lines {string.Join(", ", lines)}), Safety, DeleteLiveWeapons and EnergyRate; regenerate, never hand-edit.",
+            $"Derived by OriginalMapBuilder from pinned {OriginalLevel.LvlRogue.RelativePath} (version {level.Version}, {grid.Width} x {grid.Height} tiles, offset {level.OffsetX}, {level.OffsetY}) through the G6 reader, and {OriginalCfg.Rogue.RelativePath} [Terrain0..15] PrizeExpire (lines {string.Join(", ", lines)}), Safety, DeleteLiveWeapons, EnergyRate and TeamChangeEnabled; regenerate, never hand-edit.",
             MapNewRules, grid.Width, grid.Height, SectorMap.TileSize, new SectorMapOffset(level.OffsetX * SectorMap.TileSize, level.OffsetY * SectorMap.TileSize),
             expire, rules, "rle-leb128-base64", blocked,
             terrainTiles.ToDictionary(p => p.Key.ToString(CultureInfo.InvariantCulture), p => p.Value),
@@ -133,12 +141,17 @@ public static class OriginalMapBuilder
         return document with
         {
             NewRules = rules,
+            Source = document.Source.Replace("Safety, DeleteLiveWeapons and EnergyRate;", "Safety, DeleteLiveWeapons, EnergyRate and TeamChangeEnabled;", StringComparison.Ordinal),
+            TerrainRules = Enumerable.Range(0, SectorMap.TerrainCount).Select(t => TerrainRuleOf(cfg.Section($"Terrain{t}"))).ToArray(),
             InitialEntryWarpGroup = cfg.Section("WarpGroup").Int("InitialEntry"),
             RespawnWarpGroup = RespawnGroup(cfg),
             WarpFields = warps.Select(w => new WarpFieldDefinition(w.Row, w.Name, w.X, w.Y, World(w.X), World(w.Y), w.Width, w.Height, w.RelativeId, w.HuntFrequency,
                 w.MinPlayerCount, w.MaxPlayerCount, w.MinPlayersInArea, w.MaxPlayersInArea, w.WarpGroup, (WarpFieldMode)(int)w.Mode, w.ModeParameter, w.SkillLogic)).ToArray(),
         };
     }
+
+    private static TerrainRule TerrainRuleOf(CfgSection section) =>
+        new(Flag(section, "Safety"), Flag(section, "DeleteLiveWeapons"), section.Int("EnergyRate"), Flag(section, "TeamChangeEnabled"));
 
     /// <summary>CFG [Event] KilledByEnemy and KilledByTeam both send a destroyed ship through one warp group (<c>reset,warp=0</c> on Rogue).</summary>
     private static int RespawnGroup(OriginalCfg cfg)
@@ -207,6 +220,25 @@ public static class OriginalMapBuilder
         }
         if (teams.Count == 0 || teams[0].Index != PilotTeam)
             throw new OriginalDataException($"CFG [WarpGroup] InitialEntry={initialEntryGroup} has no SpecificTeam warp for team {PilotTeam}.");
+        // Free Traders (RT-F053): CFG [TeamInfo4]. No station area, no home store and no SpecificTeam warp: the pilot enters through
+        // the Unassigned escape of the InitialEntry group (DeepSpaceWarpA). The spawn recorded is only the fallback (NEW: the open
+        // tile nearest the escape box centre); WarpResolver draws the real one.
+        var freeInfo = OriginalTeamInfo.Read(cfg, FreeTradersTeam);
+        if (freeInfo.Name != "Free Traders") throw new OriginalDataException($"CFG [TeamInfo{FreeTradersTeam}] is '{freeInfo.Name}', not Free Traders.");
+        var escape = lio.FirstOrDefault(r => r.FieldCount > FWarpModeParameter && r.Value(0) == WarpType.ToString(CultureInfo.InvariantCulture)
+                && r.Int(FWarpGroup).Value == initialEntryGroup && r.Int(FWarpMode).Value == UnassignedMode)
+            ?? throw new OriginalDataException($"CFG [WarpGroup] InitialEntry={initialEntryGroup} has no Unassigned warp for the Free Traders.");
+        var escapeSpawn = map.NearestOpen(new System.Numerics.Vector2(World(escape.Int(4).Value), World(escape.Int(5).Value)), escape.Int(6).Value / 2f, escape.Int(7).Value / 2f)
+            ?? throw new OriginalDataException($"LIO row {escape.RowNumber} has no open tile in its box.");
+        teams.Add(new TeamDefinition
+        {
+            Index = FreeTradersTeam,
+            Name = freeInfo.Name,
+            MaxPlayers = freeInfo.MaxPlayers,
+            Spawn = practice.PlayerSpawn with { X = escapeSpawn.X, Y = escapeSpawn.Y },
+            HomeStationId = null,
+            AutoBalanced = false,
+        });
         float dx = PracticeRangeX - practice.PlayerSpawn.X, dy = PracticeRangeY - practice.PlayerSpawn.Y;
         var spawns = string.Join("; ", sources.Select((s, i) => $"team {s.WarpModeParameter} {teams[i].Name}: LIO row {s.LioRow} '{s.Name}' ({s.X}, {s.Y}, box {s.Width} x {s.Height})"));
         var sector = practice with
@@ -224,6 +256,7 @@ public static class OriginalMapBuilder
                 $"Map: {MapId}.json, the pinned LVL/Rogue.lvl at map-pixel scale (1 world unit = 1 original pixel).",
                 $"Teams and spawns: the SpecificTeam warps of CFG [WarpGroup] InitialEntry={initialEntryGroup} ({spawns}), minus the LVL offset {LioOffsetPixels}; names and MaxPlayers from CFG [TeamInfoN]. The team spawn recorded here (NEW: the open store-zone (terrain 10) point nearest the centre of the team's first warp box) is only the fallback and the catalog's PlayerSpawn; a pilot who enters or respawns is placed by the warp group itself (WarpResolver over rogue_map.json WarpFields, RT-F052: a random valid row of the team, centre or an open random point in its box).",
                 $"NEW (Steve, November 4, 2026): the first pilot joins team {PilotTeam} ({teams[0].Name}); after that each pilot joins the team with the fewest pilots, ties going to the lower team (CFG [Arena] ForceEvenTeams=0: the original did not force even teams).",
+                $"Free Traders: CFG [TeamInfo{FreeTradersTeam}] Free Traders (MaxPlayers {freeInfo.MaxPlayers}) has no station area and no SpecificTeam warp, so it has no home store and enters and respawns through the Unassigned escape of warp group {initialEntryGroup}, LIO row {escape.RowNumber} '{escape.Value(3).Trim('"')}' (RT-F053). Its recorded spawn is only the fallback (NEW: the open tile nearest that box's centre). Pilots join it only by choice (autoBalanced=false), never through the balance rule.",
                 $"NEW: the practice targets and asteroids of first_contact.json, moved unchanged to ({PracticeRangeX}, {PracticeRangeY}) in open space east of Cold Harbor.",
             ],
         };

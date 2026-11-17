@@ -1,5 +1,6 @@
 using RogueTrader.GameData;
 using RogueTrader.Trading;
+using RogueTrader.Persistence;
 
 namespace RogueTrader.UnitTests.Trading;
 
@@ -35,10 +36,11 @@ public sealed class TeamRosterTests
     {
         var teams = Teams();
         var roster = new TeamRoster(teams);
-        var capacity = teams.Sum(t => t.MaxPlayers); // CFG MaxPlayers=10 each
+        var capacity = teams.Where(t => t.AutoBalanced).Sum(t => t.MaxPlayers); // CFG MaxPlayers=10 each; Free Traders is never auto-filled
         for (var i = 0; i < capacity; i++) Assert.NotNull(roster.Join($"p{i}"));
         Assert.Null(roster.Join("one-too-many"));
-        Assert.All(teams, t => Assert.Equal(t.MaxPlayers, roster.CountOf(t.Index)));
+        Assert.All(teams.Where(t => t.AutoBalanced), t => Assert.Equal(t.MaxPlayers, roster.CountOf(t.Index)));
+        Assert.Equal(0, roster.CountOf(OriginalMapBuilder.FreeTradersTeam));
         roster.Leave("p5");
         Assert.Equal(1, roster.Join("late")!.Index); // p5 was on team 1 (5 mod 4)
     }

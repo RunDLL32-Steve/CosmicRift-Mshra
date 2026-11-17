@@ -21,6 +21,8 @@ internal sealed class ProfileDocumentV1
     public long Bounty { get; set; }
     /// <summary>Schema 5. Absent in older payloads (neutral standing).</summary>
     public Dictionary<string, long>? Reputation { get; set; }
+    /// <summary>Schema 8. Absent in older payloads (the balanced militia rule).</summary>
+    public int? ChosenTeam { get; set; }
     /// <summary>Schema 6. Every owned hull with its parked condition (null: at spawn, full hull). Migration V5ToV6 always writes it.</summary>
     [JsonRequired] public Dictionary<string, ShipConditionDto?> OwnedShips { get; set; } = new(StringComparer.Ordinal);
 
@@ -111,6 +113,7 @@ internal sealed class ProfileDocumentV1
         NextLedgerSequence = p.NextLedgerSequence,
         Ship = ToDto(p.Ship),
         Bounty = p.Bounty,
+        ChosenTeam = p.ChosenTeam,
         Reputation = p.Reputation.Count > 0 ? new Dictionary<string, long>(p.Reputation, StringComparer.Ordinal) : null,
         OwnedShips = p.OwnedShips.ToDictionary(o => o.Key, o => ToDto(o.Value), StringComparer.Ordinal),
     };
@@ -176,6 +179,7 @@ internal sealed class ProfileDocumentV1
             NextLedgerSequence = NextLedgerSequence,
             Ship = Ship is { } s ? FromDto(s) : null,
             Bounty = Bounty,
+            ChosenTeam = ChosenTeam,
             Reputation = ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, Reputation ?? []),
             OwnedShips = owned.ToImmutable(),
         };

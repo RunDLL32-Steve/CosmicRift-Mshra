@@ -35,6 +35,7 @@ public static class ProfileInvariants
             if (p.ShipHullId is null && p.OwnedShips.Count > 0) errors.Add("The profile owns ships but none is active.");
         }
 
+        if (p.ChosenTeam is < 0) errors.Add($"ChosenTeam {p.ChosenTeam} is negative.");
         if (p.Bounty < 0) errors.Add($"Bounty {p.Bounty} is negative.");
         if (p.Reputation is null) errors.Add("Reputation is null.");
         else

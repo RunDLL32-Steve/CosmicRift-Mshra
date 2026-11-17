@@ -275,6 +275,14 @@ public sealed record TeamDefinition
     public SpawnDefinition Spawn { get; init; } = new();
     /// <summary>Station id of the team's home store (see the station data); null when it has none.</summary>
     public string? HomeStationId { get; init; }
+    /// <summary>
+    /// False for a team that pilots only join by choice (RT-F053: Free Traders). Steve's balance rule (first pilot Cold Harbor, then
+    /// the emptiest team) fills only teams where this is true. Defaults to true, so a team missing the key in older data is balanced.
+    /// </summary>
+    public bool AutoBalanced { get; init; } = true;
+    /// <summary>True when the team has a home station/store (CFG has a station for it); Free Traders have none (RT-F053).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasHomeStation => HomeStationId is not null;
 }
 
 public sealed record SpawnDefinition
