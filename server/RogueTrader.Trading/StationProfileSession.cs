@@ -248,7 +248,7 @@ public sealed class StationProfileSession
 
     /// <summary>
     /// Pays this pilot's share of a kill (killer or assist) once: the cash and the bounty gain in one idempotent transaction whose
-    /// id is fixed by the world instance, kill tick, victim and payee. Returns null when the payout is empty. The payout is
+    /// id is fixed by the world instance, kill tick, victim and payee. Returns null when the payout is empty, and an <see cref="RejectionReason.IdentityMismatch"/> refusal (nothing changed) when the payout names another pilot than the open profile. The payout is
     /// computed once when the kill is decided (<see cref="PilotKillRewards.Resolve"/>) and a retry passes the same payout, so the
     /// request fingerprint matches. Points and experience have no stored stat yet (not stored; the kill text shows them).
     /// </summary>
@@ -256,6 +256,11 @@ public sealed class StationProfileSession
     {
         ArgumentNullException.ThrowIfNull(payout);
         var profileId = RequireProfile();
+        // The payout names its recipient (PilotKillRewards.Resolve): refuse one calculated for another pilot before anything is built
+        // or credited, so B's share can never be applied to A's open profile (review R1-1, master 9.3 identity rule).
+        if (string.IsNullOrEmpty(payout.PilotId) || !string.Equals(payout.PilotId, profileId, StringComparison.Ordinal))
+            return Task.FromResult<TransactionResult?>(new TransactionResult(NewId(), TransactionStatus.Rejected, RejectionReason.IdentityMismatch, false, 0,
+                new Dictionary<string, int>(), null, Profile?.Wallet ?? 0, Profile?.Revision ?? -1));
         if (payout.Cash <= 0 && payout.Bounty <= 0) return Task.FromResult<TransactionResult?>(null);
         return GrantAsync();
 

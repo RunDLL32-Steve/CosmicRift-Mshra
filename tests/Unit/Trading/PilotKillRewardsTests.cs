@@ -189,6 +189,39 @@ public sealed class PilotKillRewardsTests
     }
 
     [Fact]
+    public async Task APayoutForAnotherPilot_IsRefused_AndEachMatchingPayoutAppliesOnceAndReplaysOnce()
+    {
+        var repo = new InMemoryProfileRepository();
+        var a = await OpenAsync(repo, "pilot-a");
+        var b = await OpenAsync(repo, "pilot-b");
+        var payoutA = new PilotKillPayout("pilot-a", 100, 0, 50, 30);
+        var payoutB = new PilotKillPayout("pilot-b", 40, 0, 20, 10);
+        var walletA = a.Profile!.Wallet;
+        var walletB = b.Profile!.Wallet;
+        var revisionA = a.Profile.Revision;
+        var bountyA = a.PilotBounty;
+
+        // B's payout handed to A's session (and an empty recipient) changes nothing.
+        var wrong = await a.GrantPilotKillPayoutAsync("w", 7, "v", payoutB);
+        Assert.Equal(TransactionStatus.Rejected, wrong!.Status);
+        Assert.Equal(RejectionReason.IdentityMismatch, wrong.Reason);
+        Assert.Equal(RejectionReason.IdentityMismatch, (await a.GrantPilotKillPayoutAsync("w", 7, "v", payoutB with { PilotId = "" }))!.Reason);
+        Assert.Equal(RejectionReason.IdentityMismatch, (await a.GrantPilotKillPayoutAsync("w", 7, "v", payoutB with { PilotId = "PILOT-A" }))!.Reason);
+        Assert.Equal(walletA, a.Profile.Wallet);
+        Assert.Equal(revisionA, a.Profile.Revision);
+        Assert.Equal(bountyA, a.PilotBounty);
+
+        // Each matching payout still applies once and replays once.
+        Assert.Equal(TransactionStatus.Applied, (await a.GrantPilotKillPayoutAsync("w", 7, "v", payoutA))!.Status);
+        Assert.True((await a.GrantPilotKillPayoutAsync("w", 7, "v", payoutA))!.IsReplay);
+        Assert.Equal(TransactionStatus.Applied, (await b.GrantPilotKillPayoutAsync("w", 7, "v", payoutB))!.Status);
+        Assert.True((await b.GrantPilotKillPayoutAsync("w", 7, "v", payoutB))!.IsReplay);
+        Assert.Equal(walletA + 100, a.Profile.Wallet);
+        Assert.Equal(bountyA + 30, a.PilotBounty);
+        Assert.Equal(walletB + 40, b.Profile!.Wallet);
+    }
+
+    [Fact]
     public async Task EmptyPayout_IsNotATransaction()
     {
         var session = await OpenAsync(new InMemoryProfileRepository());
