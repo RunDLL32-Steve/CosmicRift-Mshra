@@ -21,6 +21,8 @@ public enum TeamSwitchRefusal
     NotInSector,
     /// <summary>The save could not be written, so nothing changed.</summary>
     NotSaved,
+    /// <summary>The pilot asked for is not the profile the session has open (nothing was changed).</summary>
+    IdentityMismatch,
 }
 
 /// <summary>The checked outcome of a requested switch. <see cref="Changes"/> is false when the pilot already is on the target team.</summary>
@@ -88,20 +90,23 @@ public static class TeamSwitch
 
     /// <summary>
     /// The whole switch, server side: checks the rules, saves the chosen team and the hold wipe together (nothing changes when the
-    /// save fails), then moves the pilot on the roster. The caller then places the ship through <see cref="TeamEntry.Enter"/> and
+    /// save fails; <paramref name="destination"/>, the warp-resolved ship condition, is part of that save), then moves the pilot on the roster. The caller then places the ship through <see cref="TeamEntry.Enter"/> and
     /// fills its energy.
     /// </summary>
     public static async Task<TeamSwitchOutcome> SwitchAsync(TeamRoster roster, StationProfileSession session, string pilotId, int? choice,
-        float energy, bool terrainAllowsTeamChange, CancellationToken ct = default)
+        float energy, bool terrainAllowsTeamChange, ShipCondition? destination = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var decision = Evaluate(roster, pilotId, choice, energy, terrainAllowsTeamChange);
         var none = new Dictionary<string, int>();
+        // The session changes its own profile: the roster pilot must be that profile, or a request for B could wipe and save A.
+        if (!string.Equals(pilotId, session.ProfileId, StringComparison.Ordinal))
+            return new(TeamSwitchRefusal.IdentityMismatch, RejectionReason.IdentityMismatch, null, false, none);
+        var decision = Evaluate(roster, pilotId, choice, energy, terrainAllowsTeamChange);
         if (!decision.Allowed) return new(decision.Refusal, RejectionReason.None, decision.Target, false, none);
         if (!decision.Changes) return new(TeamSwitchRefusal.None, RejectionReason.None, decision.Target, false, none);
         var before = session.Profile?.Inventory;
         if (before is null) return new(TeamSwitchRefusal.NotSaved, RejectionReason.ProfileNotOpen, decision.Target, false, none);
-        var saved = await session.SelectTeamAsync(decision.Target!.AutoBalanced ? null : decision.Target.Index, ct).ConfigureAwait(false);
+        var saved = await session.SelectTeamAsync(decision.Target!.AutoBalanced ? null : decision.Target.Index, destination, ct).ConfigureAwait(false);
         if (!saved.Saved) return new(TeamSwitchRefusal.NotSaved, saved.Reason, decision.Target, false, none);
         if (decision.Target.AutoBalanced) roster.Rebalance(pilotId);
         else roster.MoveTo(pilotId, decision.Target.Index);

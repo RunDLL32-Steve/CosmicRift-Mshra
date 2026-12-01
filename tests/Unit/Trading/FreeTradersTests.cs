@@ -246,6 +246,109 @@ public sealed class FreeTradersTests
         Assert.Equal(0, TeamSwitch.Restore(new TeamRoster(Teams()), Pilot, third.Profile!.ChosenTeam)!.Index);
     }
 
+    private static ShipCondition DeepSpaceDestination(float hull)
+    {
+        var entry = TeamEntry.Enter(TestWorld.RogueCatalog().Sector, TestWorld.RogueMap, Free, 1, new SeededWarpRandom(7));
+        return new ShipCondition(hull, entry.X, entry.Y, entry.Heading);
+    }
+
+    [Fact]
+    public async Task ASwitchForAnotherPilotThanTheOpenProfile_IsRefused_AndChangesNothing()
+    {
+        const string Other = "other-pilot";
+        var repo = new InMemoryProfileRepository();
+        foreach (var (id, ore) in new[] { (Pilot, 7), (Other, 5) })
+        {
+            var seed = PlayerProfile.CreateNew(id, 0, "starter_interceptor") with { Inventory = ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, new Dictionary<string, int> { ["2003"] = ore }) };
+            Assert.Equal(ProfileSaveStatus.Saved, (await repo.CreateAsync(seed)).Status);
+        }
+        var a = new StationProfileSession(repo, LoadStation(), "starter_interceptor", TestCargo.Capacity);
+        var b = new StationProfileSession(repo, LoadStation(), "starter_interceptor", TestCargo.Capacity);
+        Assert.True((await a.OpenOrCreateAsync(Pilot)).Succeeded && (await b.OpenOrCreateAsync(Other)).Succeeded);
+        var roster = new TeamRoster(Teams());
+        roster.Join(Pilot);
+        roster.Join(Other);
+        var (aRev, bRev, aTeam, bTeam) = (a.Profile!.Revision, b.Profile!.Revision, roster.TeamOf(Pilot)!.Index, roster.TeamOf(Other)!.Index);
+
+        // A's session with B's pilot id, and B's session with A's: both refused before anything is evaluated or saved.
+        foreach (var (session, pilot) in new[] { (a, Other), (b, Pilot) })
+        {
+            var outcome = await TeamSwitch.SwitchAsync(roster, session, pilot, Free, 1000, true, DeepSpaceDestination(50));
+            Assert.Equal(TeamSwitchRefusal.IdentityMismatch, outcome.Refusal);
+            Assert.False(outcome.Succeeded || outcome.Changed);
+        }
+        Assert.Equal((aRev, 7, (int?)null, aTeam), (a.Profile!.Revision, a.Profile.Inventory["2003"], a.Profile.ChosenTeam, roster.TeamOf(Pilot)!.Index));
+        Assert.Equal((bRev, 5, (int?)null, bTeam), (b.Profile!.Revision, b.Profile.Inventory["2003"], b.Profile.ChosenTeam, roster.TeamOf(Other)!.Index));
+        Assert.Equal(a.Profile.Wallet, (await repo.LoadAsync(Pilot)).Profile!.Wallet);
+        Assert.Null((await repo.LoadAsync(Pilot)).Profile!.ChosenTeam);
+
+        // The matching request, and a retry of it, still work; B stays untouched.
+        Assert.True((await TeamSwitch.SwitchAsync(roster, a, Pilot, Free, 1000, true)).Changed);
+        Assert.True((await TeamSwitch.SwitchAsync(roster, a, Pilot, Free, 1000, true)).Succeeded);
+        Assert.Equal((Free, false), (a.Profile!.ChosenTeam, a.Profile.Inventory.ContainsKey("2003")));
+        Assert.Equal((bRev, 5, (int?)null, bTeam), (b.Profile!.Revision, b.Profile.Inventory["2003"], b.Profile.ChosenTeam, roster.TeamOf(Other)!.Index));
+    }
+
+    [Fact]
+    public async Task AFailedCombinedSave_ChangesNeitherTeamNorHoldNorPosition_AndARetryWipesOnce()
+    {
+        var inner = new InMemoryProfileRepository();
+        var repo = new RogueTrader.UnitTests.Persistence.FaultInjectingProfileRepository(inner);
+        var (session, _) = await OpenWithHoldAsync(new Dictionary<string, int> { ["2003"] = 7, ["2004"] = 5 }, repo);
+        Assert.True((await session.SaveShipAsync(61f, 3000, 4000, 1.5f)).Saved);
+        var before = session.Profile!;
+        var destination = DeepSpaceDestination(61f);
+        var roster = new TeamRoster(Teams());
+        roster.Join(Pilot);
+
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.FailBeforeWrite;
+        var failed = await TeamSwitch.SwitchAsync(roster, session, Pilot, Free, 1000, true, destination);
+        Assert.Equal(TeamSwitchRefusal.NotSaved, failed.Refusal);
+        Assert.Equal(0, roster.TeamOf(Pilot)!.Index);
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.None;
+        var disk = (await inner.LoadAsync(Pilot)).Profile!;
+        Assert.Equal((before.Revision, 7, (int?)null), (disk.Revision, disk.Inventory["2003"], disk.ChosenTeam));
+        Assert.Equal(before.Ship, disk.Ship); // still the old station position
+
+        // The player retries (the client reloads after a failed save): one wipe, team and destination together.
+        Assert.True((await session.ReloadAsync()).Succeeded);
+        Assert.True((await TeamSwitch.SwitchAsync(roster, session, Pilot, Free, 1000, true, destination)).Changed);
+        // Cargo collected afterwards survives a repeated press.
+        Assert.Equal(TransactionStatus.Applied, (await session.GrantPickupAsync("world", new CargoPickup(1, "pile", "2003", 4, 10))).Status);
+        Assert.True((await TeamSwitch.SwitchAsync(roster, session, Pilot, Free, 1000, true, destination)).Succeeded);
+        Assert.Equal(4, session.Profile!.Inventory["2003"]);
+
+        // Reopen: Free Traders, inside the DeepSpaceWarpA box, original hull, the wipe applied exactly once.
+        var (reopened, _) = await OpenWithHoldAsync(new Dictionary<string, int>(), inner);
+        var profile = reopened.Profile!;
+        Assert.Equal(Free, profile.ChosenTeam);
+        Assert.Equal((4, 5), (profile.Inventory["2003"], profile.Inventory["2004"]));
+        Assert.Equal(61f, profile.Ship!.Hull);
+        Assert.InRange(profile.Ship.X, 11700, 21800);
+        Assert.InRange(profile.Ship.Y, 10800, 20900);
+        Assert.Equal((destination.X, destination.Y), (profile.Ship.X, profile.Ship.Y));
+    }
+
+    [Fact]
+    public async Task ASaveThatLandedBeforeTheWriteThrew_IsNotWipedAgainOnRetry()
+    {
+        var inner = new InMemoryProfileRepository();
+        var repo = new RogueTrader.UnitTests.Persistence.FaultInjectingProfileRepository(inner);
+        var (session, _) = await OpenWithHoldAsync(new Dictionary<string, int> { ["2003"] = 7 }, repo);
+        var roster = new TeamRoster(Teams());
+        roster.Join(Pilot);
+        var destination = DeepSpaceDestination(80f);
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.ThrowAfterWrite;
+        Assert.Equal(TeamSwitchRefusal.NotSaved, (await TeamSwitch.SwitchAsync(roster, session, Pilot, Free, 1000, true, destination)).Refusal);
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.None;
+        // The disk holds the whole switch (never half of it); the player then mines and retries.
+        Assert.True((await session.ReloadAsync()).Succeeded);
+        Assert.Equal((Free, false, destination.X), (session.Profile!.ChosenTeam, session.Profile.Inventory.ContainsKey("2003"), session.Profile.Ship!.X));
+        Assert.Equal(TransactionStatus.Applied, (await session.GrantPickupAsync("world", new CargoPickup(1, "pile", "2003", 3, 10))).Status);
+        Assert.True((await TeamSwitch.SwitchAsync(roster, session, Pilot, Free, 1000, true, destination)).Succeeded);
+        Assert.Equal(3, session.Profile!.Inventory["2003"]);
+    }
+
     [Fact]
     public async Task AProfileWithAChosenTeam_RoundTripsThroughTheSavedFormat_AndOlderFilesReadAsBalanced()
     {

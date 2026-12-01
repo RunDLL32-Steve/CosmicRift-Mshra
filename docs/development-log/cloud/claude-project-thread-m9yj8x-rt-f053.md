@@ -11,7 +11,12 @@ Review status: review-pending
 -   Terrain flag: `TerrainRule.TeamChangeEnabled` (CFG [TerrainN] TeamChangeEnabled) in `data/sectors/rogue_map.json`, regenerated with RT_WRITE_DERIVED_MAP=1 (tiles unchanged).
 -   `TeamRoster`: the balance rule skips teams that are not AutoBalanced; `MoveTo`, `Rebalance`, `PreviewBalanced` added. Steve's rule (first pilot Cold Harbor, then emptiest) is unchanged.
 -   `TeamSwitch` (server/RogueTrader.Trading): `Evaluate` (rules), `SwitchAsync` (check, save team and wipe together, then move on the roster), `Restore` (relogin). `PlayerProfile.ChosenTeam` (schema 8, migration V7ToV8) and `TransactionProcessor.SelectTeamAsync` persist it; the same save removes the join event's hold items.
--   Client: pause menu buttons JOIN FREE TRADERS and JOIN A STATION TEAM (`FlightHud.JoinTeamRequested`) call `GameClient.SwitchTeam`, which commits pending pickups, calls the server check, rebuilds the world (warp through group 0 puts a Free Trader in DeepSpaceWarpA), keeps the hull and saves the ship. A relogin/relaunch restores the team.
+-   Client: pause menu buttons JOIN FREE TRADERS and JOIN A STATION TEAM (`FlightHud.JoinTeamRequested`) call `GameClient.SwitchTeam`, which commits pending pickups, calls the server check, rebuilds the world (warp through group 0 puts a Free Trader in DeepSpaceWarpA), keeps the hull. A relogin/relaunch restores the team.
+
+## Review fixes (PR #147)
+
+-   R1-2: `SwitchAsync` requires ordinal equality of the pilot id and `session.ProfileId` and refuses with `IdentityMismatch` (nothing evaluated, saved or moved). Test mixes two pilots/profiles both ways, then checks the matching request and a retry.
+-   R1-1: the client resolves the join warp first (`ResolveEntry`, same world id as the new world) and passes the destination `ShipCondition` (current hull, entry position) to `SwitchAsync`/`SelectTeamAsync`; team, hold wipe and position are one saved revision. The second `SaveShip()` is gone. A failed save reports the refusal and reloads, changing nothing; the change is keyed on the saved team, so a retry never wipes twice. Tests: failed save leaves team/hold/ship unchanged, retry then reopen gives Free Traders in the DeepSpaceWarpA box with the original hull and one wipe; a save that landed before the write threw is not repeated. Smoke segment checks the saved ship is already at the entry.
 
 ## Original evidence and NEW parts
 

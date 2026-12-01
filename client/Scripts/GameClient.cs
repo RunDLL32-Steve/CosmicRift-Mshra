@@ -501,7 +501,13 @@ public partial class GameClient : Node2D
             Notice("Refused: collected cargo is not saved yet; try again in a moment.", warning: true);
             return false;
         }
-        var outcome = Await(TeamSwitch.SwitchAsync(_teams, _session, LocalProfileId, team, _world.Player.Energy, terrainAllows));
+        // The join warp is resolved before anything is saved, and its ship condition (the hull as flown, the entry position) goes into the
+        // same save as the team and the hold wipe: either all three are saved or none, so a relaunch can never restore the new team at
+        // the old station position (review R1-1). The new world is then built with the same world id, so it places the ship at that spot.
+        var worldId = _smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(_smokeWorlds + 1);
+        var entry = ResolveEntry(worldId, decision.Target!.Index, afterDestruction: false);
+        var destination = new ShipCondition(_world.Player.Hull, entry.X, entry.Y, entry.Heading, ShipPlacement.CoordinateVersionFor(_map));
+        var outcome = Await(TeamSwitch.SwitchAsync(_teams, _session, LocalProfileId, team, _world.Player.Energy, terrainAllows, destination));
         if (!outcome.Succeeded)
         {
             Notice(TeamSwitchText(outcome.Refusal, outcome.Team) + (outcome.SaveReason != RejectionReason.None ? $" ({outcome.SaveReason})" : ""), warning: true);
@@ -511,12 +517,12 @@ public partial class GameClient : Node2D
         AssignTeam(outcome.Team);
         // The ship keeps its hull (a switch is no repair); the new world places it through the team's warp group and fills the reactor.
         var hull = _world.Player.Hull;
-        _world = NewWorld(restoreSavedShip: false, loadSector: false);
-        _world.RestorePlayer(_world.Player.Position, _world.Player.Heading, hull);
+        _world = NewWorld(restoreSavedShip: false, loadSector: false, presetWorldId: worldId);
+        _world.RestorePlayer(new System.Numerics.Vector2(destination.X, destination.Y), destination.Heading, hull);
         _view.SetWorld(_world);
         _paused = false;
         _hud.SetMenuVisible(false);
-        SaveShip();
+        SaveSector(); // the ship condition is already saved with the team
         ReconcileHold();
         var lost = outcome.Wiped.Sum(w => w.Value);
         Notice($"Joined {outcome.Team!.Name}." + (lost > 0 ? $" The join dropped {lost:N0} cargo unit{(lost == 1 ? "" : "s")} from your hold: {string.Join(", ", outcome.Wiped.Select(w => $"{w.Value} {_stationDefinition.NameOf(w.Key)}"))}." : ""));
@@ -531,6 +537,7 @@ public partial class GameClient : Node2D
         TeamSwitchRefusal.TeamFull => team is null ? "Every station team is full." : $"{team.Name} is full.",
         TeamSwitchRefusal.NotChoosable => "That team cannot be joined by hand.",
         TeamSwitchRefusal.NotInSector => "You are not in the sector.",
+        TeamSwitchRefusal.IdentityMismatch => "The team change was refused: it is not this pilot's profile.",
         _ => "The team change was not saved.",
     };
 
@@ -699,7 +706,7 @@ public partial class GameClient : Node2D
     /// was saved, and requeues the rewards that were taken from it but not yet saved to the profile. Only a save folder with
     /// no sector file (or an unreadable one, which is quarantined) starts a fresh sector with a new sector instance id.
     /// </summary>
-    private WorldSimulation NewWorld(bool restoreSavedShip, bool loadSector, bool afterDestruction = false)
+    private WorldSimulation NewWorld(bool restoreSavedShip, bool loadSector, bool afterDestruction = false, Guid? presetWorldId = null)
     {
         // Give the outgoing world's unpaid kills and unsaved pickups one last try; whatever is still unsaved stays queued.
         CommitKills(force: true);
@@ -734,16 +741,14 @@ public partial class GameClient : Node2D
         // The id also seeds the mineral placement of a fresh sector; a continued sector keeps its own random state. The salt
         // comes from the id's own bytes, so a logged world id replays its placement. Smoke runs number their worlds instead of
         // drawing random ids, so every acceptance run lays the field out the same way.
-        var worldId = _smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(++_smokeWorlds);
+        var worldId = presetWorldId ?? (_smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(++_smokeWorlds));
+        if (presetWorldId is not null && _smokeProfileRoot is not null) _smokeWorlds++;
         _worldInstanceId = worldId.ToString("N");
         // A pilot entering the sector, or whose ship was destroyed, is placed by the original warp group (RT-F052), drawn by the
         // server from the world id so a logged id replays it. A saved ship position is still restored below (ShipPlacement).
         if (_map is not null && _team is { } warpTeam)
         {
-            var warpRandom = new SeededWarpRandom(BitConverter.ToUInt64(worldId.ToByteArray(), 8) ^ 0x57415250UL);
-            var entry = afterDestruction
-                ? TeamEntry.Respawn(_playCatalog.Sector, _map, warpTeam.Index, 1, warpRandom)
-                : TeamEntry.Enter(_playCatalog.Sector, _map, warpTeam.Index, 1, warpRandom);
+            var entry = ResolveEntry(worldId, warpTeam.Index, afterDestruction);
             _playCatalog = new GameCatalog(_playCatalog.Ship, _playCatalog.Weapon, _playCatalog.Sector with { PlayerSpawn = entry });
         }
         var minerals = _minerals?.ForWorld(BitConverter.ToUInt64(worldId.ToByteArray(), 0));
@@ -762,6 +767,14 @@ public partial class GameClient : Node2D
             world.RestorePlayer(ShipPlacement.Position(ship, _map, world.Player.Position), ship.Heading, ship.Hull);
         }
         return world;
+    }
+
+    /// <summary>The server-drawn warp spawn for a pilot of <paramref name="team"/> in the world with this id (same draw for the same id).</summary>
+    private SpawnDefinition ResolveEntry(Guid worldId, int team, bool afterDestruction)
+    {
+        var sector = EffectiveCatalog().Sector;
+        var warpRandom = new SeededWarpRandom(BitConverter.ToUInt64(worldId.ToByteArray(), 8) ^ 0x57415250UL);
+        return afterDestruction ? TeamEntry.Respawn(sector, _map, team, 1, warpRandom) : TeamEntry.Enter(sector, _map, team, 1, warpRandom);
     }
 
     /// <summary>

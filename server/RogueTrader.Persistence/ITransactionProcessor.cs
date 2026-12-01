@@ -39,7 +39,8 @@ public interface ITransactionProcessor
     /// <summary>
     /// Records a hand-chosen team (RT-F053; null is the balanced militia rule) and removes every unit of <paramref name="wipedItemIds"/>
     /// from the hold in the same save (the original join event's WipeInv). Choosing the team the profile already has changes nothing,
-    /// so a retry or a double press never wipes twice. No ledger or idempotency entry; the state itself is the idempotency.
+    /// so a retry or a double press never wipes twice. When <paramref name="destination"/> is given, the join
+    /// warp's ship condition (hull as flown, entry position) is saved in the same revision, so the team, the wipe and the position are all or nothing. No ledger or idempotency entry; the state itself is the idempotency.
     /// </summary>
-    Task<ShipConditionResult> SelectTeamAsync(TransactionContext ctx, string profileId, int? team, IReadOnlyCollection<string> wipedItemIds, CancellationToken ct = default);
+    Task<ShipConditionResult> SelectTeamAsync(TransactionContext ctx, string profileId, int? team, IReadOnlyCollection<string> wipedItemIds, ShipCondition? destination = null, CancellationToken ct = default);
 }

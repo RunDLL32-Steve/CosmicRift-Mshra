@@ -363,6 +363,10 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 && deep.X > 11700 && deep.X < 21800 && deep.Y > 10800 && deep.Y < 20900 // the DeepSpaceWarpA box, 10000 x 10000 around (16784, 15840)
                 && Math.Abs(readWorld().Player.Hull - hullBeforeJoin) < 0.01f && !client.Paused,
                 $"A Free Trader must be saved on the profile, warped into the DeepSpaceWarpA box and keep its hull, got {client.Team?.Name} at {deep}.");
+            // The join saved team, hold wipe and the deep space position in one revision: the profile's ship is already there (no second save).
+            var joined = client.Session!.Profile!.Ship!;
+            Require(Math.Abs(joined.X - deep.X) < 0.01f && Math.Abs(joined.Y - deep.Y) < 0.01f && Math.Abs(joined.Hull - hullBeforeJoin) < 0.01f,
+                $"The saved ship must already be at the deep space entry with its hull, got ({joined.X:0}, {joined.Y:0}) hull {joined.Hull:0}.");
             Require(!client.SwitchTeam(null) && client.Team?.Name == "Free Traders" && client.Session!.Profile!.ChosenTeam == 4,
                 "Leaving Free Traders in open deep space must be refused by the server (TeamChangeEnabled=0).");
             client.ReopenProfileFromDisk();
