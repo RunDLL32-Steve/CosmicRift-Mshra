@@ -87,7 +87,7 @@ public sealed partial class WorldSimulation
         if (satellites is not null && satellites.Spawns.Count > 0)
         {
             _satellite = satellites.Satellite;
-            _satelliteSpawns = satellites.Spawns.Select(s => new SatelliteSpawnState(s)).ToArray();
+            _satelliteSpawns = satellites.Spawns.Select(s => new SatelliteSpawnState(s, satellites.KindOf(s))).ToArray();
             _satelliteRandom = satellites.Seed;
         }
     }
