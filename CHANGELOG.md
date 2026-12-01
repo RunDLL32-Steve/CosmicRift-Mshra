@@ -1,5 +1,14 @@
 # Changelog
 
+## The original Repair Dock services — November 17, 2026
+
+-   The Repair Docks now sell what the original dock sold (RT-F047). VEH id 407's three product blocks, read with the emulator's ComputerProduct layout, are "Repair 5 Hull Points" for 10 credits, "Repair 10 Hull Points" for 20 and "Remove Armor" for 100. Each takes Time 150, which is 1.5 s. The repairs make the type 1 MultiItems Minor Repair (39) and Major Repair (40), whose f[33] Health (5 and 10) is restored as hull points.
+-   Remove Armor is the type 15 UpgradeItem 41. Its (input, output) pairs swap the first armour you hold (ids 37, 38, 23, 5, 4, 24, 6, 13 and 16, all nine Hull Armor rows) for the empty ArmorRemoveHack 42 (emulator `Player.applyUpgradeItem`). It takes the armour off for 100 credits and leaves every other upgrade alone. With no armour fitted it is refused and nothing is charged.
+-   Full Repair (500 credits, Steve's Nov 4 price) is kept. It is NEW: the original dock does not sell it. It is instant.
+-   The prices replace the provisional 10 credits per hull point (50 and 100). All five Repair Docks take orders within CFG `ComputerProduceRadius=250`. A timed repair waits for any other timed order (refinery or Trading Post), and the dock runs one repair at a time.
+-   Nothing is charged until the repair is delivered. It then commits in one transaction, and an order lost to a relaunch costs nothing. The Repairs page shows each service's time, says which armour Remove Armor would take off, and reads WORKING while a repair runs.
+-   Core: `IPriceSource.TryGetRepairRemovals` and the Repair transaction can now remove one owned upgrade, which is recorded in the transaction's `UpgradeId`. `StationRepair` gains `time` and `removesUpgrades`. `data/stations/trading_outpost.json` is regenerated. Still open for RT-F047: native client acceptance and the repair presentation.
+
 ## The original Trading Post rules — November 17, 2026
 
 -   The Trading Posts now follow the original record (RT-F045). VEH id 404's four product blocks are read with the emulator's 14-field ComputerProduct layout, the same one the Refinery uses. Each block has Quantity -1, PlayerItemNeededQuantity -1 and Cost 0. A trade therefore hands in every unit of the good you hold, for one credit item per unit, for free. Each credit item is a type 1 MultiItem, and its f[31] Cash is paid per item: 55 for Refined Tellerium, 80 for Refined Krandazite, 300 for Wreckage and 20 for Alloy (emulator `Player.applyMultiItem`).

@@ -36,7 +36,11 @@ public sealed class OriginalStationTests
         Assert.Equal(items.Resources.Select(i => (i.Id.ToString(), i.Name, (long)i.Mass.Value)), station.Goods.Select(g => (g.Id, g.Name, g.UnitWeight)));
         Assert.All(station.Goods, g => Assert.Null(g.Buy)); // no original resource has a positive buy price
         Assert.Equal(new[] { ("2004", 55L), ("2006", 80L), ("2008", 300L), ("2020", 20L) }, station.Trades.Select(t => (t.InputItemId, t.CreditsPerUnit)));
-        Assert.Equal(new[] { ("39", 5f), ("40", 10f), ("43", 50f) }, station.Repairs.Select(r => (r.Id, r.HullPoints)));
+        // RT-F047: the three VEH id 407 products (Cost, Time 150) plus Steve's NEW Full Repair.
+        Assert.Equal(new[] { ("39", 5f, 10L, 150), ("40", 10f, 20L, 150), ("41", 0f, 100L, 150), ("43", 50f, 500L, 0) },
+            station.Repairs.Select(r => (r.Id, r.HullPoints, r.Price, r.Time)));
+        Assert.Equal(new[] { "37", "38", "23", "5", "4", "24", "6", "13", "16" }, station.Repair("41")!.RemovesUpgrades);
+        Assert.All(station.Repair("41")!.RemovesUpgrades!, id => Assert.Equal(OriginalArmor.ArmorCategory, station.Upgrades.Single(u => u.Id == id).Family));
         Assert.Equal(35, station.Upgrades.Count); // 26 RT-F048 family rows + 9 Hull Armor rows
         var boosters = station.Upgrades.Single(u => u.Name == "TurboBoosters");
         Assert.Equal((5000L, 14), (boosters.Price, boosters.HeldCategory));

@@ -171,7 +171,8 @@ public partial class GameClient : Node2D
             _stationScreen.RefineRequested += OrderRefine;
             _stationScreen.IsRefining = input => _session?.RefineOrders.Any(o => o.Recipe.InputItemId == input) ?? false;
             _stationScreen.UpgradeRequested += upgrade => StationTransaction(s => s.BuyUpgradeAsync(upgrade, PlayerX, PlayerY), $"Installed {_stationDefinition.NameOf(upgrade)}.");
-            _stationScreen.RepairRequested += repair => StationTransaction(s => s.RepairAsync(repair, PlayerX, PlayerY, _world.Player.Hull, _playCatalog.Ship.Defense.MaximumHull), null, repair);
+            _stationScreen.RepairRequested += OrderRepair;
+            _stationScreen.IsRepairing = () => _session?.RepairOrders.Count > 0;
             _stationScreen.BuyShipRequested += hull => StationTransaction(s => s.BuyShipAsync(hull, PlayerX, PlayerY),
                 $"Bought the {_stationDefinition.NameOf(hull)}. It waits in your hangar; fly it from the Hangar page.");
             _stationScreen.SwitchShipRequested += hull => SwitchShipInHangar(hull);
@@ -303,6 +304,7 @@ public partial class GameClient : Node2D
         _sectorMap.Update(_world);
         if (_session is { RefineOrderDue: true }) DeliverRefined();
         if (_session is { TradeOrderDue: true }) DeliverTraded();
+        if (_session is { RepairOrderDue: true }) DeliverRepaired();
         RefreshProfileViews();
         if (_noticeExpiresMs != 0 && Time.GetTicksMsec() >= _noticeExpiresMs)
         {
@@ -1082,6 +1084,32 @@ public partial class GameClient : Node2D
         RefreshProfileViews(rebuildStation: true);
     }
 
+    /// <summary>Places a Repair Dock order (RT-F047); it is delivered from _Process when due, so the hull is restored after 1.5 s.</summary>
+    private void OrderRepair(string repairId)
+    {
+        if (_session is null) return;
+        var refusal = _session.OrderRepair(repairId, PlayerX, PlayerY, _world.Player.Hull, _world.Player.Definition.Defense.MaximumHull);
+        if (refusal != RejectionReason.None)
+            _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
+        else if (!_session.RepairOrderDue)
+            _stationScreen.SetStatus($"{_stationDefinition.NameOf(repairId)}...");
+        DeliverRepaired();
+        RefreshProfileViews(rebuildStation: true);
+    }
+
+    /// <summary>Commits Repair Dock orders whose time has ended, whether or not the station screen is still open.</summary>
+    private void DeliverRepaired()
+    {
+        while (_session is { RepairOrderDue: true } session)
+        {
+            var delivered = Await(session.DeliverRepairedAsync());
+            if (delivered is not { } d) break;
+            var removed = d.Result.UpgradeId;
+            ShowTransaction(d.Result, removed is null ? null : $"{d.Order.Repair.Name}: {_stationDefinition.NameOf(removed)} removed.",
+                d.Order.Repair.RemovesUpgrade ? null : d.Order.Repair.Id);
+        }
+    }
+
     /// <summary>Commits Trading Post orders whose time has ended, whether or not the station screen is still open.</summary>
     private void DeliverTraded()
     {
@@ -1153,7 +1181,7 @@ public partial class GameClient : Node2D
         RejectionReason.ShipAlreadyOwned => "you already own that hull.",
         RejectionReason.ShipRequirementNotMet => "you need a hull of the same race first.",
         RejectionReason.SiteBusy => "the refinery or Trading Post is still working on an order.",
-        RejectionReason.NothingToRepair => "the hull is already at maximum (or the ship is destroyed); nothing was charged.",
+        RejectionReason.NothingToRepair => "nothing to repair: the hull is at maximum, the ship is destroyed or no armour is fitted; nothing was charged.",
         _ => reason.ToString(),
     };
 
