@@ -20,25 +20,43 @@ public static class FlightInput
         new("flight_reset", "Reset sector", [Key.R]),
         new("station_dock", "Dock at station", [Key.F]),
         new("original_content", "Original content viewer", [Key.F2]),
-        new(MapAction, "Sector map", [Key.M])
+        new(MapAction, "Sector map", [Key.M]),
+        // RT-F054 (NEW keys; the archived keys.txt names none): J / K were free. The server decides every jump.
+        new(HyperJumpAction, "Hyper Jump", [Key.J]),
+        new(HyperRecallAction, "Hyper Recall", [Key.K])
     ];
+    public const string HyperJumpAction = "hyper_jump";
+    public const string HyperRecallAction = "hyper_recall";
     /// <summary>Opens and closes the full-screen sector map (NEW).</summary>
     public const string MapAction = "sector_map";
     private const string SettingsPath = "user://controls.cfg";
 
+    /// <summary>
+    /// Restores the defaults, then the saved bindings. Actions the saved file already names keep their saved keys. Actions it does not
+    /// name (added after the file was written: RT-F054 Hyper Jump / Hyper Recall, the sector map; the same migration applies to the
+    /// strafe actions of PR #124) take only those default keys no other action uses, so an old forward=J or fire=K never shares a key with
+    /// a new action. A new action whose defaults are all taken ends unbound, and the migrated set is saved so an explicit unbound state
+    /// (an empty entry) is kept on every later load instead of getting its default back.
+    /// </summary>
     public static void Initialize()
     {
         RestoreDefaults(save: false);
         var settings = new ConfigFile();
         if (settings.Load(SettingsPath) != Error.Ok) return;
+        var migrated = new List<Binding>();
         foreach (var binding in Bindings)
         {
-            if (!settings.HasSectionKey("controls", binding.Action)) continue;
-            var keys = settings.GetValue("controls", binding.Action).AsString()
-                .Split(',').Select(text => long.TryParse(text, out var number) ? (Key)number : Key.None)
+            if (!settings.HasSectionKey("controls", binding.Action)) { migrated.Add(binding); continue; }
+            var text = settings.GetValue("controls", binding.Action).AsString();
+            var keys = text.Split(',').Select(part => long.TryParse(part, out var number) ? (Key)number : Key.None)
                 .Where(key => key != Key.None).ToArray();
-            if (keys.Length != 0) SetKeys(binding.Action, keys);
+            if (keys.Length != 0 || text.Trim().Length == 0) SetKeys(binding.Action, keys);
         }
+        if (migrated.Count == 0) return;
+        foreach (var binding in migrated) SetKeys(binding.Action, []);
+        foreach (var binding in migrated)
+            SetKeys(binding.Action, binding.Defaults.Where(key => !IsBound(key)));
+        Save();
     }
 
     public static ShipInput Capture() => new(

@@ -183,6 +183,25 @@ public sealed class WarpResolver
         return null;
     }
 
+    /// <summary>
+    /// A uniformly random open point in the box of a resolved warp, for warps that spread over their whole box (Hyper Jump, RT-F054).
+    /// The emulator sends the client the box and lets it pick the point; the server picks it here (NEW) so the client never chooses.
+    /// Up to <see cref="RandomAttempts"/> random points are tried; when none is open the resolved position is kept.
+    /// </summary>
+    public Vector2 ScatterInBox(WarpResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        int halfW = result.Field.Width / 2, halfH = result.Field.Height / 2;
+        for (var i = 0; i < RandomAttempts; i++)
+        {
+            var point = new Vector2(
+                _random.Next((int)MathF.Floor(result.Centre.X) - halfW, (int)MathF.Floor(result.Centre.X) + halfW),
+                _random.Next((int)MathF.Floor(result.Centre.Y) - halfH, (int)MathF.Floor(result.Centre.Y) + halfH));
+            if (!_map.IsBlocked(point)) return point;
+        }
+        return result.Position;
+    }
+
     private (Vector2 Position, int Attempts)? Place(WarpCandidate candidate)
     {
         var centre = candidate.Centre;

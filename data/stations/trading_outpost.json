@@ -9,7 +9,7 @@
     "Starting wallet 0 (follows CFG FirstTimeInvSetup setcash=0; RPG f[38]=3499 unproven alternative).",
     "Trading Outpost pays the credit item's raw f[31] value per input unit; recipe quantities and f+4 undecoded.",
     "Repair raw f[33] amount read as hull points; price 10 credits per point (original buy is 0). Full Repair (500 credits, Steve's price) restores the whole hull.",
-    "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
+    "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
     "Collectible piles: placement (offsets from the station) and quantities.",
     "Refinery: placed at LIO row 13 'RefineryA' (actor -400, LIO 10752, 624; map 10704, 576 after the LVL offset); the second refinery (row 14) is not placed yet; dock radius 150 map pixels; each recipe turns one input unit into one output unit for free (RT-F044 quantities, costs and f+4 undecoded)."
   ],
@@ -426,9 +426,10 @@
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
-        "maximumHull": 0
+        "maximumHull": 0,
+        "warpAbility": "HyperJump"
       },
-      "effectBasis": "None yet: hyperdrive abilities are not implemented"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
     },
     {
       "id": "2011",
@@ -443,9 +444,10 @@
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
-        "maximumHull": 0
+        "maximumHull": 0,
+        "warpAbility": "HyperCore"
       },
-      "effectBasis": "None yet: hyperdrive abilities are not implemented"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
     },
     {
       "id": "29",
@@ -494,9 +496,10 @@
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
-        "maximumHull": 0
+        "maximumHull": 0,
+        "warpAbility": "HyperRecall"
       },
-      "effectBasis": "None yet: hyperdrive abilities are not implemented"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
     },
     {
       "id": "33",
@@ -955,6 +958,66 @@
         }
       },
       "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+    }
+  ],
+  "warpAbilities": [
+    {
+      "upgradeId": "25",
+      "kind": "HyperJump",
+      "name": "Hyper Jump",
+      "warpMode": 0,
+      "warpGroup": 9,
+      "requiredItemId": "2011",
+      "requiredItemAmount": 1,
+      "energyCostTerrain": [
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2
+      ],
+      "fireDelay": 50,
+      "entryFireDelay": 1000
+    },
+    {
+      "upgradeId": "31",
+      "kind": "HyperRecall",
+      "name": "Hyper Recall",
+      "warpMode": 6,
+      "warpGroup": 10,
+      "requiredItemId": "2011",
+      "requiredItemAmount": 1,
+      "energyCostTerrain": [
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2,
+        -2
+      ],
+      "fireDelay": 50,
+      "entryFireDelay": 1000
     }
   ],
   "ships": [

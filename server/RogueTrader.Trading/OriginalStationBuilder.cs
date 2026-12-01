@@ -42,7 +42,7 @@ public static class OriginalStationBuilder
         "Starting wallet 0 (follows CFG FirstTimeInvSetup setcash=0; RPG f[38]=3499 unproven alternative).",
         "Trading Outpost pays the credit item's raw f[31] value per input unit; recipe quantities and f+4 undecoded.",
         "Repair raw f[33] amount read as hull points; price 10 credits per point (original buy is 0). Full Repair (500 credits, Steve's price) restores the whole hull.",
-        "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
+        "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
         "Collectible piles: placement (offsets from the station) and quantities.",
         "Refinery: placed at LIO row 13 'RefineryA' (actor -400, LIO 10752, 624; map 10704, 576 after the LVL offset); the second refinery (row 14) is not placed yet; dock radius 150 map pixels; each recipe turns one input unit into one output unit for free (RT-F044 quantities, costs and f+4 undecoded).",
     ];
@@ -168,6 +168,7 @@ public static class OriginalStationBuilder
             Trades = trades,
             Repairs = repairs,
             Upgrades = upgrades,
+            WarpAbilities = WarpAbilities(items),
             Collectibles =
             [
                 // 100 pixels straight ahead of the Cold Harbor spawn (1888, 1728), inside the bay and the dock radius.
@@ -180,6 +181,20 @@ public static class OriginalStationBuilder
             Outposts = outposts ?? [],
         };
     }
+
+    private static string? AbilityKindOf(int id) => id switch
+    {
+        OriginalWarpItem.HyperCoreId => WarpAbility.CoreKind,
+        25 => WarpAbility.JumpKind,
+        31 => WarpAbility.RecallKind,
+        _ => null,
+    };
+
+    /// <summary>The Hyper Jump and Hyper Recall abilities from their ITM rows (RT-F054); the HyperCore is their requirement, not an ability.</summary>
+    private static List<WarpAbility> WarpAbilities(OriginalItemCatalog items) => OriginalWarpItems.Resolve(items)
+        .Where(w => w.IsAbility && AbilityKindOf(w.Item.Id) is WarpAbility.JumpKind or WarpAbility.RecallKind)
+        .Select(w => new WarpAbility(Key(w.Item.Id), AbilityKindOf(w.Item.Id)!, w.Item.Name, (int)w.WarpMode, w.WarpGroup,
+            Key(w.RequiredItem), w.RequiredItemAmount, w.EnergyCostTerrain, w.FireDelay, w.EntryFireDelay)).ToList();
 
     private static StationUpgrade Upgrade(OriginalItem item, string family)
     {
@@ -219,6 +234,9 @@ public static class OriginalStationBuilder
                 return regen
                     ? (fromBlock with { EnergyRegeneration = 0.25f * tier }, "NEW tier rule: +25/50/75% energy regeneration (raw block is zero)")
                     : (fromBlock with { MaximumEnergy = 0.25f * tier }, "NEW tier rule: +25/50/75% maximum energy (raw block is zero)");
+            case "HyperDrive Systems" when AbilityKindOf(item.Id) is { } kind:
+                return (UpgradeEffect.None with { WarpAbility = kind },
+                    "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot");
             case "HyperDrive Systems":
                 return (UpgradeEffect.None, "None yet: hyperdrive abilities are not implemented");
             default:
