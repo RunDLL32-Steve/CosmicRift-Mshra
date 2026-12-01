@@ -38,6 +38,8 @@ Otherwise no active rows: C1 is merged; C7 scoped library acceptance is verified
 
 In progress (claim by branch `claude/project-thread-n1dvi7`, November 9, 2026, stacked on the meteor shower branch of PR 130): station defense satellites, RT-F278 GunSat (VEH 410) with its PirateStationCannon RT-F168 (ITM 1038) at the twelve team-owned LIO hide rows RT-F351 to RT-F362. Destruction drops stay with the RT-F043 claim.
 
+In progress (claim by branch `claude/project-thread-gh5bol`, December 1, 2026, stacked on the defense satellite branch of PR 136): RT-F059 Null Death Orb (VEH 401) and Null Kill Station (VEH 405) at LIO rows 19 and 23, with their DeathOrbCannon (ITM 1014) and DeathRay (ITM 1037). Null Wreckage and drops stay open.
+
 ## Completed queue history (not active work)
 
 -   C7 — scoped motion prediction/reconciliation acceptance verified; [PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117) awaits independent current-head review and merge gates. [Evidence](docs/development-log/2026-11-03-c7-publication.md). Master M3 remains open.

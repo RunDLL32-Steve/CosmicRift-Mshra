@@ -50,6 +50,7 @@ public partial class GameClient : Node2D
     private int _showersSeen;
     private DefenseSatelliteCatalog? _satellites;
     private int _satelliteKillsSeen;
+    private int _satelliteAnnouncementsSeen;
     /// <summary>The site the station screen was opened at (main station, refinery, Trading Post, Repair Dock or team store).</summary>
     private ServiceSite? _dockedSite;
     /// <summary>The team this pilot joined (Steve, Nov 4 2026: the first pilot joins Cold Harbor, then teams take turns).</summary>
@@ -284,6 +285,7 @@ public partial class GameClient : Node2D
                 _view.InputState = input;
                 AnnounceMeteorShowers();
                 AnnounceSatelliteKills();
+                AnnounceDefenseStructures();
                 CommitPickups();
                 CommitKills();
                 CommitDestruction();
@@ -669,6 +671,7 @@ public partial class GameClient : Node2D
         _showersSeen = 0;
         var satellites = _satellites?.ForWorld(BitConverter.ToUInt64(worldId.ToByteArray(), 4));
         _satelliteKillsSeen = 0;
+        _satelliteAnnouncementsSeen = 0;
         // The hold is the saved inventory plus the pickups still owed to the profile.
         var hold = _pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()), _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId));
         var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map, meteors: meteors, satellites: satellites)
@@ -741,9 +744,21 @@ public partial class GameClient : Node2D
         for (; _satelliteKillsSeen < _world.DefenseSatelliteKills.Count; _satelliteKillsSeen++)
         {
             var kill = _world.DefenseSatelliteKills[_satelliteKillsSeen];
+            if (kill.HostileToAll)
+            {
+                Notice($"Destroyed a {kill.StructureName ?? "Null structure"}.");
+                continue;
+            }
             var team = _teams?.Teams.FirstOrDefault(t => t.Index == kill.Team)?.Name ?? $"team {kill.Team}";
             Notice($"Destroyed a {team} defense satellite.");
         }
+    }
+
+    /// <summary>Shows each spawner warning (LIO f[23], "Attention! A Null Death Orb has been detected! All pilots on alert!") that appeared since the last call.</summary>
+    private void AnnounceDefenseStructures()
+    {
+        for (; _satelliteAnnouncementsSeen < _world.DefenseSatelliteAnnouncements.Count; _satelliteAnnouncementsSeen++)
+            Notice(_world.DefenseSatelliteAnnouncements[_satelliteAnnouncementsSeen].Text, warning: true);
     }
 
     /// <summary>Queues the pickups and kills the world recorded since the last call.</summary>

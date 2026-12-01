@@ -115,9 +115,11 @@ public sealed class DefenseSatelliteTests
     {
         var catalog = LoadSatellites();
 
-        Assert.Equal(12, catalog.Spawns.Count);
-        Assert.Equal(new[] { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3 }, catalog.Spawns.Select(s => s.Team));
-        Assert.All(catalog.Spawns, s =>
+        // The two Null structure spawners (RT-F059) follow the twelve GunSat rows; NullStructureTests reads them.
+        var gunSats = catalog.Spawns.Where(s => s.VehicleId is null).ToArray();
+        Assert.Equal(12, gunSats.Length);
+        Assert.Equal(new[] { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3 }, gunSats.Select(s => s.Team));
+        Assert.All(gunSats, s =>
         {
             // f[11]/f[12] are tenths of a second: 6000 = 600 s = 36,000 ticks; one satellite per 100 x 100 area.
             Assert.Equal((36000, 36000, 1, -1, 1), (s.AttemptTicks, s.SucceedTicks, s.MaxInArea, s.MaxInLevel, s.InitialCount));
@@ -144,7 +146,7 @@ public sealed class DefenseSatelliteTests
     public void ShippedSatellites_SitOnOpenTilesOfTheRogueMap()
     {
         var catalog = LoadSatellites();
-        Assert.All(catalog.Spawns, s => Assert.False(TestWorld.RogueMap.IsBlocked(new Vector2(s.X, s.Y)), s.Name));
+        Assert.All(catalog.Spawns.Where(s => s.VehicleId is null), s => Assert.False(TestWorld.RogueMap.IsBlocked(new Vector2(s.X, s.Y)), s.Name));
     }
 
     // ---- Spawning ----------------------------------------------------------------------------------------------------

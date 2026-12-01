@@ -62,6 +62,8 @@ public partial class WorldView : Node2D
     // CFG [Radar] ColorFriendly 0xffff00 and an enemy red, the colours the original radar gives friend and foe (RT-F064).
     private static readonly Color FriendlySatellite = new("ffff00");
     private static readonly Color EnemySatellite = new("ff4a3d");
+    /// <summary>NEW colour of the Null structures (RT-F059), which belong to no team.</summary>
+    private static readonly Color NullStructure = new("c15bff");
 
     public void SetWorld(WorldSimulation world)
     {
@@ -121,8 +123,7 @@ public partial class WorldView : Node2D
             if (!target.IsDestroyed) DrawShip(target, false);
         if (!_world.Player.IsDestroyed) DrawShip(_world.Player, true);
         foreach (var shower in _world.MeteorShowers) DrawMeteorShower(ToGodot(shower.Position));
-        if (_world.DefenseSatellite is { } gunSat)
-            foreach (var satellite in _world.DefenseSatellites) DrawSatellite(satellite, gunSat);
+        foreach (var satellite in _world.DefenseSatellites) DrawSatellite(satellite, satellite.Kind);
         foreach (var projectile in _world.Projectiles)
         {
             if (projectile.OwnerShipId.StartsWith(WorldSimulation.MeteorShowerPrefix, StringComparison.Ordinal))
@@ -346,8 +347,8 @@ public partial class WorldView : Node2D
     private void DrawSatellite(DefenseSatelliteState satellite, DefenseSatelliteDefinition definition)
     {
         var position = ToGodot(satellite.Position);
-        var friendly = _world!.PlayerTeam is { } team && team == satellite.Team;
-        var color = friendly ? FriendlySatellite : EnemySatellite;
+        var friendly = !satellite.HostileToAll && _world!.PlayerTeam is { } team && team == satellite.Team;
+        var color = satellite.HostileToAll ? NullStructure : friendly ? FriendlySatellite : EnemySatellite;
         var radius = definition.Radius;
         DrawCircle(position, radius, new Color(color, 0.06f));
         DrawArc(position, radius, 0, Mathf.Tau, 32, new Color(color, 0.35f), 1, true);

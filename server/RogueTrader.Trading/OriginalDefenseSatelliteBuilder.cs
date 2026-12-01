@@ -12,7 +12,8 @@ public sealed record DefenseSatelliteSpawnSource(int LioRow, string Name, IReadO
 /// <summary>A derived defense satellite spawner: the simulation values plus where they came from.</summary>
 public sealed record DerivedDefenseSatelliteSpawn(string Id, string Name, int Team, string TeamName, float X, float Y, float Width, float Height,
     int AttemptTicks, int SucceedTicks, int InitialCount, int Probability, int MinPlayers, int MaxPlayers, float MinPlayerDistance,
-    float MaxPlayerDistance, int MaxInArea, int MaxInLevel, DefenseSatelliteSpawnSource Source);
+    float MaxPlayerDistance, int MaxInArea, int MaxInLevel, DefenseSatelliteSpawnSource Source, string? VehicleId = null,
+    bool HostileToAll = false, string? Announcement = null);
 
 /// <summary>Raw VEH 410 and ITM 1038 values behind the derived satellite.</summary>
 public sealed record DefenseSatelliteSource(int VehRow, int ItmRow, IReadOnlyDictionary<string, int> Raw);
@@ -24,7 +25,8 @@ public sealed record DerivedDefenseSatellite(string VehicleId, string Name, floa
 
 /// <summary>The document behind <c>data/defenses/defense_satellites.json</c>; <see cref="DefenseSatelliteCatalog.FromJson"/> reads it.</summary>
 public sealed record DefenseSatelliteDocument(string Id, string EvidenceClassification, string Source, IReadOnlyList<string> NewRules,
-    ulong Seed, DerivedDefenseSatellite Satellite, IReadOnlyList<DerivedDefenseSatelliteSpawn> Spawns)
+    ulong Seed, DerivedDefenseSatellite Satellite, IReadOnlyList<DerivedDefenseSatellite> OtherSatellites,
+    IReadOnlyList<DerivedDefenseSatelliteSpawn> Spawns)
 {
     public string ToJson() => JsonSerializer.Serialize(this, StationDefinition.Json).ReplaceLineEndings("\n") + "\n";
 }
@@ -63,24 +65,68 @@ public static class OriginalDefenseSatelliteBuilder
         "Safe zones (RT-F065): a satellite does not fire at a pilot inside a safe zone, and its shots do not hurt one, like every shot.",
     ];
 
+    /// <summary>The readings that apply to the Null Death Orb and Null Kill Station on top of <see cref="NewRules"/> (RT-F059).</summary>
+    public static readonly IReadOnlyList<string> NullRules =
+    [
+        "Null structures (RT-F059): LIO rows 19 DeathOrbSpawn (f[20] -401) and 23 KillStationSpawn (f[20] -405) place VEH 401 Null Death Orb and VEH 405 Null Kill Station through the same hide loop and turret rules as the GunSat. Their f[25] AssignFrequency is 9999, which is no CFG team, so the emulator's team check never matches: they fire at every pilot and the player's shots always hit them (RECONSTRUCTED).",
+        "The warning in f[23] ('Attention! A Null Death Orb has been detected! All pilots on alert!' and the Kill Station twin) is announced to every pilot when a structure is placed. NEW: the client shows it as a message; the original delivery (zone-wide chat line) is not pinned.",
+        "Both rows use area centre (0, 0) with a 2000 x 2000 size, MinPlayerDistance 1000, MaxTypeInArea 2 (Orb) or 1 (Station), MaxTypeInLevel 1 and 4800 s (48000 tenths of a second) between attempts, with InitialCount 0, so nothing stands until the first attempt 80 minutes after the sector starts. A point on a blocked tile is retried up to 10 times, as for the GunSat, so a placement is refused while the area holds no open point.",
+        "Weapons: ITM 1014 DeathOrbCannon (Energy hull damage 20, drain 750, muzzle 350 px/s, 20 s, one shot every 1.5 s, no clip) and ITM 1037 DeathRay (same damage and drain, 400 px/s, 1.5 s between shots). Their long lives let a shot cross the whole 2,500 px FireRadius. NEW: hit radius scaled by the Plasma Cannon factor like every hazard shot, and no shot bounces or travels as a beam.",
+        "Not done (RT-F059 stays open): Null Wreckage (NWS 268, no ITM row is named that; both rows drop ordinary Wreckage x1), explosion and drop on destruction, 'large amount of wreckage' (NWS 340), the Pirate Base row (-403) and native verification.",
+    ];
+
     public static DefenseSatelliteDocument Build(string assetsRoot)
     {
         var satellites = OriginalDefenseSatellites.Load(assetsRoot);
         var items = OriginalItemCatalog.Load(assetsRoot);
         var cfg = OriginalCfg.LoadRogue(assetsRoot);
         var hulls = OriginalHullCatalog.Load(assetsRoot);
-        return Build(satellites, items.ById(ReferenceCannonId), cfg, hulls);
+        return Build(satellites, items.ById(ReferenceCannonId), cfg, hulls, OriginalNullStructureSpawns.Load(assetsRoot));
     }
 
     public static DefenseSatelliteDocument Build(OriginalDefenseSatellites satellites, OriginalItem referenceCannon, OriginalCfg cfg,
-        OriginalHullCatalog hulls)
+        OriginalHullCatalog hulls, OriginalNullStructureSpawns? nulls = null)
     {
         ArgumentNullException.ThrowIfNull(satellites);
         ArgumentNullException.ThrowIfNull(referenceCannon);
         ArgumentNullException.ThrowIfNull(cfg);
         ArgumentNullException.ThrowIfNull(hulls);
+        var derived = DeriveKind(satellites.Record, satellites.Weapon, satellites.Projectile, satellites.ReloadDelayNormal, referenceCannon, hulls);
         var record = satellites.Record;
-        var projectile = satellites.Projectile;
+        var others = new List<DerivedDefenseSatellite>();
+        var nullSpawns = new List<DerivedDefenseSatelliteSpawn>();
+        if (nulls is not null)
+        {
+            foreach (var npc in nulls.Npcs.Npcs)
+            {
+                var kind = DeriveKind(npc.Record, nulls.Weapons[npc.VehicleId], nulls.Projectiles[npc.VehicleId],
+                    nulls.Weapons[npc.VehicleId].Record.Int(OriginalDefenseSatellites.ReloadDelayNormalField), referenceCannon, hulls);
+                others.Add(kind);
+            }
+            foreach (var row in nulls.Spawns)
+            {
+                var frequency = row.F(OriginalDefenseSatellites.AssignFrequencyField);
+                if (frequency != OriginalNullStructureSpawns.NoTeamFrequency)
+                    throw new OriginalDataException($"LIO row {row.Row} '{row.Name}' f[{OriginalDefenseSatellites.AssignFrequencyField}]={frequency}, expected {OriginalNullStructureSpawns.NoTeamFrequency} (no team).");
+                nullSpawns.Add(DeriveSpawn(row.Id, row.Name, 0, "none (AssignFrequency 9999)", row.Row, row.Raw, row.F, row.VehicleId, true, row.Announcement));
+            }
+        }
+        var spawns = satellites.Spawns.Select(row =>
+        {
+            var team = row.F(OriginalDefenseSatellites.AssignFrequencyField);
+            if (team < 0 || team >= OriginalTeamInfo.TeamCount)
+                throw new OriginalDataException($"LIO row {row.Row} '{row.Name}' f[{OriginalDefenseSatellites.AssignFrequencyField}]={team} is not a CFG team.");
+            return DeriveSpawn(row.Id, row.Name, team, OriginalTeamInfo.Read(cfg, team).Name, row.Row, row.Raw, row.F, null, false, null);
+        }).Concat(nullSpawns).ToArray();
+
+        return new DefenseSatelliteDocument(DocumentId, "ORIGINAL+RECONSTRUCTED+NEW",
+            $"Derived by OriginalDefenseSatelliteBuilder from pinned {OriginalSafeZones.LioRogue.RelativePath} (type 5 v23 rows with f[20] = {OriginalDefenseSatellites.ActorValue}), {PinnedAssets.Veh.RelativePath} row {record.RowNumber} (id {OriginalDefenseSatellites.VehicleId}) and {PinnedAssets.Itm.RelativePath} row {satellites.Weapon.RowNumber} (id {satellites.Weapon.Id}) scaled against row {referenceCannon.RowNumber} (id {referenceCannon.Id}); team names from CFG [TeamInfoN]; field meanings from the InfantryOnline emulator at bb97579; regenerate, never hand-edit.",
+            nulls is null ? NewRules : [.. NewRules, .. NullRules], Seed, derived, others, spawns);
+    }
+
+    private static DerivedDefenseSatellite DeriveKind(OriginalComputerRecord record, OriginalItem weapon, OriginalProjectile projectile,
+        OriginalInt reloadDelay, OriginalItem referenceCannon, OriginalHullCatalog hulls)
+    {
         if (record.Destroyable.Value != 1)
             throw new OriginalDataException($"VEH {record.Id} Destroyable={record.Destroyable.Value}; the builder reads a destroyable satellite.");
         if (record.AngleStart.Value != 0 || record.AngleLength.Value != 0)
@@ -96,7 +142,7 @@ public static class OriginalDefenseSatelliteBuilder
         var provisional = OriginalWeaponBuilder.Weapon(referenceCannon);
         // Speed, life and damage type come out of OriginalWeaponBuilder in the emulator's units (G10 W2/W3, #133; RT-F041, #129);
         // only the radius is scaled, as for the meteors.
-        var cannon = OriginalWeaponBuilder.Weapon(satellites.Weapon) with
+        var cannon = OriginalWeaponBuilder.Weapon(weapon) with
         {
             ProjectileRadius = Scale(projectile.ProximityRadius.Value, reference.ProximityRadius.Value, provisional.ProjectileRadius),
             InheritsShipVelocity = false,
@@ -106,7 +152,7 @@ public static class OriginalDefenseSatelliteBuilder
         {
             NewValues =
             [
-                $"Muzzle velocity {cannon.MuzzleVelocity} px/s = raw {projectile.MuzzleVelocity.Value} thousandths of a pixel per 10 ms, and lifetime {cannon.LifetimeSeconds} s = raw {projectile.AliveTime.Value} x 10 ms, in the emulator's units (RECONSTRUCTED, G10 W2/W3). A shot reaches {cannon.MuzzleVelocity * cannon.LifetimeSeconds} px, short of the {record.FireRadius.Value} px FireRadius, as in the emulator.",
+                $"Muzzle velocity {cannon.MuzzleVelocity} px/s = raw {projectile.MuzzleVelocity.Value} thousandths of a pixel per 10 ms, and lifetime {cannon.LifetimeSeconds} s = raw {projectile.AliveTime.Value} x 10 ms, in the emulator's units (RECONSTRUCTED, G10 W2/W3). A shot reaches {cannon.MuzzleVelocity * cannon.LifetimeSeconds} px, {(cannon.MuzzleVelocity * cannon.LifetimeSeconds < record.FireRadius.Value ? "short of" : "beyond")} the {record.FireRadius.Value} px FireRadius, as in the emulator.",
                 $"Radius {cannon.ProjectileRadius} = raw proximity {projectile.ProximityRadius.Value} x {provisional.ProjectileRadius}/{reference.ProximityRadius.Value} (Plasma Cannon scale; meaning open).",
                 "A shot does not inherit the satellite's velocity (it does not move) and costs it no energy (the emulator's turret never pays). It stops on walls and asteroids; its BounceCount is not applied.",
                 $"{cannon.DamageType} hull damage: armour reduces it by its {cannon.DamageType} protection like any other {cannon.DamageType} hit (RT-F041).",
@@ -115,12 +161,12 @@ public static class OriginalDefenseSatelliteBuilder
 
         var repair = record.RepairRate.Value;
         var derived = new DerivedDefenseSatellite(
-            OriginalDefenseSatellites.VehicleId.ToString(CultureInfo.InvariantCulture), record.Name, record.Hitpoints.Value, record.PhysicalRadius.Value,
+            record.Id.ToString(CultureInfo.InvariantCulture), record.Name, record.Hitpoints.Value, record.PhysicalRadius.Value,
             record.TrackingRadius.Value, record.FireRadius.Value,
-            TenMs(projectile.FireDelay.Value), Math.Max(0, projectile.AmmoCapacity.Value), Math.Max(0, (int)MathF.Round(satellites.ReloadDelayNormal.Value * TicksPerTenMilliseconds)),
+            TenMs(projectile.FireDelay.Value), Math.Max(0, projectile.AmmoCapacity.Value), Math.Max(0, (int)MathF.Round(reloadDelay.Value * TicksPerTenMilliseconds)),
             repair > 0 ? TenMs(repair) : 0, repair > 0 ? repair / 100f : 0, record.HitpointsRequiredToOperate.Value, record.ObeyLos.Value != 0,
             cannon,
-            new DefenseSatelliteSource(record.RowNumber, satellites.Weapon.RowNumber, new Dictionary<string, int>
+            new DefenseSatelliteSource(record.RowNumber, weapon.RowNumber, new Dictionary<string, int>
             {
                 ["vehHitpoints"] = record.Hitpoints.Value,
                 ["vehPhysicalRadius"] = record.PhysicalRadius.Value,
@@ -143,31 +189,27 @@ public static class OriginalDefenseSatelliteBuilder
                 ["itmFireDelay"] = projectile.FireDelay.Value,
                 ["itmAmmoUsedPerShot"] = projectile.AmmoUsedPerShot.Value,
                 ["itmAmmoCapacity"] = projectile.AmmoCapacity.Value,
-                ["itmReloadDelayNormal"] = satellites.ReloadDelayNormal.Value,
+                ["itmReloadDelayNormal"] = reloadDelay.Value,
                 ["itmMuzzleVelocity"] = projectile.MuzzleVelocity.Value,
                 ["itmAliveTime"] = projectile.AliveTime.Value,
                 ["itmProximityRadius"] = projectile.ProximityRadius.Value,
                 ["itmBounceCount"] = projectile.BounceCount.Value,
             }));
+        return derived;
+    }
 
-        var spawns = satellites.Spawns.Select(row =>
-        {
-            var team = row.F(OriginalDefenseSatellites.AssignFrequencyField);
-            if (team < 0 || team >= OriginalTeamInfo.TeamCount)
-                throw new OriginalDataException($"LIO row {row.Row} '{row.Name}' f[{OriginalDefenseSatellites.AssignFrequencyField}]={team} is not a CFG team.");
-            var maxDistance = row.F(FMaxPlayerDistance);
-            return new DerivedDefenseSatelliteSpawn(row.Id.ToString(CultureInfo.InvariantCulture), row.Name, team, OriginalTeamInfo.Read(cfg, team).Name,
-                OriginalMapBuilder.World(row.F(FX)), OriginalMapBuilder.World(row.F(FY)), row.F(FWidth), row.F(FHeight),
-                Ticks(row.F(FAttemptDelay)), Ticks(row.F(FSucceedDelay)), row.F(FInitialCount), row.F(FProbability),
-                row.F(FMinPlayers), row.F(FMaxPlayers), row.F(FMinPlayerDistance),
-                maxDistance >= OriginalMineralFieldBuilder.NoMaxPlayerDistance ? 0 : maxDistance,
-                row.F(FMaxTypeInArea), row.F(FMaxTypeInLevel),
-                new DefenseSatelliteSpawnSource(row.Row, row.Name, row.Raw.ToDictionary(r => $"f{r.FieldIndex}", r => r.Value)));
-        }).ToArray();
-
-        return new DefenseSatelliteDocument(DocumentId, "ORIGINAL+RECONSTRUCTED+NEW",
-            $"Derived by OriginalDefenseSatelliteBuilder from pinned {OriginalSafeZones.LioRogue.RelativePath} (type 5 v23 rows with f[20] = {OriginalDefenseSatellites.ActorValue}), {PinnedAssets.Veh.RelativePath} row {record.RowNumber} (id {OriginalDefenseSatellites.VehicleId}) and {PinnedAssets.Itm.RelativePath} row {satellites.Weapon.RowNumber} (id {satellites.Weapon.Id}) scaled against row {referenceCannon.RowNumber} (id {referenceCannon.Id}); team names from CFG [TeamInfoN]; field meanings from the InfantryOnline emulator at bb97579; regenerate, never hand-edit.",
-            NewRules, Seed, derived, spawns);
+    private static DerivedDefenseSatelliteSpawn DeriveSpawn(int id, string name, int team, string teamName, int lioRow, IReadOnlyList<OriginalInt> raw,
+        Func<int, int> f, int? vehicleId, bool hostileToAll, string? announcement)
+    {
+        var maxDistance = f(FMaxPlayerDistance);
+        return new DerivedDefenseSatelliteSpawn(id.ToString(CultureInfo.InvariantCulture), name, team, teamName,
+            OriginalMapBuilder.World(f(FX)), OriginalMapBuilder.World(f(FY)), f(FWidth), f(FHeight),
+            Ticks(f(FAttemptDelay)), Ticks(f(FSucceedDelay)), f(FInitialCount), f(FProbability),
+            f(FMinPlayers), f(FMaxPlayers), f(FMinPlayerDistance),
+            maxDistance >= OriginalMineralFieldBuilder.NoMaxPlayerDistance ? 0 : maxDistance,
+            f(FMaxTypeInArea), f(FMaxTypeInLevel),
+            new DefenseSatelliteSpawnSource(lioRow, name, raw.ToDictionary(r => $"f{r.FieldIndex}", r => r.Value)),
+            vehicleId?.ToString(CultureInfo.InvariantCulture), hostileToAll, string.IsNullOrWhiteSpace(announcement) ? null : announcement);
     }
 
     private static float Scale(int raw, int referenceRaw, float referenceValue) =>
