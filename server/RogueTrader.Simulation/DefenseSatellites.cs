@@ -340,6 +340,8 @@ public sealed partial class WorldSimulation
         var initial = spawn.NextAttemptTick == 0;
         spawn.NextAttemptTick = checked(now + d.AttemptTicks);
         if (!initial && d.Probability == 0) return;
+        // InitialCount 0 (the Null spawners): the first attempt only starts the timer, nothing is placed before the first delay ends.
+        if (initial && d.InitialCount == 0) return;
         if (PlayersInSector > d.MaxPlayers || PlayersInSector < d.MinPlayers) return;
         // Every structure of the same kind in the sector counts, whichever spawner placed it.
         if (d.MaxInLevel != -1 && OperatingCount(spawn.Kind) >= d.MaxInLevel) return;

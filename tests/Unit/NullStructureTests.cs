@@ -199,6 +199,56 @@ public sealed class NullStructureTests
         Assert.Single(silent.DefenseSatellites);
     }
 
+    // The shipped Null rows have InitialCount 0 and a 288,000-tick delay; this fixture has their shape with a 600-tick delay.
+    private static DefenseSatelliteCatalog DelayedOrb() => Catalog(OrbSpawn(attempt: 600) with { InitialCount = 0 });
+
+    [Fact]
+    public void ANullSpawnerWithInitialCountZero_PlacesNothingBeforeItsFirstDelayEnds()
+    {
+        var world = World(DelayedOrb());
+        Run(world, 600);
+        Assert.Empty(world.DefenseSatellites);
+        Assert.Empty(world.DefenseSatelliteAnnouncements);
+        Run(world, 1); // tick 601: the first attempt after the delay
+        Assert.Equal("defense-sat:47:1", Assert.Single(world.DefenseSatellites).Id);
+        Assert.Single(world.DefenseSatelliteAnnouncements);
+    }
+
+    [Fact]
+    public void ShippedNullRows_StartTheirEightyMinuteDelayAtTheFirstTick()
+    {
+        var world = World(Shipped(), game: Gun());
+        Run(world, 600);
+        Assert.DoesNotContain(world.DefenseSatellites, s => s.HostileToAll);
+        Assert.All(world.CaptureSector().SatelliteSpawns!.Where(s => s.Id is "47" or "52"), s => Assert.InRange(s.TicksUntilAttempt, 287000, 288000));
+    }
+
+    [Fact]
+    public void TheFirstDelay_SurvivesARelaunch_AndRunsWhileTheWorldIsNotTicking()
+    {
+        var world = World(DelayedOrb());
+        Run(world, 100);
+        var snapshot = world.CaptureSector();
+        Assert.Equal(501, Assert.Single(snapshot.SatelliteSpawns!).TicksUntilAttempt);
+
+        var next = World(DelayedOrb());
+        Assert.True(next.RestoreSector(snapshot));
+        Assert.Empty(next.DefenseSatellites);
+        Run(next, 500);
+        Assert.Empty(next.DefenseSatellites);
+        Run(next, 1);
+        Assert.Single(next.DefenseSatellites);
+
+        // Time away counts toward the delay too: docked for 200 ticks, then 300 more, and the placement comes on the next.
+        var away = World(DelayedOrb());
+        Run(away, 100);
+        away.ElapseWithoutTicking(200);
+        Run(away, 300);
+        Assert.Empty(away.DefenseSatellites);
+        Run(away, 1);
+        Assert.Single(away.DefenseSatellites);
+    }
+
     [Fact]
     public void MaxTypeInLevel_CountsOnlyStructuresOfTheSameKind()
     {
