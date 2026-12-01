@@ -141,6 +141,24 @@ public sealed class RepairDockTests
     }
 
     [Fact]
+    public void RemoveArmor_TakesOffTheActiveArmour_NotTheFirstInTheOriginalInputOrder()
+    {
+        var station = LoadStation();
+        var remove = station.Repair("41")!;
+        string Id(string name) => station.Upgrades.Single(u => u.Name == name).Id;
+        string[] owned = [Id("Maxilite Armor"), Id("Sillicate Armor")];
+        // The original input order lists Maxilite (2,000) before Sillicate (12,000); Sillicate is the one in force.
+        Assert.True(remove.RemovesUpgrades!.ToList().IndexOf(owned[0]) < remove.RemovesUpgrades!.ToList().IndexOf(owned[1]));
+        Assert.Equal(owned[1], station.RemovalOrder(remove).First(owned.Contains));
+        Assert.Equal(UpgradeEffects.Active(station, owned).Single().Id, station.RemovalOrder(remove).First(owned.Contains));
+
+        var dock = station.SitesOffering(SiteServices.Repair)[0].StationId;
+        Assert.True(station.CreatePriceTable().TryGetRepairRemovals(dock, "41", out var ids));
+        Assert.Equal(owned[1], ids.First(owned.Contains));
+        Assert.Equal(remove.RemovesUpgrades!.OrderBy(i => i), ids.OrderBy(i => i)); // same nine upgrades, reordered
+    }
+
+    [Fact]
     public void PriceTable_RemovesTheFirstOwnedListedUpgrade()
     {
         var table = LoadStation().CreatePriceTable();

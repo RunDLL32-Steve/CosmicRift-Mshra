@@ -202,7 +202,7 @@ public partial class StationScreen : CanvasLayer
             : hull <= 0 ? "The ship is destroyed; it respawns once the loss is saved." : "Hull is at maximum: nothing to repair.", 12, FlightHud.Muted));
         foreach (var repair in _station.Repairs)
         {
-            var armour = repair.RemovesUpgrade ? repair.RemovesUpgrades!.FirstOrDefault(profile.Upgrades.Contains) : null;
+            var armour = repair.RemovesUpgrade ? _station.RemovalOrder(repair).FirstOrDefault(profile.Upgrades.Contains) : null;
             var usable = repair.RemovesUpgrade ? armour is not null && hull > 0 : canRepair;
             var effect = repair.RemovesUpgrade ? (armour is null ? "no armour fitted" : $"removes {_station.NameOf(armour)}")
                 : repair.RestoresFullHull ? "full hull" : $"+{repair.HullPoints:0} hull";

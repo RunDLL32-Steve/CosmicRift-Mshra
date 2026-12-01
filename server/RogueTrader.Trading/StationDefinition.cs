@@ -221,7 +221,7 @@ public sealed class StationDefinition
         return new StationPriceTable(Ids(SiteServices.Trade), Goods.Select(g =>
                 (g.Id, g.Buy, Trades.FirstOrDefault(t => t.InputItemId == g.Id) is { } trade ? trade.CreditsPerUnit : g.Sell)))
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
-            .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, r.RemovesUpgrades!)), Ids(SiteServices.Repair))
+            .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
             .WithUpgradePrices(Upgrades.Select(u => (u.Id, u.Price)), stores)
             .WithShipPrices((Ships ?? []).Select(h => (h.HullId, h.Price)), stores)
             .WithShipRequirements((Ships ?? []).Where(h => h.RequiresOneOf is { Count: > 0 }).Select(h => (h.HullId, (IReadOnlyCollection<string>)h.RequiresOneOf!)), stores)
@@ -267,6 +267,18 @@ public sealed class StationDefinition
     }
 
     /// <summary>LF line endings on every OS, so the derived file and its oracle test match on Windows too (review R3-2).</summary>
+    /// <summary>
+    /// The upgrades a removal service can take off, active one first: the highest-priced (ties by id), the same rule as
+    /// <see cref="UpgradeEffects.Active"/> for upgrades that share one held slot, which all the original armours do. Removing the first
+    /// owned one therefore takes off the armour the pilot is flying with, not a cheaper one they also own.
+    /// </summary>
+    public IReadOnlyList<string> RemovalOrder(StationRepair repair)
+    {
+        ArgumentNullException.ThrowIfNull(repair);
+        var price = Upgrades.ToDictionary(u => u.Id, u => u.Price, StringComparer.Ordinal);
+        return (repair.RemovesUpgrades ?? []).OrderByDescending(id => price.GetValueOrDefault(id)).ThenBy(id => id, StringComparer.Ordinal).ToList();
+    }
+
     public string ToJson() => JsonSerializer.Serialize(this, Json).ReplaceLineEndings("\n") + "\n";
 
     private void Validate()
