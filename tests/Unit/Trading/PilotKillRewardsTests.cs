@@ -15,7 +15,8 @@ namespace RogueTrader.UnitTests.Trading;
 public sealed class PilotKillRewardsTests
 {
     // The pinned rogue.cfg values (lines 176, 234, 241, 844), written out so the arithmetic is checkable without the asset package.
-    private const string PinnedCfg = """
+    // A raw string literal takes the source file's line endings (CRLF in a Windows checkout); the tests edit it with "\n" patterns.
+    private static readonly string PinnedCfg = """
         [Bounty]
         Start=1
         PercentToKillerBounty=80
@@ -39,7 +40,7 @@ public sealed class PilotKillRewardsTests
         PercentOfKiller=100
         PercentOfTarget=1000
         KillReward=0
-        """;
+        """.ReplaceLineEndings("\n");
 
     private static PilotKillRewards Rules() => PilotKillRewards.From(OriginalCfg.Parse(PinnedCfg, "pinned.cfg"));
 
