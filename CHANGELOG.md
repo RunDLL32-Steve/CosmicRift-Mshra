@@ -1,5 +1,10 @@
 # Changelog
 
+## Hyperdrive review fixes: saved keys and energy cost — December 1, 2026
+
+-   Fixed: an older saved controls file with forward on J or fire on K no longer shares that key with the new Hyper Jump / Hyper Recall actions. Saved actions keep their keys; a new action only takes default keys no other action uses and otherwise starts unbound, and an unbound action stays unbound on later launches (it is saved as an empty entry).
+-   Fixed: only the original -2 energy field means "needs and spends full energy". A positive cost above the reactor capacity (for example 2000 energy on a 1700 reactor) is now refused without moving the ship, instead of being treated as the full-energy sentinel.
+
 ## HyperCore, Hyper Jump and Hyper Recall — November 17, 2026
 
 -   Buy a HyperCore (5,000), Hyper Jump (2,500) and Hyper Recall (2,500) at any home store; each is owned once, kept when the ship is destroyed and saved with the profile like the other upgrades. Press J to Hyper Jump or K to Hyper Recall (new keys, rebindable). The server checks that you own the system and the HyperCore, that the ship has full energy and is not in a terrain that forbids it, and that the delay since the last warp has passed; it then picks the landing itself. Hyper Jump lands on a random open point of the original RandomHyperJump box (15,000 x 15,000); Hyper Recall puts you back in your team's own warp box (the militia's SpaceDock side). The jump spends all the ship's energy, keeps its velocity, and is saved at the new position at once.

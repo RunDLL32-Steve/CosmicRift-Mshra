@@ -159,6 +159,31 @@ public sealed class HyperDriveTests
         var barred = new StationDefinition { StationId = "s", Name = "S", WarpAbilities = [cheap with { EnergyCostTerrain = costs.ToArray() }] };
         var refused = Use(Flying(), "25", station: barred);
         Assert.Equal(HyperDriveRefusal.ForbiddenTerrain, refused.Refusal);
+
+        var maximum = Flying().Player.Definition.Reactor.MaximumEnergy;
+        StationDefinition Costing(int raw) { costs[terrain] = raw; return new StationDefinition { StationId = "s", Name = "S", WarpAbilities = [cheap with { EnergyCostTerrain = costs.ToArray() }] }; }
+        // Above capacity (positive raw cost beyond the reactor), and just above it: refused with nothing changed.
+        foreach (var raw in new[] { (int)(maximum * 1000) + 1000, 2_000_000 })
+        {
+            var tooPoor = Flying();
+            var (at, energy, tick) = (tooPoor.Player.Position, tooPoor.Player.Energy, tooPoor.NextWarpTick);
+            Assert.Equal(HyperDriveRefusal.NotEnoughEnergy, Use(tooPoor, "25", station: Costing(raw)).Refusal);
+            Assert.Equal((at, energy, 0, tick), (tooPoor.Player.Position, tooPoor.Player.Energy, tooPoor.Warps, tooPoor.NextWarpTick));
+        }
+        // Exactly the capacity is payable by a full ship, and spends it all.
+        var exact = Use(Flying(), "25", station: Costing((int)(maximum * 1000)));
+        Assert.True(exact.Succeeded, exact.Message);
+        Assert.Equal(maximum, exact.EnergyCharged, 2);
+        // The -2 field still needs and spends the full reactor, and a ship short of full is refused unchanged.
+        var full = Use(Flying(), "25", station: Costing(-2));
+        Assert.True(full.Succeeded, full.Message);
+        Assert.Equal(maximum, full.EnergyCharged, 1);
+        var drained = Flying();
+        Assert.True(Use(drained, "25", station: Costing(-2)).Succeeded);
+        TestWorld.Tick(drained, 60);
+        var (pos, left, warps, ready) = (drained.Player.Position, drained.Player.Energy, drained.Warps, drained.NextWarpTick);
+        Assert.Equal(HyperDriveRefusal.NotEnoughEnergy, Use(drained, "25", station: Costing(-2)).Refusal);
+        Assert.Equal((pos, left, warps, ready), (drained.Player.Position, drained.Player.Energy, drained.Warps, drained.NextWarpTick));
     }
 
     [Fact]

@@ -28,3 +28,8 @@ Review status: review-pending
 
 -   New: `HyperDriveTests` (14), `OriginalWarpItemFieldTests` (5, four need the pinned assets). Updated `OriginalStationTests`.
 -   tests/Unit: 1332 passed, 13 skipped, 1 failed (C1 BloCanonicalTests, LFS, environmental). Godot import and --smoke-test: all CLIENT\_\*\_SMOKE_PASS lines.
+
+## Review round 1 (R1-1, R1-2)
+
+-   R1-1: `FlightInput.Initialize` migrates actions missing from a saved controls file (J/K hyper actions, the sector map; the same migration applies to PR #124's strafe actions): saved actions keep their keys, a new action takes only default keys no other action uses, else it ends unbound, and the migrated set is saved so an unbound state (empty entry) survives later loads. Covered by new cases in `ClientInputSmokeTest` (legacy forward=J / fire=K only thrust / fire, unbound persists, rebind persists, no-conflict defaults apply).
+-   R1-2: `HyperDrive.Use` applies the full-energy tolerance only when the terrain field is exactly -2; a nonnegative cost is compared with the actual energy, so a cost above capacity is refused unchanged. `HyperDriveTests.ChargedPerTerrain_AndForbiddenTerrainIsRefused` extended (above capacity, exact capacity, -2, refusal leaves position, energy, Warps and cooldown unchanged).

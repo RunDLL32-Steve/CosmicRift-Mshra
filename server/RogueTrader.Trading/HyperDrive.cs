@@ -122,7 +122,10 @@ public static class HyperDrive
         var maximum = world.Player.Definition.Reactor.MaximumEnergy;
         var cost = EnergyCost(ability, world.Map?.TerrainAt(from) ?? 0, maximum);
         if (cost is null) return Refuse(HyperDriveRefusal.ForbiddenTerrain, ability);
-        var needsFull = cost.Value >= maximum;
+        // Only the original -2 field means "needs and spends the full reactor" (with the NEW full-energy tolerance). A nonnegative field
+        // is the actual cost: a cost above the reactor capacity can never be paid, so it is refused like any other shortfall.
+        var terrain = world.Map?.TerrainAt(from) ?? 0;
+        var needsFull = terrain >= 0 && terrain < ability.EnergyCostTerrain.Count && ability.EnergyCostTerrain[terrain] == -2;
         if (needsFull ? world.Player.Energy < maximum - FullEnergySlack : world.Player.Energy < cost.Value)
             return Refuse(HyperDriveRefusal.NotEnoughEnergy, ability);
 
