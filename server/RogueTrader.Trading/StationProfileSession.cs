@@ -264,6 +264,13 @@ public sealed class StationProfileSession
         _processor.SelectShipAsync(new TransactionContext(RequireProfile(), StationAccessVerified: false), RequireProfile(), hullId, ct);
 
     /// <summary>
+    /// Records the hand-chosen team (null: the balanced militia rule) and removes the join event's hold items in the same save
+    /// (see <see cref="TeamSwitch.JoinHoldItemIds"/>); <paramref name="destination"/> (the warp's resolved ship condition) joins that save, so a failed save changes none of the three. The caller has already passed <see cref="TeamSwitch.Evaluate"/>.
+    /// </summary>
+    public Task<ShipConditionResult> SelectTeamAsync(int? team, ShipCondition? destination = null, CancellationToken ct = default) =>
+        _processor.SelectTeamAsync(new TransactionContext(RequireProfile(), StationAccessVerified: false), RequireProfile(), team, TeamSwitch.JoinHoldItemIds, destination, ct);
+
+    /// <summary>
     /// Changes ships in the hangar (Steve, November 4, 2026): only while docked at a team's home store, so a pilot cannot swap
     /// a ship out of a fight in open space. The ship left behind is parked with its saved condition, and the chosen one becomes
     /// active with the condition it was parked with; the caller then launches it from the dock and saves its position.

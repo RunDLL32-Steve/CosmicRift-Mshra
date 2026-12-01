@@ -175,6 +175,21 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         }, ct).ConfigureAwait(false);
     }
 
+    public async Task<ShipConditionResult> SelectTeamAsync(TransactionContext ctx, string profileId, int? team, IReadOnlyCollection<string> wipedItemIds, ShipCondition? destination = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(wipedItemIds);
+        if (!IdOk(profileId) || team is < 0 || wipedItemIds.Any(i => !IdOk(i))
+            || (destination is not null && (!destination.IsValid || destination.Hull <= 0))) return new ShipConditionResult(false, RejectionReason.InvalidRequest, -1);
+        var wiped = wipedItemIds.ToHashSet(StringComparer.Ordinal);
+        return await MutateAsync(ctx, profileId, committed =>
+        {
+            if (committed.ChosenTeam == team) return (RejectionReason.None, committed);
+            var inventory = committed.Inventory.RemoveRange(wiped);
+            return (RejectionReason.None, committed with { ChosenTeam = team, Inventory = inventory, Ship = destination ?? committed.Ship });
+        }, ct).ConfigureAwait(false);
+    }
+
     public async Task<ShipConditionResult> SaveShipConditionAsync(TransactionContext ctx, string profileId, ShipCondition ship, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);

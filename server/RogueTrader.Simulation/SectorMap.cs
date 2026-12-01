@@ -13,7 +13,8 @@ namespace RogueTrader.Simulation;
 /// CFG <c>EnergyRate</c>, raw: tenths of an energy unit per second (the VEH EnergyRate scale, see OriginalEnergyScale), added to
 /// the hull's own recharge while the ship is on this terrain. Rogue's safe zones have -2000, a 200 energy-per-second drain.
 /// </param>
-public sealed record TerrainRule(bool Safety = false, bool DeleteLiveWeapons = false, int EnergyRate = 0)
+/// <param name="TeamChangeEnabled">CFG <c>TeamChangeEnabled</c> (RT-F053): the <c>?team</c> command works only while the ship is on a terrain that has it set (every Rogue terrain but 0 open space, 9 Repair Dock and 15 Refinery Zone).</param>
+public sealed record TerrainRule(bool Safety = false, bool DeleteLiveWeapons = false, int EnergyRate = 0, bool TeamChangeEnabled = false)
 {
     /// <summary>Open space with no safe-zone rule (CFG [Terrain0] of Rogue).</summary>
     public static readonly TerrainRule Open = new();

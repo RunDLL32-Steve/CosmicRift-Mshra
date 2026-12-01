@@ -5,7 +5,9 @@ namespace RogueTrader.Trading;
 /// <summary>
 /// Puts each pilot who joins the sector on a team (Steve, November 4, 2026): the first pilot joins the first team (Cold Harbor),
 /// and after that each pilot joins the team with the fewest pilots in the sector, ties going to the team listed first, so the
-/// teams take turns and stay even. A team at its CFG MaxPlayers takes no more pilots. A pilot who is already in keeps the team,
+/// teams take turns and stay even. A team at its CFG MaxPlayers takes no more pilots. A team that is not
+/// <see cref="TeamDefinition.AutoBalanced"/> (Free Traders, RT-F053) is never picked by that rule; a pilot reaches it only through
+/// <see cref="MoveTo"/>, which <see cref="TeamSwitch"/> calls after its checks. A pilot who is already in keeps the team,
 /// and a pilot who leaves frees the place. The original did not balance teams (CFG [Arena] ForceEvenTeams=0), so the rule is NEW.
 /// Not thread-safe: the server owns one roster per sector and calls it from its tick thread.
 /// </summary>
@@ -38,11 +40,22 @@ public sealed class TeamRoster
     {
         ArgumentException.ThrowIfNullOrEmpty(pilotId);
         if (_pilots.TryGetValue(pilotId, out var current)) return current;
+        var best = Balanced(excluding: null);
+        if (best is not null) _pilots[pilotId] = best;
+        return best;
+    }
+
+    /// <summary>The team the balance rule would pick now, as if <paramref name="excluding"/> were not in the sector; null when none is open.</summary>
+    public TeamDefinition? PreviewBalanced(string? excluding = null) => Balanced(excluding);
+
+    private TeamDefinition? Balanced(string? excluding)
+    {
         TeamDefinition? best = null;
         var bestCount = int.MaxValue;
         foreach (var team in _teams)
         {
-            var count = CountOf(team.Index);
+            if (!team.AutoBalanced) continue;
+            var count = _pilots.Count(p => p.Value.Index == team.Index && !string.Equals(p.Key, excluding, StringComparison.Ordinal));
             if (team.MaxPlayers > 0 && count >= team.MaxPlayers) continue;
             if (count < bestCount)
             {
@@ -50,8 +63,31 @@ public sealed class TeamRoster
                 bestCount = count;
             }
         }
-        if (best is not null) _pilots[pilotId] = best;
         return best;
+    }
+
+    /// <summary>
+    /// Puts a pilot on a named team (the emulator's <c>?team Name</c>): refused with null when the team does not exist or is full.
+    /// A pilot already on it stays and is counted once. The caller has checked the switch rules (<see cref="TeamSwitch"/>).
+    /// </summary>
+    public TeamDefinition? MoveTo(string pilotId, int team)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pilotId);
+        var target = _teams.FirstOrDefault(t => t.Index == team);
+        if (target is null) return null;
+        if (_pilots.TryGetValue(pilotId, out var current) && current.Index == team) return current;
+        if (target.MaxPlayers > 0 && CountOf(team) >= target.MaxPlayers) return null;
+        _pilots[pilotId] = target;
+        return target;
+    }
+
+    /// <summary>Takes a pilot off their team and puts them on the one the balance rule picks (the pilot's own place counts as free); keeps the old team when none is open.</summary>
+    public TeamDefinition? Rebalance(string pilotId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pilotId);
+        var target = Balanced(pilotId);
+        if (target is not null) _pilots[pilotId] = target;
+        return target;
     }
 
     /// <summary>Removes a pilot; false when they were not in.</summary>

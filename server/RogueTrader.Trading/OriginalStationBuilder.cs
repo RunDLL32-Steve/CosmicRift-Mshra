@@ -102,7 +102,7 @@ public static class OriginalStationBuilder
             }
         }
         static string Squash(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
-        foreach (var team in teams.Where(t => t.Index != OriginalMapBuilder.PilotTeam))
+        foreach (var team in teams.Where(t => t.HasHomeStation && t.Index != OriginalMapBuilder.PilotTeam))
         {
             var area = lio.FirstOrDefault(r => r.FieldCount > 7 && r.Value(0) == AreaType.ToString(CultureInfo.InvariantCulture)
                 && Squash(r.Value(3).Trim('"')).StartsWith(Squash(team.Name), StringComparison.Ordinal))

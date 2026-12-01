@@ -5,7 +5,7 @@ namespace RogueTrader.Persistence;
 /// <summary>Immutable persisted player state. Ids are opaque strings compared ordinally; currency is <c>long</c>.</summary>
 public sealed record PlayerProfile
 {
-    public const int CurrentSchemaVersion = 7;
+    public const int CurrentSchemaVersion = 8;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public required string ProfileId { get; init; }
@@ -23,6 +23,11 @@ public sealed record PlayerProfile
     /// own entry is always null, because its condition is <see cref="Ship"/>.
     /// </summary>
     public ImmutableSortedDictionary<string, ShipCondition?> OwnedShips { get; init; } = ImmutableSortedDictionary.Create<string, ShipCondition?>(StringComparer.Ordinal);
+    /// <summary>
+    /// Schema 8 (RT-F053): the team the pilot chose by hand, so a relogin keeps it. Null is the balanced militia rule (the emptiest
+    /// station team, Steve, Nov 4 2026); a number is a CFG [TeamInfoN] index chosen through <c>?team</c> (today only Free Traders, 4).
+    /// </summary>
+    public int? ChosenTeam { get; init; }
     /// <summary>Schema 5 (queue C9): the bounty on this player; 0 when none.</summary>
     public long Bounty { get; init; }
     /// <summary>Schema 5 (queue C9): non-neutral standing per reputation category; a category at 0 is absent.</summary>
