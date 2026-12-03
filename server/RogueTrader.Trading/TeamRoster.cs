@@ -27,6 +27,10 @@ public sealed class TeamRoster
     /// <summary>Pilots on a team now.</summary>
     public int CountOf(int team) => _pilots.Values.Count(t => t.Index == team);
 
+    /// <summary>The pilots on a team now, in ordinal id order (a stable order for reward sharing).</summary>
+    public IReadOnlyList<string> PilotsOn(int team) =>
+        _pilots.Where(p => p.Value.Index == team).Select(p => p.Key).Order(StringComparer.Ordinal).ToArray();
+
     /// <summary>The team a pilot in the sector is on; null when the pilot is not in.</summary>
     public TeamDefinition? TeamOf(string pilotId) => _pilots.GetValueOrDefault(pilotId ?? "");
 
