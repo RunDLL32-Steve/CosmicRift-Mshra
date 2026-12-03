@@ -32,6 +32,7 @@ No active rows: M1 to M9 are merged (see the history below).
 Only after every earlier cloud-eligible row is claimed, merged or blocked. Apply the listed dependencies as hard gates.
 
 -   RT-F043 (wreckage/drop lifecycle): a destroyed hull drops its original VEH f[68]/f[69] Wreckage where it died. IN REVIEW on `claude/project-thread-mddct7` (November 9, 2026); NWS row 338/340 quantities and spec/team-change order remain open.
+-   RT-F048 (upgrade effects): engine, thruster and power mods apply the original UtilityItem fields (f[42] top speed, f[43] boost top speed, f[44] thrust, f[45] rotation, f[33] energy capacity, f[34] recharge). IN REVIEW on `claude/project-thread-ypyib7-rt-f048` (November 17, 2026). The per mille unit is RECONSTRUCTED; slots, stacking and HyperDrive systems remain open.
 
 Otherwise no active rows: C1 is merged; C7 scoped library acceptance is verified and its [PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117) awaits final gates.
 

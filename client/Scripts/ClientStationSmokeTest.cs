@@ -226,14 +226,14 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 $"F at the Cold Harbor spawn must open its store, got '{client.Station.TitleText}'.");
 
             // Upgrades: original price, provisional effect applied to the flying ship, ownership saved.
-            var baseSpeed = readWorld().Player.Definition.Physics.MaximumSpeed;
-            var upgrade = station.Upgrades.Where(u => u.Price <= session.Profile.Wallet && u.Effect.MaximumSpeed > 0).OrderBy(u => u.Price).First();
+            var baseSpeed = readWorld().Player.Definition.Hyper!.MaximumSpeed;
+            var upgrade = station.Upgrades.Where(u => u.Price <= session.Profile.Wallet && u.Effect.HyperMaximumSpeed > 0).OrderBy(u => u.Price).First();
             var hullBeforeUpgrade = readWorld().Player.Hull;
             var worldBeforeUpgrade = readWorld();
             var pilesBeforeUpgrade = worldBeforeUpgrade.Collectibles.Select(p => p.Id).ToArray();
             Press($"upgrade:{upgrade.Id}");
             Require(session.Profile!.Upgrades.Contains(upgrade.Id), "Upgrade purchase must persist ownership.");
-            Require(readWorld().Player.Definition.Physics.MaximumSpeed > baseSpeed, $"{upgrade.Name} must raise maximum speed.");
+            Require(readWorld().Player.Definition.Hyper!.MaximumSpeed > baseSpeed, $"{upgrade.Name} must raise the Shift boost top speed.");
             Require(Math.Abs(readWorld().Player.Hull - hullBeforeUpgrade) < 0.01f, "Installing an upgrade must keep the ship's hull.");
             Require(FindAction($"upgrade:{upgrade.Id}").Text == "ACTIVE", "An owned upgrade must be shown as active.");
             Require(ReferenceEquals(worldBeforeUpgrade, readWorld()) && readWorld().Collectibles.Select(p => p.Id).SequenceEqual(pilesBeforeUpgrade),
@@ -348,7 +348,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             var restored = readWorld().Player;
             Require(Math.Abs(restored.Position.X - ship.X) < 0.01f && Math.Abs(restored.Position.Y - ship.Y) < 0.01f && Math.Abs(restored.Hull - ship.Hull) < 0.01f,
                 "The relaunched ship must be where it was saved, with the saved hull.");
-            Require(restored.Definition.Physics.MaximumSpeed > baseSpeed, "The relaunched ship must keep its upgrade effect.");
+            Require(restored.Definition.Hyper!.MaximumSpeed > baseSpeed, "The relaunched ship must keep its upgrade effect.");
             await nextPhysicsFrame();
             Require(hud.CreditsText == $"CREDITS  {reopened.Wallet:N0}", "The HUD must show the reopened wallet.");
             GD.Print($"STATION SMOKE PASS: reload and reopen restored revision {reopened.Revision}, wallet {reopened.Wallet}, hull {ship.Hull:0} at ({ship.X:0}, {ship.Y:0}), {reopened.Upgrades.Count} upgrade(s)");
