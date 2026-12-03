@@ -12,9 +12,14 @@ public sealed record SectorSpawnSource(int LioRow, string Name, int X, int Y, in
 /// <summary>The document behind <c>data/sectors/rogue_map.json</c>; <see cref="SectorMap.FromJson"/> reads it.</summary>
 public sealed record SectorMapDocument(string Id, string EvidenceClassification, string Source, IReadOnlyList<string> NewRules,
     int Width, int Height, int TileSize, SectorMapOffset LioOffset, IReadOnlyList<int> TerrainPrizeExpireSeconds, IReadOnlyList<TerrainRule> TerrainRules, string TileEncoding,
-    int BlockedTiles, IReadOnlyDictionary<string, int> TerrainTiles, string Tiles)
+    int BlockedTiles, IReadOnlyDictionary<string, int> TerrainTiles, string Tiles,
+    int InitialEntryWarpGroup, int RespawnWarpGroup, IReadOnlyList<WarpFieldDefinition> WarpFields)
 {
     public string ToJson() => JsonSerializer.Serialize(this, StationDefinition.Json).ReplaceLineEndings("\n") + "\n";
+
+    /// <summary>Reads a document written by <see cref="ToJson"/>.</summary>
+    public static SectorMapDocument FromJson(string json) =>
+        JsonSerializer.Deserialize<SectorMapDocument>(json, StationDefinition.Json) ?? throw new JsonException("Empty sector map document.");
 }
 
 public sealed record SectorMapOffset(int X, int Y);
@@ -50,6 +55,9 @@ public static class OriginalMapBuilder
     private const int FWarpGroup = 14, FWarpMode = 15, FWarpModeParameter = 16;
     private const int SpecificTeamMode = 2;
 
+    private const string WarpRule =
+        "Warp rows: every LIO type 4 row is carried in WarpFields in file order (raw LIO position kept in lioX/lioY; x/y = LIO minus the 48 pixel LVL offset, the box centre). Field meaning follows the emulator (LioInfo.WarpField.cs, Logic_Lio.Warp at bb97579; RECONSTRUCTED). initialEntryWarpGroup = CFG [WarpGroup] InitialEntry, respawnWarpGroup = the warp= of [Event] KilledByEnemy/KilledByTeam.";
+
     public static readonly IReadOnlyList<string> MapNewRules =
     [
         "Tiles: blocked = LVL plane 2 physics (low 5 bits) is not 0, terrain = TerrainLookup[plane 0 & 0x7F] mod 16, 16 pixels per tile: the G6 reader's emulator readings (RECONSTRUCTED). Height rules (PhysicsLow/High) are not applied; every non-zero physics tile blocks.",
@@ -65,13 +73,14 @@ public static class OriginalMapBuilder
     {
         var level = OriginalLevel.LoadRogue(assetsRoot);
         var cfg = OriginalCfg.LoadRogue(assetsRoot);
-        return BuildMap(level, cfg);
+        return BuildMap(level, cfg, OriginalWarpField.LoadRogue(assetsRoot));
     }
 
-    public static SectorMapDocument BuildMap(OriginalLevel level, OriginalCfg cfg)
+    public static SectorMapDocument BuildMap(OriginalLevel level, OriginalCfg cfg, IReadOnlyList<OriginalWarpField> warps)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(cfg);
+        ArgumentNullException.ThrowIfNull(warps);
         var grid = level.CollisionGrid;
         if (OriginalCollisionGrid.TileSizePixels != SectorMap.TileSize)
             throw new OriginalDataException($"The G6 tile size {OriginalCollisionGrid.TileSizePixels} is not the simulation's {SectorMap.TileSize}.");
@@ -105,7 +114,39 @@ public static class OriginalMapBuilder
             MapNewRules, grid.Width, grid.Height, SectorMap.TileSize, new SectorMapOffset(level.OffsetX * SectorMap.TileSize, level.OffsetY * SectorMap.TileSize),
             expire, rules, "rle-leb128-base64", blocked,
             terrainTiles.ToDictionary(p => p.Key.ToString(CultureInfo.InvariantCulture), p => p.Value),
-            Convert.ToBase64String(SectorMap.EncodeTiles(tiles)));
+            Convert.ToBase64String(SectorMap.EncodeTiles(tiles)), 0, 0, [])
+            .WithWarpRows(cfg, warps);
+    }
+
+    /// <summary>
+    /// The document with its warp rows and warp-group numbers (re)derived from the CFG and the pinned LIO's type 4 rows. Used by
+    /// <see cref="BuildMap(OriginalLevel, OriginalCfg, IReadOnlyList{OriginalWarpField})"/>; also lets the warp part be
+    /// regenerated on a checkout that lacks the Git LFS content of the LVL (the tiles are kept as they are).
+    /// </summary>
+    public static SectorMapDocument WithWarpRows(this SectorMapDocument document, OriginalCfg cfg, IReadOnlyList<OriginalWarpField> warps)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(cfg);
+        ArgumentNullException.ThrowIfNull(warps);
+        var rules = document.NewRules.Where(r => !r.StartsWith("Warp rows:", StringComparison.Ordinal)).ToList();
+        rules.Insert(rules.FindIndex(r => r.StartsWith("Tile bytes:", StringComparison.Ordinal)), WarpRule);
+        return document with
+        {
+            NewRules = rules,
+            InitialEntryWarpGroup = cfg.Section("WarpGroup").Int("InitialEntry"),
+            RespawnWarpGroup = RespawnGroup(cfg),
+            WarpFields = warps.Select(w => new WarpFieldDefinition(w.Row, w.Name, w.X, w.Y, World(w.X), World(w.Y), w.Width, w.Height, w.RelativeId, w.HuntFrequency,
+                w.MinPlayerCount, w.MaxPlayerCount, w.MinPlayersInArea, w.MaxPlayersInArea, w.WarpGroup, (WarpFieldMode)(int)w.Mode, w.ModeParameter, w.SkillLogic)).ToArray(),
+        };
+    }
+
+    /// <summary>CFG [Event] KilledByEnemy and KilledByTeam both send a destroyed ship through one warp group (<c>reset,warp=0</c> on Rogue).</summary>
+    private static int RespawnGroup(OriginalCfg cfg)
+    {
+        var section = cfg.Section("Event");
+        var enemy = OriginalWarpGroup.GroupOfEvent(section.Find("KilledByEnemy")?.Value ?? throw new OriginalDataException("CFG [Event] has no KilledByEnemy."));
+        var team = OriginalWarpGroup.GroupOfEvent(section.Find("KilledByTeam")?.Value ?? throw new OriginalDataException("CFG [Event] has no KilledByTeam."));
+        return enemy is { } g && enemy == team ? g : throw new OriginalDataException("CFG [Event] KilledByEnemy and KilledByTeam do not name one warp group.");
     }
 
     private static bool Flag(CfgSection section, string key) => section.Int(key) switch
@@ -181,7 +222,7 @@ public static class OriginalMapBuilder
             Evidence =
             [
                 $"Map: {MapId}.json, the pinned LVL/Rogue.lvl at map-pixel scale (1 world unit = 1 original pixel).",
-                $"Teams and spawns: the SpecificTeam warps of CFG [WarpGroup] InitialEntry={initialEntryGroup} ({spawns}), minus the LVL offset {LioOffsetPixels}; names and MaxPlayers from CFG [TeamInfoN]. NEW: the open store-zone (terrain 10) point nearest each box centre instead of the emulator's random point, and the first warp of a team when it has several.",
+                $"Teams and spawns: the SpecificTeam warps of CFG [WarpGroup] InitialEntry={initialEntryGroup} ({spawns}), minus the LVL offset {LioOffsetPixels}; names and MaxPlayers from CFG [TeamInfoN]. The team spawn recorded here (NEW: the open store-zone (terrain 10) point nearest the centre of the team's first warp box) is only the fallback and the catalog's PlayerSpawn; a pilot who enters or respawns is placed by the warp group itself (WarpResolver over rogue_map.json WarpFields, RT-F052: a random valid row of the team, centre or an open random point in its box).",
                 $"NEW (Steve, November 4, 2026): the first pilot joins team {PilotTeam} ({teams[0].Name}); after that each pilot joins the team with the fewest pilots, ties going to the lower team (CFG [Arena] ForceEvenTeams=0: the original did not force even teams).",
                 $"NEW: the practice targets and asteroids of first_contact.json, moved unchanged to ({PracticeRangeX}, {PracticeRangeY}) in open space east of Cold Harbor.",
             ],
