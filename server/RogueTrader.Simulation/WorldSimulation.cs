@@ -48,18 +48,21 @@ public sealed partial class WorldSimulation
     /// <param name="cargo">Cargo rules and collectible piles; omitted means no cargo space and no piles.</param>
     /// <param name="initialCargo">Starting contents of the player's hold (for example a persisted inventory).</param>
     /// <param name="map">Walls and terrain; omitted means open space everywhere and drops keep their spawn's own life.</param>
-    /// <param name="playerMine">The space mine the player's ship lays from its hold (RT-F038); omitted means it lays none.</param>
+    /// <param name="playerMines">The space mines the player's hull can lay from its hold (RT-F038); omitted means it lays none.</param>
+    /// <param name="mineKinds">Other kinds of mine that may still lie in a saved sector.</param>
     public WorldSimulation(GameCatalog catalog, CargoCatalog? cargo = null,
         IEnumerable<KeyValuePair<string, int>>? initialCargo = null, MiningCatalog? mining = null, MineralFieldCatalog? minerals = null,
         SectorMap? map = null, MeteorShowerCatalog? meteors = null,
-        DefenseSatelliteCatalog? satellites = null, MineDefinition? playerMine = null)
+        DefenseSatelliteCatalog? satellites = null, IReadOnlyList<MineDefinition>? playerMines = null,
+        IReadOnlyList<MineDefinition>? mineKinds = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         Catalog = catalog;
         Map = map;
         cargo ??= new CargoCatalog(0, []);
         Cargo = new CargoHold(cargo, initialCargo);
-        PlayerMine = ValidatePlayerMine(playerMine, cargo);
+        _playerMines = ValidateMines(playerMines ?? [], cargo);
+        _mineKinds = ValidateMines(_playerMines.Concat(mineKinds ?? []), cargo);
         _collectibles = cargo.Collectibles.Select(spawn => new CollectibleState(spawn)).ToList();
         Collectibles = _collectibles.AsReadOnly();
         var spawn = catalog.Sector.PlayerSpawn;

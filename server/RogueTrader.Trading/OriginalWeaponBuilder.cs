@@ -141,14 +141,9 @@ public static class OriginalWeaponBuilder
         return StoreGuns(items).Concat(StoreBombs(items)).Select(item =>
         {
             var raw = item.Record.Value(SkillLogicField);
-            var logic = OriginalSkillLogic.Parse(raw);
-            bool CanUse(OriginalHull hull) => logic.Evaluate(skill => skill == hull.SkillId, percent => percent == hull.VehRecord.Int(VehClassIdField).Value);
-            string HullId(OriginalHull hull) => hull.VehicleId.ToString(CultureInfo.InvariantCulture);
-            var ids = hulls.Hulls.Where(CanUse).Select(HullId).ToList();
             var starts = hulls.Hulls.Where(h => StartingWeapon(h, items).Id == item.Id).Select(HullId).ToList();
-            // The legacy Interceptor flies as the Asp it stood in for, and keeps its own cannon where the Asp starts with this gun.
-            var asp = OriginalShipBuilder.StarterVehicleId.ToString(CultureInfo.InvariantCulture);
-            if (ids.Contains(asp) && !starts.Contains(asp)) ids.Add(OriginalShipBuilder.LegacyStarterHullId);
+            // The legacy Interceptor keeps its own cannon where the Asp starts with this gun.
+            var ids = HullsFor(item, hulls).Where(id => id != OriginalShipBuilder.LegacyStarterHullId || !starts.Contains(StarterHullId)).ToList();
             return new StationWeapon(WeaponId(item), item.Name, item.Buy.Value)
             {
                 HeldCategory = item.Record.Int(HeldCategoryField).Value,
@@ -159,6 +154,22 @@ public static class OriginalWeaponBuilder
                 Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}) f[8]={item.Buy.Value}, f[15]={item.Sell.Value}, f[20]={item.Record.Int(HeldCategoryField).Value}, f[5]=\"{raw}\"" + (AmmoOf(item) is { } ammo ? $", f[{WeaponChainFields.AmmoItem}]={ammo.ItemId}" : ""),
             };
         }).ToList();
+    }
+
+    private static string HullId(OriginalHull hull) => hull.VehicleId.ToString(CultureInfo.InvariantCulture);
+    private static readonly string StarterHullId = OriginalShipBuilder.StarterVehicleId.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The hulls whose licence meets the item's f[5] skill logic (see <see cref="StationWeapons"/>). The legacy Interceptor counts as
+    /// the Asp it stood in for.
+    /// </summary>
+    internal static IReadOnlyList<string> HullsFor(OriginalItem item, OriginalHullCatalog hulls)
+    {
+        var logic = OriginalSkillLogic.Parse(item.Record.Value(SkillLogicField));
+        var ids = hulls.Hulls.Where(h => logic.Evaluate(skill => skill == h.SkillId, percent => percent == h.VehRecord.Int(VehClassIdField).Value))
+            .Select(HullId).ToList();
+        if (ids.Contains(StarterHullId)) ids.Add(OriginalShipBuilder.LegacyStarterHullId);
+        return ids;
     }
 
     /// <summary>What one shot of <paramref name="item"/> uses up (f[31] useAmmoID, f[32] ammoUsedPerShot); null when it needs none.</summary>

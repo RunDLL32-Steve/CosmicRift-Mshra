@@ -278,8 +278,11 @@ public sealed class StationDefinition
             .Concat(Ammunition.Select(a => new CargoItemDefinition(a.Id, a.UnitWeight) { MaxQuantity = a.MaxCarried, KeptOnDestruction = true })),
             Collectibles);
 
-    /// <summary>The mine the ship lays (the first the stores sell), or null when the station sells none.</summary>
-    [JsonIgnore] public MineDefinition? PlayerMine => Munitions.FirstOrDefault()?.Mine;
+    /// <summary>Every mine the stores sell.</summary>
+    [JsonIgnore] public IReadOnlyList<MineDefinition> Mines => Munitions.Select(m => m.Mine).ToArray();
+
+    /// <summary>The mines a hull can lay, in ITM order.</summary>
+    public IReadOnlyList<MineDefinition> MinesFor(string hullId) => Munitions.Where(m => m.Hulls.Contains(hullId)).Select(m => m.Mine).ToArray();
 
     /// <summary>Goods at their own prices; a Trading Outpost recipe is a sell price for its input item.</summary>
     /// <remarks>Goods and recipes are priced at the Trading Posts, repairs at the Repair Docks, upgrades and hulls at the stores.</remarks>
@@ -416,6 +419,7 @@ public sealed class StationDefinition
             if (Goods.Any(g => g.Id == munition.Id)) throw new InvalidDataException($"Munition '{munition.Id}' is also a station good.");
             if (munition.Mine.ItemId != munition.Id) throw new InvalidDataException($"Munition '{munition.Id}' lays a mine that uses '{munition.Mine.ItemId}'.");
             if (munition.MaxCarried < 1 || munition.Buy < 0 || munition.Sell < 0) throw new InvalidDataException($"Munition '{munition.Id}' needs a carry limit and prices.");
+            if (munition.Hulls is not { Count: > 0 }) throw new InvalidDataException($"No hull can lay munition '{munition.Id}'.");
             try { munition.Mine.Validate(); }
             catch (ArgumentException e) { throw new InvalidDataException(e.Message, e); }
         }

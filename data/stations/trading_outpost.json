@@ -14,7 +14,9 @@
     "Ammunition: sold at every home store for its raw f[8] and bought back for its raw f[15]; a hold carries at most the magnitude of the negative f[13] maxAllowed (the emulator's Player.inventoryModify); rounds are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026), although NWS row 338 has a destroyed ship drop part of its ammunition.",
     "Collectible piles: placement (offsets from the station) and quantities.",
     "Refinery (RT-F044): both original refineries stand where LIO type 5 rows 13 'RefineryA' and 14 'RefineryB' place actor -400, and every recipe value is original (VEH id 400 ComputerProduct blocks, CFG [Vehicle] ComputerProduceRadius=250 and ComputerProduceInParallel=0, read with the emulator's ArenaComputer rules). NEW: the order is committed in one transaction when the refining time ends (the emulator takes the ore when the order is placed), so a lost order never loses or duplicates cargo; and 'one timed order at a time' is kept per pilot, because the emulator's single production line belongs to the whole arena.",
-    "Plasma Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); every hull may carry it (f[5] '!%1' skill logic undecoded); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026)."
+    "Plasma Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 13 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
+    "Moltor Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 4 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
+    "Bio Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 4 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026)."
   ],
   "x": 1936,
   "y": 1696,
@@ -1592,7 +1594,8 @@
         "lifetimeSeconds": 60,
         "dropIntervalSeconds": 1.5,
         "maxLivePerPlayer": 3,
-        "source": "Derived by OriginalMineBuilder from ITM/Rogue_mp.itm row 13 (id 102, 'Space Mines'): f[108] proximityRadius 56, f[159..161] electronic (Energy) damage radius/inner/outer 100/20000/5000, f[171..173] energy drain radius/inner/outer 100/750000/0, f[115] inactiveTime 0, f[110] aliveTime 6000, f[54] fireDelay 150, f[131] maxLivePerPlayer 3; energy amounts in thousandths (OriginalEnergyScale), times in 10 ms units.",
+        "liveCategory": 8,
+        "source": "Derived by OriginalMineBuilder from ITM/Rogue_mp.itm row 13 (id 102, 'Space Mines'): f[108] proximityRadius 56, f[159..161] electronic (Energy) damage radius/inner/outer 100/20000/5000, f[171..173] energy drain radius/inner/outer 100/750000/0, f[115] inactiveTime 0, f[110] aliveTime 6000, f[54] fireDelay 150, f[131] maxLivePerPlayer 3, f[130] maxLiveCategoryCode 8; energy amounts in thousandths (OriginalEnergyScale), times in 10 ms units.",
         "newValues": [
           "Lifetime and arm time read f[110] aliveTime and f[115] inactiveTime in the 10 ms units of fireDelay (G10 W3 reading; the unit is not proven).",
           "Radii are read as map pixels; the mine goes off when a ship's edge comes within the proximity radius, and its blast reaches ships whose centre is inside the blast radius.",
@@ -1600,7 +1603,100 @@
           "A mine never goes off for, or hurts, the pilot who laid it; a mine whose life runs out vanishes without a blast.",
           "Armour reduces the hull damage by its damage type as it does for cannon hits (RT-F041); f[132] maxLivePerTeam 15 is not applied (the sector has one pilot)."
         ]
-      }
+      },
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
+    },
+    {
+      "id": "1044",
+      "name": "Moltor Mine",
+      "unitWeight": 0,
+      "buy": 25,
+      "sell": 25,
+      "maxCarried": 10,
+      "mine": {
+        "id": "1044",
+        "name": "Moltor Mine",
+        "itemId": "1044",
+        "proximityRadius": 56,
+        "blastRadius": 100,
+        "shieldDrainInner": 750,
+        "shieldDrainOuter": 0,
+        "damageInner": 20,
+        "damageOuter": 5,
+        "damageType": "Energy",
+        "armSeconds": 0,
+        "lifetimeSeconds": 60,
+        "dropIntervalSeconds": 1.75,
+        "maxLivePerPlayer": 3,
+        "liveCategory": 8,
+        "source": "Derived by OriginalMineBuilder from ITM/Rogue_mp.itm row 15 (id 1044, 'Space Mines'): f[108] proximityRadius 56, f[159..161] electronic (Energy) damage radius/inner/outer 100/20000/5000, f[171..173] energy drain radius/inner/outer 100/750000/0, f[115] inactiveTime 0, f[110] aliveTime 6000, f[54] fireDelay 175, f[131] maxLivePerPlayer 3, f[130] maxLiveCategoryCode 8; energy amounts in thousandths (OriginalEnergyScale), times in 10 ms units.",
+        "newValues": [
+          "Lifetime and arm time read f[110] aliveTime and f[115] inactiveTime in the 10 ms units of fireDelay (G10 W3 reading; the unit is not proven).",
+          "Radii are read as map pixels; the mine goes off when a ship's edge comes within the proximity radius, and its blast reaches ships whose centre is inside the blast radius.",
+          "Drain and damage fall linearly from inner at the centre to outer at the blast radius (the raw damage mode fields are kept unread).",
+          "A mine never goes off for, or hurts, the pilot who laid it; a mine whose life runs out vanishes without a blast.",
+          "Armour reduces the hull damage by its damage type as it does for cannon hits (RT-F041); f[132] maxLivePerTeam 15 is not applied (the sector has one pilot)."
+        ]
+      },
+      "hulls": [
+        "2005",
+        "2006",
+        "2008",
+        "2009"
+      ]
+    },
+    {
+      "id": "1039",
+      "name": "Bio Mine",
+      "unitWeight": 0,
+      "buy": 25,
+      "sell": 25,
+      "maxCarried": 10,
+      "mine": {
+        "id": "1039",
+        "name": "Bio Mine",
+        "itemId": "1039",
+        "proximityRadius": 56,
+        "blastRadius": 100,
+        "shieldDrainInner": 750,
+        "shieldDrainOuter": 0,
+        "damageInner": 20,
+        "damageOuter": 5,
+        "damageType": "Explosive",
+        "armSeconds": 0,
+        "lifetimeSeconds": 60,
+        "dropIntervalSeconds": 2,
+        "maxLivePerPlayer": 3,
+        "liveCategory": 8,
+        "source": "Derived by OriginalMineBuilder from ITM/Rogue_mp.itm row 51 (id 1039, 'Space Mines'): f[108] proximityRadius 56, f[155..157] explosive (Explosive) damage radius/inner/outer 100/20000/5000, f[171..173] energy drain radius/inner/outer 100/750000/0, f[115] inactiveTime 0, f[110] aliveTime 6000, f[54] fireDelay 200, f[131] maxLivePerPlayer 3, f[130] maxLiveCategoryCode 8; energy amounts in thousandths (OriginalEnergyScale), times in 10 ms units.",
+        "newValues": [
+          "Lifetime and arm time read f[110] aliveTime and f[115] inactiveTime in the 10 ms units of fireDelay (G10 W3 reading; the unit is not proven).",
+          "Radii are read as map pixels; the mine goes off when a ship's edge comes within the proximity radius, and its blast reaches ships whose centre is inside the blast radius.",
+          "Drain and damage fall linearly from inner at the centre to outer at the blast radius (the raw damage mode fields are kept unread).",
+          "A mine never goes off for, or hurts, the pilot who laid it; a mine whose life runs out vanishes without a blast.",
+          "Armour reduces the hull damage by its damage type as it does for cannon hits (RT-F041); f[132] maxLivePerTeam 15 is not applied (the sector has one pilot)."
+        ]
+      },
+      "hulls": [
+        "2001",
+        "2004",
+        "2010",
+        "2003"
+      ]
     }
   ],
   "warpAbilities": [

@@ -7,10 +7,14 @@ namespace RogueTrader.Trading;
 /// <summary>A space mine the home stores sell (RT-F038), with the rules of the mine it lays.</summary>
 /// <param name="Id">The ITM id, which is also the cargo item each mine uses up (the mine is its own ammunition, f[31]).</param>
 /// <param name="MaxCarried">Most of these one hold carries.</param>
-public sealed record StationMunition(string Id, string Name, long UnitWeight, long Buy, long Sell, int MaxCarried, MineDefinition Mine);
+public sealed record StationMunition(string Id, string Name, long UnitWeight, long Buy, long Sell, int MaxCarried, MineDefinition Mine)
+{
+    /// <summary>The hulls that can lay it (ITM f[5] skill logic).</summary>
+    public IReadOnlyList<string> Hulls { get; init; } = [];
+}
 
 /// <summary>
-/// Derives the Plasma Mine (ITM/Rogue_mp.itm row 13, id 102, "Space Mines") as a <see cref="MineDefinition"/> and a store item.
+/// Derives the "Space Mines" of ITM/Rogue_mp.itm whose rules are known (Plasma Mine 102, Moltor Mine 1044 and Bio Mine 1039) as a <see cref="MineDefinition"/> and a store item.
 /// Field names are the InfantryOnline emulator's <c>ItmInfo.Projectile.cs</c> (bb97579e) names for the same indexes; the energy
 /// and damage scales are <see cref="OriginalEnergyScale"/>; time fields are read in the 10 ms units the emulator uses for fireDelay.
 /// </summary>
@@ -28,15 +32,23 @@ public static class OriginalMineBuilder
     /// <summary>The per-damage-type blast radius fields, each followed by its inner, outer and mode fields.</summary>
     private static readonly (int Radius, string Field)[] HullDamageRadii = [(151, "kinetic"), (155, "explosive"), (159, "electronic")];
     private const int EnergyDrainRadius = 171;
-    private const int MaxLivePerTeamField = 132;
+    private const int MaxLiveCategoryField = 130, MaxLivePerTeamField = 132, HeldCategoryField = 20;
+    /// <summary>ITM f[20] and CFG [HeldCategory] Limit7=1: a pilot holds one kind of mine at a time.</summary>
+    public const int MineHeldCategory = 7;
 
-    /// <summary>The Plasma Mine of <paramref name="items"/>.</summary>
-    public static StationMunition PlasmaMine(OriginalItemCatalog items)
+    /// <summary>
+    /// The mines the stores sell, in ITM order: the "Space Mines" rows with no child projectile and no stopped recharge, fire or
+    /// thrust. That leaves out the Shard Mine (child 3011, whose spray is undecoded) and the Disruptor and Concussion Mines.
+    /// </summary>
+    public static IReadOnlyList<StationMunition> StoreMines(OriginalHullCatalog hulls, OriginalItemCatalog items)
     {
+        ArgumentNullException.ThrowIfNull(hulls);
         ArgumentNullException.ThrowIfNull(items);
-        var item = items.Items.SingleOrDefault(i => i.Id == PlasmaMineId && i.Category == SpaceMinesCategory)
-            ?? throw new OriginalDataException($"ITM id {PlasmaMineId} is not one '{SpaceMinesCategory}' item.");
-        return Munition(item);
+        return items.Items.Where(i => i.Category == SpaceMinesCategory).Where(i =>
+        {
+            var p = OriginalProjectile.Of(i);
+            return p.ExplodeItem.Value == 0 && p.AntiRecharge.Value == 0 && p.AntiFire.Value == 0 && p.AntiThrust.Value == 0;
+        }).Select(i => Munition(i) with { Hulls = OriginalWeaponBuilder.HullsFor(i, hulls) }).ToList();
     }
 
     public static StationMunition Munition(OriginalItem item)
@@ -44,6 +56,8 @@ public static class OriginalMineBuilder
         ArgumentNullException.ThrowIfNull(item);
         var projectile = OriginalProjectile.Of(item);
         var r = item.Record;
+        if (r.Int(HeldCategoryField).Value != MineHeldCategory)
+            throw new OriginalDataException($"{item.Name} (ITM row {item.RowNumber}) is not in held category {MineHeldCategory}.");
         if (r.Int(UseAmmoIdField).Value != item.Id || projectile.AmmoUsedPerShot.Value != 1)
             throw new OriginalDataException($"{item.Name} (ITM row {item.RowNumber}) is not a mine that uses one of itself per drop.");
         if (projectile.MuzzleVelocity.Value != 0 || projectile.InheritedSpeed.Value != 0)
@@ -78,12 +92,13 @@ public static class OriginalMineBuilder
             LifetimeSeconds = Time(projectile.AliveTime.Value),
             DropIntervalSeconds = OriginalShipPhysics.FireIntervalSeconds(projectile),
             MaxLivePerPlayer = projectile.MaxLivePerPlayer.Value,
+            LiveCategory = r.Int(MaxLiveCategoryField).Value,
             Source = $"Derived by OriginalMineBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
                 + $"f[{ItmProjectileFields.ProximityRadius}] proximityRadius {projectile.ProximityRadius.Value}, "
                 + $"f[{hullRadiusField}..{hullRadiusField + 2}] {fieldName} ({damageType}) damage radius/inner/outer {hullRadius}/{r.Int(hullRadiusField + 1).Value}/{r.Int(hullRadiusField + 2).Value}, "
                 + $"f[{EnergyDrainRadius}..{EnergyDrainRadius + 2}] energy drain radius/inner/outer {drainRadius}/{r.Int(EnergyDrainRadius + 1).Value}/{r.Int(EnergyDrainRadius + 2).Value}, "
                 + $"f[{ItmProjectileFields.InactiveTime}] inactiveTime {projectile.InactiveTime.Value}, f[{ItmProjectileFields.AliveTime}] aliveTime {projectile.AliveTime.Value}, "
-                + $"f[{ItmProjectileFields.FireDelay}] fireDelay {projectile.FireDelay.Value}, f[{ItmProjectileFields.MaxLivePerPlayer}] maxLivePerPlayer {projectile.MaxLivePerPlayer.Value}; "
+                + $"f[{ItmProjectileFields.FireDelay}] fireDelay {projectile.FireDelay.Value}, f[{ItmProjectileFields.MaxLivePerPlayer}] maxLivePerPlayer {projectile.MaxLivePerPlayer.Value}, f[{MaxLiveCategoryField}] maxLiveCategoryCode {r.Int(MaxLiveCategoryField).Value}; "
                 + "energy amounts in thousandths (OriginalEnergyScale), times in 10 ms units.",
             NewValues =
             [
@@ -102,6 +117,7 @@ public static class OriginalMineBuilder
     public static string StationNote(StationMunition munition) =>
         $"{munition.Name}: sold at every home store for its raw buy f[8]={munition.Buy} and bought back for its raw sell f[15]={munition.Sell} "
         + $"(NEW: where the original sold mines is unknown); a hold carries at most {munition.MaxCarried}, the magnitude of f[{MaxAllowedField}] maxAllowed "
-        + $"-{munition.MaxCarried} (NEW: the sign's meaning is open); every hull may carry it (f[5] '!%1' skill logic undecoded); mines are bought "
+        + $"-{munition.MaxCarried} (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[{MaxLiveCategoryField}]={munition.Mine.LiveCategory} (RECONSTRUCTED); "
+        + $"{munition.Hulls.Count} hull ids can lay it (f[5] skill logic); mines are bought "
         + "items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).";
 }

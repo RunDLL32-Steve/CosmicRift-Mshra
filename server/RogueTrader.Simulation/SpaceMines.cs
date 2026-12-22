@@ -43,8 +43,24 @@ public sealed partial class WorldSimulation
     private long _nextMineId;
     private long _nextMineDropTick;
 
-    /// <summary>The mine the player's ship lays from its hold; null when it carries no mine launcher (nothing is laid).</summary>
-    public MineDefinition? PlayerMine { get; }
+    /// <summary>Every kind of mine this world knows, so a saved mine keeps its kind after its owner changes ship.</summary>
+    private readonly IReadOnlyList<MineDefinition> _mineKinds;
+    /// <summary>The kinds the player's hull can lay, in the store's order.</summary>
+    private readonly IReadOnlyList<MineDefinition> _playerMines;
+
+    /// <summary>
+    /// The mine the player's ship lays from its hold: the first kind its hull can lay that is aboard, or the first it could lay when
+    /// none is. Null when it can lay none.
+    /// </summary>
+    public MineDefinition? PlayerMine => _playerMines.FirstOrDefault(m => Cargo.Quantity(m.ItemId) > 0) ?? _playerMines.FirstOrDefault();
+
+    /// <summary>The player's mines in space that count towards the limit of <paramref name="mine"/>.</summary>
+    public int LiveMines(MineDefinition mine)
+    {
+        ArgumentNullException.ThrowIfNull(mine);
+        return _mines.Count(m => m.OwnerShipId == Player.Id
+            && (m.Definition.Id == mine.Id || mine.LiveCategory != 0 && m.Definition.LiveCategory == mine.LiveCategory));
+    }
 
     /// <summary>Mines lying in space, oldest first.</summary>
     public IReadOnlyList<MineState> Mines => _mines;
@@ -55,17 +71,20 @@ public sealed partial class WorldSimulation
     public long MinesLaid { get; private set; }
 
     /// <summary>The mine's item must be a cargo item this world knows, since every mine laid comes out of the hold.</summary>
-    private static MineDefinition? ValidatePlayerMine(MineDefinition? mine, CargoCatalog cargo)
+    private static MineDefinition[] ValidateMines(IEnumerable<MineDefinition> mines, CargoCatalog cargo)
     {
-        if (mine is null) return null;
-        mine.Validate();
-        if (!cargo.IsKnown(mine.ItemId))
-            throw new ArgumentException($"Mine '{mine.Id}' uses unknown cargo item '{mine.ItemId}'.", nameof(mine));
-        return mine;
+        var kinds = mines.DistinctBy(m => m.Id).ToArray();
+        foreach (var mine in kinds)
+        {
+            mine.Validate();
+            if (!cargo.IsKnown(mine.ItemId))
+                throw new ArgumentException($"Mine '{mine.Id}' uses unknown cargo item '{mine.ItemId}'.", nameof(mines));
+        }
+        return kinds;
     }
 
     /// <summary>
-    /// Lays one mine where the ship is, at rest (the Plasma Mine's original muzzle velocity and inherited speed are both 0). It
+    /// Lays one mine where the ship is, at rest (every original mine's muzzle velocity and inherited speed are both 0). It
     /// needs a mine in the hold, the drop interval to have passed, fewer than the per-pilot limit already lying in space, and the
     /// ship outside a safe zone.
     /// The unit leaves the hold at once and the world records it as a pickup of -1, so the profile is charged through the same
@@ -76,7 +95,7 @@ public sealed partial class WorldSimulation
         if (PlayerMine is not { } mine || TickNumber < _nextMineDropTick) return;
         // No weapon is used in a safe zone (RT-F065), mines included.
         if (IsSafe(Player)) return;
-        if (_mines.Count(m => m.OwnerShipId == Player.Id && m.Definition.Id == mine.Id) >= mine.MaxLivePerPlayer) return;
+        if (LiveMines(mine) >= mine.MaxLivePerPlayer) return;
         if (!Cargo.TryRemove(mine.ItemId, 1)) return;
         var id = ++_nextMineId;
         _mines.Add(new MineState(id, Player.Id, mine, Player.Position));
@@ -146,7 +165,7 @@ public sealed partial class WorldSimulation
         _mines.Select(m => new MineSnapshot(m.Id, m.OwnerShipId, m.Definition.Id, m.Position.X, m.Position.Y, m.AgeTicks)).ToArray();
 
     /// <summary>
-    /// Puts saved mines back. Only mines of this world's player mine are restored (a mine needs its definition); one whose life
+    /// Puts saved mines back. Only kinds this world knows are restored (a mine needs its definition); one whose life
     /// has run out, or with a bad position or a repeated id, is dropped.
     /// </summary>
     private void RestoreMines(IReadOnlyList<MineSnapshot>? saved)
@@ -154,7 +173,7 @@ public sealed partial class WorldSimulation
         _mines.Clear();
         foreach (var m in saved ?? [])
         {
-            if (m is null || PlayerMine is not { } mine || m.MineId != mine.Id || string.IsNullOrEmpty(m.OwnerShipId)
+            if (m is null || _mineKinds.FirstOrDefault(k => k.Id == m.MineId) is not { } mine || string.IsNullOrEmpty(m.OwnerShipId)
                 || !float.IsFinite(m.X) || !float.IsFinite(m.Y) || m.AgeTicks < 0 || _mines.Any(x => x.Id == m.Id))
                 continue;
             var state = new MineState(m.Id, m.OwnerShipId, mine, new Vector2(m.X, m.Y), m.AgeTicks);

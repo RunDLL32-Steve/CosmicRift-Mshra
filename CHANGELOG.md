@@ -1,5 +1,12 @@
 # Changelog
 
+## Moltor and Bio Mines — December 22, 2026
+
+-   RT-F090 and RT-F126: home stores sell the Moltor Mine to the four Grazi hulls and the Bio Mine to the four Skithzar hulls, at the original 25 credits, bought back for 25, up to ten in the hold. Both work like the Plasma Mine; the Bio Mine does Explosive hull damage instead of Energy, and they take 1.75 and 2 seconds between drops instead of 1.5.
+-   RT-F038: a pilot holds one kind of mine at a time (`rogue.cfg` HeldCategory Limit7=1), so another kind is sold only once the last is laid or sold. All kinds share the limit of three in space.
+-   Mines already laid stay in the sector, with their own kind, when their owner changes to a hull that cannot lay them.
+-   Still open: the Shard Mine (its spray of projectiles is undecoded), and the Disruptor, Concussion and Repulsor Mines (they disable or push ships).
+
 ## The Solar Mold grows, and the Null stations wait for a crowded sector — December 22, 2026
 
 -   RT-F062: one Solar Mold stands in the sector from the start, in the area of `LIO/Rogue.lio` row 80, and after one is destroyed another comes within 80 minutes. It has 500 hull, repairs 1 hull a second, never fires, and is announced with the original "Solar Mold infestation reported!".

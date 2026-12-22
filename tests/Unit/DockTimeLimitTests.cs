@@ -226,7 +226,7 @@ public sealed class DockTimeLimitTests
     {
         var mine = new MineDefinition { Id = "102", Name = "Plasma Mine", ItemId = "102", ProximityRadius = 56, BlastRadius = 100, LifetimeSeconds = 60, MaxLivePerPlayer = 3 };
         var world = new WorldSimulation(TestWorld.Catalog(sector: new SectorDefinition { PlayerSpawn = new SpawnDefinition { X = 80, Y = 320, Heading = 0 } }),
-            new CargoCatalog(100, [new CargoItemDefinition("102", 0)]), new Dictionary<string, int> { ["102"] = 1 }, map: TimedUnsafeMap(), playerMine: mine);
+            new CargoCatalog(100, [new CargoItemDefinition("102", 0)]), new Dictionary<string, int> { ["102"] = 1 }, map: TimedUnsafeMap(), playerMines: [mine]);
         Idle(world, 100);
         Assert.Equal(100, world.PlayerStillTicks);
         world.Tick(new ShipInput(0, 0, false, LayMine: true));

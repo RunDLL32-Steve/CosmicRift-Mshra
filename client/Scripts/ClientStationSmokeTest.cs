@@ -373,7 +373,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             GD.Print("STATION SMOKE PASS: the Hangar at Cold Harbor lists the owned ships (switching is covered by the unit tests)");
 
             // Space mines (RT-F038): the Plasma Mine sells at the home store for its original price.
-            var munition = station.Munitions.Single();
+            var munition = station.Munitions[0];
             var walletBeforeMines = session.Profile!.Wallet;
             Press($"munition:{munition.Id}");
             Press($"munition:{munition.Id}");

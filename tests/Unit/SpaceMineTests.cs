@@ -34,6 +34,7 @@ public sealed class SpaceMineTests
         LifetimeSeconds = lifetimeSeconds,
         DropIntervalSeconds = 1.5f,
         MaxLivePerPlayer = 3,
+        LiveCategory = 8,
     };
 
     private static CargoCatalog Cargo() =>
@@ -41,7 +42,7 @@ public sealed class SpaceMineTests
 
     private static WorldSimulation World(int mines = 5, MineDefinition? mine = null, params TargetDefinition[] targets) =>
         new(TestWorld.Catalog(sector: new SectorDefinition { Targets = targets }), Cargo(),
-            new Dictionary<string, int> { [MineItem] = mines }, playerMine: mine ?? Mine());
+            new Dictionary<string, int> { [MineItem] = mines }, playerMines: [mine ?? Mine()]);
 
     private static readonly ShipInput Lay = new(0, 0, false, LayMine: true);
 
@@ -200,7 +201,7 @@ public sealed class SpaceMineTests
         var map = TestWorld.RogueMap;
         var safe = Enumerable.Range(0, (int)(map.PixelWidth / 16)).SelectMany(x => Enumerable.Range(0, (int)(map.PixelHeight / 16)).Select(y => new Vector2(x * 16 + 8, y * 16 + 8)))
             .First(p => map.IsSafeAt(p) && !map.IsBlocked(p));
-        var world = new WorldSimulation(TestWorld.RogueCatalog(), Cargo(), new Dictionary<string, int> { [MineItem] = 5 }, map: map, playerMine: Mine());
+        var world = new WorldSimulation(TestWorld.RogueCatalog(), Cargo(), new Dictionary<string, int> { [MineItem] = 5 }, map: map, playerMines: [Mine()]);
         Assert.True(world.RestorePlayer(safe, 0, world.Player.Hull));
         world.Tick(Lay);
         Assert.Empty(world.Mines);
@@ -240,8 +241,7 @@ public sealed class SpaceMineTests
     public async Task MinesAreBoughtAtHomeStoresUsedOnceAndKeptWhenTheShipIsDestroyed()
     {
         var station = LoadStation();
-        var munition = Assert.Single(station.Munitions);
-        Assert.Equal(munition.Mine, station.PlayerMine);
+        var munition = station.Munitions[0];
         var session = new StationProfileSession(new InMemoryProfileRepository(), station, "starter_interceptor", TestCargo.Capacity);
         Assert.True((await session.OpenOrCreateAsync("mine-pilot")).Succeeded);
         // Credits from a Trading Post recipe (the starting wallet is 0).
@@ -283,19 +283,84 @@ public sealed class SpaceMineTests
     [RequiresOriginalAssetsFact]
     public void PlasmaMineIsDerivedFromItsOriginalItemRow()
     {
-        var munition = OriginalMineBuilder.PlasmaMine(OriginalItemCatalog.Load(OriginalAssets.Root!));
+        var derived = OriginalMineBuilder.StoreMines(OriginalHullCatalog.Load(OriginalAssets.Root!), OriginalItemCatalog.Load(OriginalAssets.Root!));
+        var munition = derived[0];
         Assert.Equal(("102", "Plasma Mine", 0L, 25L, 25L, 10), (munition.Id, munition.Name, munition.UnitWeight, munition.Buy, munition.Sell, munition.MaxCarried));
         var m = munition.Mine;
         Assert.Equal((56f, 100f, 750f, 0f, 20f, 5f, (DamageType?)DamageType.Energy), (m.ProximityRadius, m.BlastRadius, m.ShieldDrainInner, m.ShieldDrainOuter, m.DamageInner, m.DamageOuter, m.DamageType));
         Assert.Equal((0f, 60f, 1.5f, 3), (m.ArmSeconds, m.LifetimeSeconds, m.DropIntervalSeconds, m.MaxLivePerPlayer));
-        Assert.Equal(munition, LoadStation().Munitions.Single() with { Mine = munition.Mine }); // shipped data matches the derivation
-        Assert.Equal(m with { NewValues = null }, LoadStation().PlayerMine! with { NewValues = null });
+        // Shipped data matches the derivation.
+        var shipped = LoadStation().Munitions;
+        Assert.Equal(derived.Select(d => d with { Mine = munition.Mine, Hulls = [] }), shipped.Select(s => s with { Mine = munition.Mine, Hulls = [] }));
+        Assert.Equal(derived.Select(d => d.Mine with { NewValues = null }), shipped.Select(s => s.Mine with { NewValues = null }));
+        Assert.All(derived.Zip(shipped), p => Assert.Equal(p.First.Hulls, p.Second.Hulls));
     }
 
     [Fact]
     public void FixtureMineMatchesTheShippedPlasmaMine()
     {
-        var shipped = LoadStation().PlayerMine!;
+        var shipped = LoadStation().Mines[0];
         Assert.Equal(Mine() with { Source = shipped.Source, NewValues = shipped.NewValues }, shipped);
+    }
+
+    [Fact]
+    public void TheStoresSellThreeMinesAndEachRaceMineOnlyFitsItsOwnHulls()
+    {
+        var station = LoadStation();
+        Assert.Equal([("102", "Plasma Mine"), ("1039", "Bio Mine"), ("1044", "Moltor Mine")], station.Munitions.Select(m => (m.Id, m.Name)).OrderBy(m => m.Id));
+        Assert.All(station.Munitions, m => Assert.Equal((25L, 25L, 10, 3, 8), (m.Buy, m.Sell, m.MaxCarried, m.Mine.MaxLivePerPlayer, m.Mine.LiveCategory)));
+        var moltor = station.Munitions.Single(m => m.Id == "1044");
+        var bio = station.Munitions.Single(m => m.Id == "1039");
+        Assert.Equal((1.75f, DamageType.Energy), (moltor.Mine.DropIntervalSeconds, moltor.Mine.DamageType));
+        Assert.Equal((2f, DamageType.Explosive), (bio.Mine.DropIntervalSeconds, bio.Mine.DamageType));
+        // f[5] names four licences each, and the races share none.
+        Assert.Equal((4, 4), (moltor.Hulls.Count, bio.Hulls.Count));
+        Assert.Empty(moltor.Hulls.Intersect(bio.Hulls));
+        Assert.All(moltor.Hulls.Concat(bio.Hulls), h => Assert.Contains(h, station.Munitions.Single(m => m.Id == "102").Hulls));
+    }
+
+    [Fact]
+    public async Task APilotHoldsOneKindOfMineAndOnlyBuysWhatTheirHullCanLay()
+    {
+        var station = LoadStation();
+        var moltor = station.Munitions.Single(m => m.Id == "1044");
+        var session = new StationProfileSession(new InMemoryProfileRepository(), station, moltor.Hulls[0], TestCargo.Capacity);
+        Assert.True((await session.OpenOrCreateAsync("grazi-pilot")).Succeeded);
+        Assert.Equal(TransactionStatus.Applied, (await session.GrantPickupAsync("w0", new CargoPickup(0, "p", "1044", 2, 0))).Status);
+
+        // Another kind is refused and nothing is charged; more of the same kind passes the check.
+        var refused = await session.BuyMunitionAsync("102", 1, station.X, station.Y);
+        Assert.Equal((TransactionStatus.Rejected, RejectionReason.UpgradeSlotHeld), (refused.Status, refused.Reason));
+        Assert.Equal("1044", session.OtherMineHeld("102")!.Id);
+        Assert.Equal(RejectionReason.None, session.MunitionRefusal("1044"));
+        Assert.Equal(RejectionReason.WeaponNotForHull, (await session.BuyMunitionAsync("1039", 1, station.X, station.Y)).Reason);
+
+        // Once the last one is sold the other kind can be bought.
+        Assert.Equal(TransactionStatus.Applied, (await session.SellMunitionAsync("1044", 2, station.X, station.Y)).Status);
+        Assert.Equal(TransactionStatus.Applied, (await session.BuyMunitionAsync("102", 1, station.X, station.Y)).Status);
+        Assert.Equal(RejectionReason.UpgradeSlotHeld, session.MunitionRefusal("1044"));
+    }
+
+    [Fact]
+    public void AllKindsShareOneLiveLimitAndTheKindAboardIsLaid()
+    {
+        var bio = Mine() with { Id = "bio", ItemId = "bio" };
+        var cargo = new CargoCatalog(1_000, [new CargoItemDefinition(MineItem, 0), new CargoItemDefinition("bio", 0)]);
+        WorldSimulation New(int plasma, int bios, params MineDefinition[] usable) => new(TestWorld.Catalog(sector: new SectorDefinition()), cargo,
+            new Dictionary<string, int> { [MineItem] = plasma, ["bio"] = bios }, playerMines: usable, mineKinds: [Mine(), bio]);
+
+        var world = New(2, 5, Mine(), bio);
+        TestWorld.Tick(world, 600, Lay);
+        Assert.Equal([MineItem, MineItem, "bio"], world.Mines.Select(m => m.Definition.Id));
+        Assert.Equal(3, world.LiveMines(Mine()));
+        Assert.Equal(4, world.Cargo.Quantity("bio"));
+
+        // A hull that cannot lay the kind aboard lays nothing, and saved mines of both kinds come back for any hull.
+        var other = New(0, 5, Mine());
+        Assert.Equal(MineItem, other.PlayerMine!.Id);
+        Assert.True(other.RestoreSector(world.CaptureSector()));
+        Assert.Equal([MineItem, MineItem, "bio"], other.Mines.Select(m => m.Definition.Id));
+        TestWorld.Tick(other, 10, Lay);
+        Assert.Equal(5, other.Cargo.Quantity("bio"));
     }
 }
