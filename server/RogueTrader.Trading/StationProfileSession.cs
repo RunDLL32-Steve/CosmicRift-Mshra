@@ -19,6 +19,12 @@ public sealed record RefineOrder(string TransactionId, StationRefineRecipe Recip
 public sealed record TradeOrder(string TransactionId, StationTrade Trade, string PostId, int Quantity, float ShipX, float ShipY,
     DateTimeOffset ReadyAt);
 
+/// <summary>
+/// A Repair Dock order waiting for its repair time to end: <see cref="Repair"/> at <see cref="DockId"/>, committed under
+/// <see cref="TransactionId"/> at <see cref="ReadyAt"/>.
+/// </summary>
+public sealed record RepairOrder(string TransactionId, StationRepair Repair, string DockId, float ShipX, float ShipY, DateTimeOffset ReadyAt);
+
 /// <summary>Outcome of opening or reloading the session profile, phrased for a client status line.</summary>
 public sealed record ProfileOpenOutcome(bool Succeeded, bool Created, ProfileLoadStatus Status, long Revision, string Message);
 
@@ -261,7 +267,65 @@ public sealed class StationProfileSession
     /// every computer, so a refinery order and a Trading Post order wait for each other (kept per pilot here, NEW).
     /// </summary>
     private bool TimedOrderPending =>
-        _refineOrders.Any(o => o.Recipe.Duration > TimeSpan.Zero) || _tradeOrders.Any(o => o.Trade.Duration > TimeSpan.Zero);
+        _refineOrders.Any(o => o.Recipe.Duration > TimeSpan.Zero) || _tradeOrders.Any(o => o.Trade.Duration > TimeSpan.Zero)
+        || _repairOrders.Any(o => o.Repair.Duration > TimeSpan.Zero);
+
+    private readonly List<RepairOrder> _repairOrders = [];
+
+    /// <summary>Repair Dock orders placed and not yet delivered, oldest first.</summary>
+    public IReadOnlyList<RepairOrder> RepairOrders => _repairOrders;
+
+    /// <summary>True when a repair's time has ended, so <see cref="DeliverRepairedAsync"/> has work to do.</summary>
+    public bool RepairOrderDue => _repairOrders.Count > 0 && _repairOrders[0].ReadyAt <= _time.GetUtcNow();
+
+    /// <summary>
+    /// Places an order at the Repair Dock the ship is within range of (RT-F047, emulator ArenaComputer.produceRequest with the
+    /// pinned VEH id 407 blocks): the service's Cost is charged and its product applied once its time (Time 150 x 10 ms = 1.5 s
+    /// for every original service) has passed. A hull repair is refused at full hull (or on a destroyed ship) and Remove Armor
+    /// with no armour fitted, both with <see cref="RejectionReason.NothingToRepair"/> and never charged. Only one repair runs at a
+    /// time, and a timed one waits for any other timed order (<see cref="RejectionReason.SiteBusy"/>). Nothing is charged until
+    /// <see cref="DeliverRepairedAsync"/> commits the order, so an order lost to a relaunch costs nothing.
+    /// </summary>
+    public RejectionReason OrderRepair(string repairId, float shipX, float shipY, float hull, float maximumHull)
+    {
+        RequireProfile();
+        var profile = Profile;
+        if (profile is null) return RejectionReason.ProfileNotOpen;
+        var repair = Station.Repair(repairId);
+        if (repair is null) return RejectionReason.NotForSale;
+        if (DockedAt(shipX, shipY) is not { Service: SiteServices.Repair } site) return RejectionReason.StationAccessDenied;
+        if (repair.RemovesUpgrade ? !repair.RemovesUpgrades!.Any(profile.Upgrades.Contains) : !float.IsFinite(hull) || hull <= 0 || hull >= maximumHull)
+            return RejectionReason.NothingToRepair;
+        if (profile.Wallet < repair.Price) return RejectionReason.InsufficientFunds;
+        if (_repairOrders.Count > 0 || (repair.Duration > TimeSpan.Zero && TimedOrderPending)) return RejectionReason.SiteBusy;
+        _repairOrders.Add(new RepairOrder(NewId(), repair, site.StationId, shipX, shipY, _time.GetUtcNow() + repair.Duration));
+        return RejectionReason.None;
+    }
+
+    /// <summary>
+    /// Commits the repair whose time has ended, checked where the ship was when it was placed. Returns null when none is due. The
+    /// caller restores <see cref="RepairHullPoints"/> on an applied hull repair; an applied Remove Armor names the removed
+    /// upgrade in <see cref="TransactionResult.UpgradeId"/>.
+    /// </summary>
+    public async Task<(RepairOrder Order, TransactionResult Result)?> DeliverRepairedAsync(CancellationToken ct = default)
+    {
+        if (!RepairOrderDue) return null;
+        var order = _repairOrders[0];
+        _repairOrders.RemoveAt(0);
+        var profileId = RequireProfile();
+        var result = await _trading.RepairAsync(profileId, order.ShipX, order.ShipY,
+            new RepairRequest(order.TransactionId, profileId, order.DockId, order.Repair.Id), ct).ConfigureAwait(false);
+        return (order, result);
+    }
+
+    /// <summary>Places a repair and, when it is untimed, delivers it at once; a timed repair is refused here as not yet due.</summary>
+    public async Task<TransactionResult> RepairNowAsync(string repairId, float shipX, float shipY, float hull, float maximumHull, CancellationToken ct = default)
+    {
+        var refusal = OrderRepair(repairId, shipX, shipY, hull, maximumHull);
+        if (refusal != RejectionReason.None) return Refused(NewId(), refusal);
+        if (!RepairOrderDue) return Refused(_repairOrders[^1].TransactionId, RejectionReason.SiteBusy);
+        return (await DeliverRepairedAsync(ct).ConfigureAwait(false))!.Value.Result;
+    }
 
     private readonly List<TradeOrder> _tradeOrders = [];
 
@@ -440,6 +504,7 @@ public sealed class StationProfileSession
     public float RepairHullPoints(string repairId, float maximumHull) => Station.Repairs.FirstOrDefault(r => r.Id == repairId) switch
     {
         null => 0f,
+        { RemovesUpgrade: true } => 0f,
         { RestoresFullHull: true } => maximumHull,
         var repair => repair.HullPoints,
     };

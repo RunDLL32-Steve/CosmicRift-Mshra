@@ -413,6 +413,15 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     if (!_prices.TryGetRepairPrice(q.Place!, q.ItemId!, out var price)) return RejectionReason.NotForSale;
                     if (price < 0) return RejectionReason.InvalidPrice;
                     if (c.Wallet < price) return RejectionReason.InsufficientFunds;
+                    // Remove Armor swaps the first owned listed upgrade away (emulator applyUpgradeItem); with none owned it would do
+                    // nothing, so it is refused and never charged.
+                    if (_prices.TryGetRepairRemovals(q.Place!, q.ItemId!, out var removals))
+                    {
+                        var removed = removals.FirstOrDefault(c.Upgrades.Contains);
+                        if (removed is null) return RejectionReason.NothingToRepair;
+                        upgrades = upgrades.Remove(removed);
+                        upgradeId = removed;
+                    }
                     repairId = q.ItemId;
                     currencyDelta = -price;
                     walletAfter = c.Wallet - price;

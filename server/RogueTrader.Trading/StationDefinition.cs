@@ -84,13 +84,23 @@ public sealed record ServiceSite(string StationId, string Name, string Service, 
 }
 
 /// <summary>
-/// A repair service. <see cref="HullPoints"/> is restored on purchase, or the whole hull when <see cref="RestoresFullHull"/>
-/// is set; refused at full hull.
+/// A Repair Dock service (RT-F047). <see cref="HullPoints"/> is restored on delivery, or the whole hull when
+/// <see cref="RestoresFullHull"/> is set; a hull repair is refused at full hull. A service with <see cref="RemovesUpgrades"/>
+/// restores nothing and takes off the first of those upgrades the pilot owns instead (Remove Armor), and is refused when none
+/// is owned. Original services are VEH id 407 product blocks: the price is the block's Cost and the work takes Time x 10 ms.
 /// </summary>
 public sealed record StationRepair(string Id, string Name, long Price, float HullPoints, string? Source = null)
 {
     /// <summary>Restores the flown ship to its maximum hull whatever that is (Full Repair, Steve's 500-credit repair, Nov 4 2026).</summary>
     public bool RestoresFullHull { get; init; }
+    /// <summary>Raw Time of the VEH id 407 product block, in units of 10 ms; 0 is done at once.</summary>
+    public int Time { get; init; }
+    /// <summary>Upgrade ids this service takes off, first owned first (the original Remove Armor's input items); null for a hull repair.</summary>
+    public IReadOnlyList<string>? RemovesUpgrades { get; init; }
+    /// <summary>How long the dock works on the order: raw Time x 10 ms.</summary>
+    [JsonIgnore] public TimeSpan Duration => TimeSpan.FromMilliseconds(Math.Max(0, Time) * 10L);
+    /// <summary>True for a service that takes an upgrade off rather than restoring hull.</summary>
+    [JsonIgnore] public bool RemovesUpgrade => RemovesUpgrades is { Count: > 0 };
 }
 
 /// <summary>
@@ -211,11 +221,15 @@ public sealed class StationDefinition
         return new StationPriceTable(Ids(SiteServices.Trade), Goods.Select(g =>
                 (g.Id, g.Buy, Trades.FirstOrDefault(t => t.InputItemId == g.Id) is { } trade ? trade.CreditsPerUnit : g.Sell)))
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
+            .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
             .WithUpgradePrices(Upgrades.Select(u => (u.Id, u.Price)), stores)
             .WithShipPrices((Ships ?? []).Select(h => (h.HullId, h.Price)), stores)
             .WithShipRequirements((Ships ?? []).Where(h => h.RequiresOneOf is { Count: > 0 }).Select(h => (h.HullId, (IReadOnlyCollection<string>)h.RequiresOneOf!)), stores)
             .WithRefineRecipes(Ids(SiteServices.Refine), Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
     }
+
+    /// <summary>The repair service with this id, or null.</summary>
+    public StationRepair? Repair(string repairId) => Repairs.FirstOrDefault(r => r.Id == repairId);
 
     /// <summary>The Trading Post recipe with this id, or null.</summary>
     public StationTrade? Trade(string tradeId) => Trades.FirstOrDefault(t => t.Id == tradeId);
@@ -253,6 +267,18 @@ public sealed class StationDefinition
     }
 
     /// <summary>LF line endings on every OS, so the derived file and its oracle test match on Windows too (review R3-2).</summary>
+    /// <summary>
+    /// The upgrades a removal service can take off, active one first: the highest-priced (ties by id), the same rule as
+    /// <see cref="UpgradeEffects.Active"/> for upgrades that share one held slot, which all the original armours do. Removing the first
+    /// owned one therefore takes off the armour the pilot is flying with, not a cheaper one they also own.
+    /// </summary>
+    public IReadOnlyList<string> RemovalOrder(StationRepair repair)
+    {
+        ArgumentNullException.ThrowIfNull(repair);
+        var price = Upgrades.ToDictionary(u => u.Id, u => u.Price, StringComparer.Ordinal);
+        return (repair.RemovesUpgrades ?? []).OrderByDescending(id => price.GetValueOrDefault(id)).ThenBy(id => id, StringComparer.Ordinal).ToList();
+    }
+
     public string ToJson() => JsonSerializer.Serialize(this, Json).ReplaceLineEndings("\n") + "\n";
 
     private void Validate()
@@ -261,8 +287,19 @@ public sealed class StationDefinition
         if (StartingWallet < 0) throw new InvalidDataException("startingWallet must not be negative.");
         if (Goods.Concat<object>(Repairs).Concat(Upgrades).Concat(Trades).Concat(Ships ?? []).Any(x => x is null)) throw new InvalidDataException("Null station entry.");
         foreach (var repair in Repairs)
-            if (!float.IsFinite(repair.HullPoints) || repair.HullPoints <= 0)
+        {
+            if (repair.Time < 0 || repair.Price < 0) throw new InvalidDataException($"Repair '{repair.Id}' needs a non-negative time and price.");
+            if (repair.RemovesUpgrade)
+            {
+                if (repair.HullPoints != 0 || repair.RestoresFullHull || repair.RemovesUpgrades!.Any(string.IsNullOrEmpty))
+                    throw new InvalidDataException($"Repair '{repair.Id}' removes upgrades, so it must restore no hull.");
+                if (repair.RemovesUpgrades!.Any(id => Upgrades.All(u => u.Id != id)))
+                    throw new InvalidDataException($"Repair '{repair.Id}' removes an upgrade the station does not know.");
+            }
+            else if (!float.IsFinite(repair.HullPoints) || repair.HullPoints <= 0)
                 throw new InvalidDataException($"Repair '{repair.Id}' hullPoints must be positive.");
+        }
+        if (Repairs.GroupBy(r => r.Id).Any(g => g.Count() > 1)) throw new InvalidDataException("Two repairs share one id.");
         foreach (var trade in Trades)
         {
             if (Goods.All(g => g.Id != trade.InputItemId)) throw new InvalidDataException($"Trade '{trade.Id}' input '{trade.InputItemId}' is not a station good.");
