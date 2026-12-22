@@ -179,6 +179,10 @@ public partial class GameClient : Node2D
             _stationScreen.IsTrading = input => _session?.TradeOrders.Any(o => o.Trade.InputItemId == input) ?? false;
             _stationScreen.RefineRequested += OrderRefine;
             _stationScreen.IsRefining = input => _session?.RefineOrders.Any(o => o.Recipe.InputItemId == input) ?? false;
+            _stationScreen.MunitionRequested += (item, quantity) => StationTransaction(s => quantity > 0
+                    ? s.BuyMunitionAsync(item, quantity, PlayerX, PlayerY)
+                    : s.SellMunitionAsync(item, -quantity, PlayerX, PlayerY),
+                quantity > 0 ? $"Bought {quantity} {_stationDefinition.NameOf(item)}." : $"Sold {-quantity} {_stationDefinition.NameOf(item)}.");
             _stationScreen.UpgradeRequested += upgrade => StationTransaction(s => s.BuyUpgradeAsync(upgrade, PlayerX, PlayerY), $"Installed {_stationDefinition.NameOf(upgrade)}.");
             _stationScreen.RepairRequested += OrderRepair;
             _stationScreen.IsRepairing = () => _session?.RepairOrders.Count > 0;
@@ -680,7 +684,8 @@ public partial class GameClient : Node2D
         _satelliteAnnouncementsSeen = 0;
         // The hold is the saved inventory plus the pickups still owed to the profile.
         var hold = _pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()), _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId));
-        var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map, meteors: meteors, satellites: satellites)
+        var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map, meteors: meteors, satellites: satellites,
+            playerMine: _stationDefinition.PlayerMine)
         {
             // The pilot's own team's satellites hold their fire and let the pilot's shots through (emulator isValidTarget).
             PlayerTeam = _team?.Index,
@@ -1002,7 +1007,8 @@ public partial class GameClient : Node2D
         {
             // Offline (no save folder): there is no wallet to charge; the unsaved hold spills into space with the ship.
             _pickups.StartNewWorld();
-            SpillCargo(_world.Cargo.Items.ToArray());
+            // Bought items such as space mines stay with the pilot, as they do when the loss is saved (Steve, Nov 3 2026).
+            SpillCargo(_world.Cargo.Items.Where(i => !_cargo.KeptOnDestruction(i.Key)).ToArray());
             Respawn($"Ship destroyed; its cargo{WreckNotice()} dropped where it died. Station services are offline, so no credits were charged.");
             return true;
         }

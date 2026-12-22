@@ -33,10 +33,11 @@ public sealed record HazardProjectileSnapshot(string OwnerId, float X, float Y, 
 /// world keeps its state for as long as the server runs, so a client relaunch, a logout or a sector reset never refills it).
 /// It holds what a player could otherwise farm: the target group (condition, wave and the time left on a pending respawn), the
 /// piles still in space (configured, mined and mineral piles alike), the mineral spawn timers and random state, the mining
-/// deposits, the meteor shower spawner timers, standing showers and meteors in flight (null in a snapshot saved before showers existed,
-/// so a relaunch cannot be used to dodge a meteor that is already on its way), and the defense satellite spawner timers, standing
-/// satellites with their hull and cannon shots in flight (null in a snapshot saved before those members existed). The player's
-/// ship and shots and the per-world pickup and kill records are not part of it. Timers are stored as ticks remaining.
+/// deposits, the space mines still lying in it, the meteor shower spawner timers, standing showers and meteors in flight (null in a
+/// snapshot saved before showers existed, so a relaunch cannot be used to dodge a meteor that is already on its way), and the defense
+/// satellite spawner timers, standing satellites with their hull and cannon shots in flight (null in a snapshot saved before those
+/// members existed). The player's ship and shots and the per-world pickup and kill records are not part of it. Timers are stored as
+/// ticks remaining, so a snapshot does not depend on the tick count of the world that produced it.
 /// <paramref name="MapVersion"/> says which coordinates the pile positions use: 0 for the earlier 1,400-unit practice sector
 /// (and for any world without a map), <see cref="SectorMap.CoordinateVersion"/> for map pixels.
 /// </summary>
@@ -59,7 +60,11 @@ public sealed record SectorSnapshot(
     IReadOnlyList<SatelliteSpawnSnapshot>? SatelliteSpawns = null,
     IReadOnlyList<DefenseSatelliteSnapshot>? DefenseSatellites = null,
     ulong SatelliteRandomState = 0,
-    IReadOnlyList<HazardProjectileSnapshot>? SatelliteShotsInFlight = null);
+    IReadOnlyList<HazardProjectileSnapshot>? SatelliteShotsInFlight = null)
+{
+    /// <summary>Space mines still lying in the sector (RT-F038); null in snapshots saved before mines existed.</summary>
+    public IReadOnlyList<MineSnapshot>? Mines { get; init; }
+}
 
 public sealed partial class WorldSimulation
 {
@@ -89,7 +94,10 @@ public sealed partial class WorldSimulation
         satelliteSpawns,
         satellites,
         _satelliteRandom,
-        satelliteShotsInFlight);
+        satelliteShotsInFlight)
+        {
+            Mines = CaptureMines(),
+        };
     }
 
     /// <summary>
@@ -184,6 +192,8 @@ public sealed partial class WorldSimulation
         RestoreHazardProjectiles(
             (MeteorShowerPrefix, _ => _shower?.Meteor, snapshot.MeteorsInFlight),
             (DefenseSatellitePrefix, SatelliteCannonOf, snapshot.SatelliteShotsInFlight));
+        // Mines laid before a map change are not moved: they are short-lived and their old coordinates mean nothing here.
+        RestoreMines(legacy ? null : snapshot.Mines);
         return true;
     }
 

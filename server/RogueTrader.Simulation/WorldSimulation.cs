@@ -48,16 +48,18 @@ public sealed partial class WorldSimulation
     /// <param name="cargo">Cargo rules and collectible piles; omitted means no cargo space and no piles.</param>
     /// <param name="initialCargo">Starting contents of the player's hold (for example a persisted inventory).</param>
     /// <param name="map">Walls and terrain; omitted means open space everywhere and drops keep their spawn's own life.</param>
+    /// <param name="playerMine">The space mine the player's ship lays from its hold (RT-F038); omitted means it lays none.</param>
     public WorldSimulation(GameCatalog catalog, CargoCatalog? cargo = null,
         IEnumerable<KeyValuePair<string, int>>? initialCargo = null, MiningCatalog? mining = null, MineralFieldCatalog? minerals = null,
         SectorMap? map = null, MeteorShowerCatalog? meteors = null,
-        DefenseSatelliteCatalog? satellites = null)
+        DefenseSatelliteCatalog? satellites = null, MineDefinition? playerMine = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         Catalog = catalog;
         Map = map;
         cargo ??= new CargoCatalog(0, []);
         Cargo = new CargoHold(cargo, initialCargo);
+        PlayerMine = ValidatePlayerMine(playerMine, cargo);
         _collectibles = cargo.Collectibles.Select(spawn => new CollectibleState(spawn)).ToList();
         Collectibles = _collectibles.AsReadOnly();
         var spawn = catalog.Sector.PlayerSpawn;
@@ -109,8 +111,11 @@ public sealed partial class WorldSimulation
             ShipMotion.Recharge(Player, Map, engagedHyper);
             if (input.Fire)
                 TryFire();
+            if (input.LayMine)
+                TryLayMine();
         }
         MoveProjectiles();
+        StepMines();
     }
 
     /// <summary>
@@ -201,6 +206,7 @@ public sealed partial class WorldSimulation
         ElapseMineralSpawns(ticks);
         ElapseMeteorShowers(ticks);
         ElapseDefenseSatellites(ticks);
+        ElapseMines(ticks);
         if (TargetRespawnTick is not { } respawnAt) return;
         TargetRespawnTick = respawnAt - ticks;
         if (TargetRespawnTick <= TickNumber) RespawnTargets();
@@ -336,7 +342,7 @@ public sealed partial class WorldSimulation
             {
                 projectile.Position = Vector2.Lerp(projectile.Position, end, hitFraction);
                 if (hitShip is not null)
-                    ApplyDamage(hitShip, projectile);
+                    ApplyDamage(hitShip, projectile.OwnerShipId, projectile.WeaponId, projectile.ShieldDrain, projectile.Damage, projectile.DamageType);
                 else if (hitSatellite is not null)
                     DamageSatellite(hitSatellite, projectile);
                 _projectiles.RemoveAt(index);
@@ -351,12 +357,16 @@ public sealed partial class WorldSimulation
         }
     }
 
-    private void ApplyDamage(ShipState target, ProjectileState projectile)
+    /// <summary>
+    /// One hit from <paramref name="ownerShipId"/>'s weapon. A target destroyed by it is counted as a kill; the player's own ship
+    /// is never a target, so its destruction is left to the caller (it is the ship-destroyed flow, not a kill reward).
+    /// </summary>
+    private void ApplyDamage(ShipState target, string ownerShipId, string weaponId, float? shieldDrain, float damage, DamageType? damageType)
     {
         // Armour stops part of the hull damage by type (RT-F041); the shield drain is untouched (every armour's energy-drain
         // protection, ITM f[62..63], is 0).
-        var hullDamage = ShipArmor.HullDamage(projectile.Damage, projectile.DamageType, target.Definition.Defense.Armor);
-        if (projectile.ShieldDrain is { } drain)
+        var hullDamage = ShipArmor.HullDamage(damage, damageType, target.Definition.Defense.Armor);
+        if (shieldDrain is { } drain)
         {
             // For a ship whose energy is its shield, the shield is energy.
             var (shield, hull) = ShieldRule.Hit(target.ShieldLeft, target.Hull, drain, hullDamage);
@@ -366,24 +376,24 @@ public sealed partial class WorldSimulation
         }
         else
         {
-            var absorbed = MathF.Min(target.Shield, projectile.Damage);
+            var absorbed = MathF.Min(target.Shield, damage);
             target.Shield -= absorbed;
-            target.Hull = MathF.Max(0, target.Hull - ShipArmor.HullDamage(projectile.Damage - absorbed, projectile.DamageType, target.Definition.Defense.Armor));
+            target.Hull = MathF.Max(0, target.Hull - ShipArmor.HullDamage(damage - absorbed, damageType, target.Definition.Defense.Armor));
         }
-        target.LastDamagedByShipId = projectile.OwnerShipId;
-        target.LastDamageWeaponId = projectile.WeaponId;
+        target.LastDamagedByShipId = ownerShipId;
+        target.LastDamageWeaponId = weaponId;
         if (ReferenceEquals(target, Player))
         {
             // The client records the player's destruction (CommitDestruction); it is not a target kill.
-            if (projectile.OwnerShipId.StartsWith(DefenseSatellitePrefix, StringComparison.Ordinal)) SatelliteHits++;
-            else MeteorHits++;
+            if (ownerShipId.StartsWith(DefenseSatellitePrefix, StringComparison.Ordinal)) SatelliteHits++;
+            else if (ownerShipId.StartsWith(MeteorShowerPrefix, StringComparison.Ordinal)) MeteorHits++;
             return;
         }
         if (target.IsDestroyed)
         {
-            target.DestroyedByShipId = projectile.OwnerShipId;
+            target.DestroyedByShipId = ownerShipId;
             DestroyedTargets++;
-            _kills.Add(new TargetKill(target.Id, projectile.OwnerShipId, TickNumber, TargetWave));
+            _kills.Add(new TargetKill(target.Id, ownerShipId, TickNumber, TargetWave));
             if (TargetRespawnDelayTicks > 0 && Targets.All(t => t.IsDestroyed)) TargetRespawnTick = TickNumber + TargetRespawnDelayTicks;
         }
     }
