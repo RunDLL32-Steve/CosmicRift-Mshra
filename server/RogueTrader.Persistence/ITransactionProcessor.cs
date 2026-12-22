@@ -11,9 +11,16 @@ public interface ITransactionProcessor
     Task<TransactionResult> BuyAsync(TransactionContext ctx, BuyRequest r, CancellationToken ct = default);
     Task<TransactionResult> SellAsync(TransactionContext ctx, SellRequest r, CancellationToken ct = default);
     Task<TransactionResult> BuyUpgradeAsync(TransactionContext ctx, BuyUpgradeRequest r, CancellationToken ct = default);
+
+    /// <summary>Takes an installed upgrade back at its resale price (RT-F049); the upgrade leaves the profile, so it no longer applies.</summary>
+    Task<TransactionResult> SellUpgradeAsync(TransactionContext ctx, SellUpgradeRequest r, CancellationToken ct = default);
+
     Task<TransactionResult> RepairAsync(TransactionContext ctx, RepairRequest r, CancellationToken ct = default);
     Task<TransactionResult> RefineAsync(TransactionContext ctx, RefineRequest r, CancellationToken ct = default);
     Task<TransactionResult> GrantRewardAsync(TransactionContext ctx, GrantRewardRequest r, CancellationToken ct = default);
+
+    /// <summary>Takes items the ship used in space (a laid space mine) out of the hold; no station needed.</summary>
+    Task<TransactionResult> UseItemsAsync(TransactionContext ctx, UseItemsRequest r, CancellationToken ct = default);
 
     /// <summary>Applies one conduct event to bounty and reputation through the conduct rules (queue C9); no station needed.</summary>
     Task<TransactionResult> RecordConductAsync(TransactionContext ctx, RecordConductRequest r, CancellationToken ct = default);
@@ -35,4 +42,12 @@ public interface ITransactionProcessor
     /// comes back exactly as it was parked, so switching never repairs a hull. Like ship saves, no ledger or idempotency entry.
     /// </summary>
     Task<ShipConditionResult> SelectShipAsync(TransactionContext ctx, string profileId, string hullId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Records a hand-chosen team (RT-F053; null is the balanced militia rule) and removes every unit of <paramref name="wipedItemIds"/>
+    /// from the hold in the same save (the original join event's WipeInv). Choosing the team the profile already has changes nothing,
+    /// so a retry or a double press never wipes twice. When <paramref name="destination"/> is given, the join
+    /// warp's ship condition (hull as flown, entry position) is saved in the same revision, so the team, the wipe and the position are all or nothing. No ledger or idempotency entry; the state itself is the idempotency.
+    /// </summary>
+    Task<ShipConditionResult> SelectTeamAsync(TransactionContext ctx, string profileId, int? team, IReadOnlyCollection<string> wipedItemIds, ShipCondition? destination = null, CancellationToken ct = default);
 }

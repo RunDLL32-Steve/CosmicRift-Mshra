@@ -152,6 +152,12 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(client.AtRefinery && client.Station.RefineryMode && client.Station.TitleText == refinery.Name.ToUpperInvariant(),
                 "F at the refinery must open the refinery page.");
             Press($"refineall:{recipe.Id}");
+            // The original Refine Tellerium takes Time 150 x 10 ms: nothing changes until the order is delivered.
+            Require(session.RefineOrders.Count == 1 && session.Profile!.Inventory.GetValueOrDefault("2003") == savedOre + mined,
+                "A Tellerium order must wait its 1.5 s before the ore is refined.");
+            for (var frame = 0; frame < 600 && session.RefineOrders.Count > 0; frame++) await nextPhysicsFrame();
+            Require(session.RefineOrders.Count == 0, "The Tellerium order must be delivered after its refining time.");
+            await nextPhysicsFrame();
             var refinedUnits = session.Profile!.Inventory.GetValueOrDefault(recipe.OutputItemId);
             Require(refinedUnits == savedOre + mined && !session.Profile.Inventory.ContainsKey("2003") && readWorld().Cargo.Quantity(recipe.OutputItemId) == refinedUnits,
                 $"Refine all must turn the {savedOre + mined} Tellerium into Refined Tellerium in profile and hold.");
@@ -172,8 +178,9 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
 
             var trade = station.Trades.Single(t => t.InputItemId == pile.ItemId);
             var walletBeforeTrade = session.Profile!.Wallet; // after the kill reward above
+            Require(trade.Duration == TimeSpan.Zero, "The original Trade Wreckage is instant (Time 0).");
             Press($"sellall:{pile.ItemId}");
-            Require(session.Profile!.Inventory.GetValueOrDefault(pile.ItemId) == 0 && readWorld().Cargo.Quantity(pile.ItemId) == 0,
+            Require(session.TradeOrders.Count == 0 && session.Profile!.Inventory.GetValueOrDefault(pile.ItemId) == 0 && readWorld().Cargo.Quantity(pile.ItemId) == 0,
                 "Trade all must hand the whole input stack in.");
             Require(session.Profile.Wallet == walletBeforeTrade + pile.Quantity * trade.CreditsPerUnit, "The recipe must pay its credits per unit.");
             Require(client.Station.CreditsText == $"CREDITS  {session.Profile.Wallet:N0}", "The station screen must show the saved wallet.");
@@ -181,6 +188,12 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             var refinedTrade = station.Trades.Single(t => t.InputItemId == recipe.OutputItemId);
             var walletBeforeRefined = session.Profile.Wallet;
             Press($"sellall:{recipe.OutputItemId}");
+            // The original Trade Tellerium takes Time 150 x 10 ms: nothing is paid until the order is delivered.
+            Require(session.TradeOrders.Count == 1 && session.Profile!.Wallet == walletBeforeRefined,
+                "A Refined Tellerium trade must wait its 1.5 s before it pays.");
+            for (var frame = 0; frame < 600 && session.TradeOrders.Count > 0; frame++) await nextPhysicsFrame();
+            Require(session.TradeOrders.Count == 0, "The Refined Tellerium trade must be delivered after its trading time.");
+            await nextPhysicsFrame();
             Require(session.Profile!.Wallet == walletBeforeRefined + refinedUnits * refinedTrade.CreditsPerUnit && !session.Profile.Inventory.ContainsKey(recipe.OutputItemId),
                 "Trading the refined ore must pay its recipe value per unit.");
             GD.Print($"STATION SMOKE PASS: {refinedTrade.Name} paid {refinedUnits * refinedTrade.CreditsPerUnit} credits for the refined ore at {post.Name}");
@@ -201,10 +214,19 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             readWorld().RestorePlayer(player.Position, player.Heading, player.Definition.Defense.MaximumHull - 20);
             var walletBefore = session.Profile!.Wallet;
             Press($"repair:{repair.Id}");
+            // The original 'Repair 5 Hull Points' takes Time 150 x 10 ms: nothing is charged or restored until it is delivered.
+            Require(session.RepairOrders.Count == 1 && session.Profile!.Wallet == walletBefore && FindAction($"repair:{repair.Id}").Disabled,
+                "A repair must wait its 1.5 s before it is charged, and the dock takes one repair at a time.");
+            for (var frame = 0; frame < 600 && session.RepairOrders.Count > 0; frame++) await nextPhysicsFrame();
+            Require(session.RepairOrders.Count == 0, "The repair must be delivered after its repair time.");
+            await nextPhysicsFrame();
+            Require(repair.Price == 10 && repair.HullPoints == 5, "The first Repair Dock service is the original 'Repair 5 Hull Points' for 10 credits.");
             Require(session.Profile!.Wallet == walletBefore - repair.Price, "A repair on a damaged ship must debit its price.");
             Require(Math.Abs(readWorld().Player.Hull - (player.Definition.Defense.MaximumHull - 20 + repair.HullPoints)) < 0.01f,
                 "The repair must restore its original amount of hull.");
-            // Full Repair: 500 credits back to a full hull (Steve, Nov 4 2026).
+            var removeArmor = station.Repairs.Single(r => r.RemovesUpgrade);
+            Require(FindAction($"repair:{removeArmor.Id}").Disabled, "Remove Armor must be disabled with no armour fitted.");
+            // Full Repair: 500 credits back to a full hull (Steve, Nov 4 2026); NEW and instant, the original dock does not sell it.
             var fullRepair = station.Repairs.Single(r => r.Name == "Full Repair");
             readWorld().RestorePlayer(player.Position, player.Heading, 1);
             walletBefore = session.Profile!.Wallet;
@@ -213,6 +235,43 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 && Math.Abs(readWorld().Player.Hull - player.Definition.Defense.MaximumHull) < 0.01f,
                 $"Full Repair must cost 500 credits and restore a full hull, got wallet {session.Profile.Wallet} and hull {readWorld().Player.Hull}.");
             GD.Print($"STATION SMOKE PASS: repair refused without charge at full hull and applied when damaged at {repairDock.Name}; Full Repair costs 500 for a full hull");
+
+            // The 60-second dock rule (CFG MaxTimeAllowed=60 on the Repair Docks): an open station screen is activity and keeps
+            // the clock at zero (Steve, Nov 17 2026); once undocked, a warning comes at 30 s still, and past 60 s the pilot is sent
+            // to spectator mode and must choose a ship to enter again, at the team spawn, with the hull damage kept. The world's
+            // own real-time path stands in for the minutes that pass.
+            readWorld().RestorePlayer(readWorld().Player.Position, readWorld().Player.Heading, player.Definition.Defense.MaximumHull - 20);
+            Require(readWorld().DockTimeLimitSecondsHere == 60, $"{repairDock.Name} must limit a still ship to 60 s, got {readWorld().DockTimeLimitSecondsHere}.");
+            readWorld().ElapseWithoutTicking(59 * WorldSimulation.TickRate);
+            await nextPhysicsFrame();
+            readWorld().ElapseWithoutTicking(59 * WorldSimulation.TickRate);
+            await nextPhysicsFrame();
+            Require(client.StationVisible && !readWorld().PlayerIsSpectator && readWorld().PlayerStillTicks <= 1,
+                $"An open station screen must keep the dock clock at zero, got {readWorld().PlayerStillTicks} ticks still.");
+            await Undock();
+            readWorld().ElapseWithoutTicking(30 * WorldSimulation.TickRate);
+            await nextPhysicsFrame();
+            Require(hud.NoticeText.StartsWith("WARNING! Staying in this location for another 30 seconds", StringComparison.Ordinal) && !readWorld().PlayerIsSpectator,
+                $"30 s still at the Repair Dock must warn the pilot, got '{hud.NoticeText}'.");
+            await DockAt(repairDock); // docking again restarts the clock
+            await Undock();
+            readWorld().ElapseWithoutTicking(59 * WorldSimulation.TickRate);
+            await nextPhysicsFrame();
+            Require(!readWorld().PlayerIsSpectator, "Docking again must restart the dock clock.");
+            readWorld().ElapseWithoutTicking(2 * WorldSimulation.TickRate);
+            await nextPhysicsFrame();
+            Require(readWorld().PlayerIsSpectator && client.ShipPickerVisible && !client.StationVisible,
+                "Past 60 s still at the Repair Dock the pilot must be in spectator mode with the ship picker open.");
+            var teamSpawn = readWorld().Catalog.Sector.PlayerSpawn;
+            Require(session.Profile!.Ship is { } parked && Math.Abs(parked.X - teamSpawn.X) < 0.01f && Math.Abs(parked.Y - teamSpawn.Y) < 0.01f,
+                "A pilot sent to spectator mode must be saved at the team spawn, so a relaunch cannot put the ship back in the dock.");
+            Require(client.Picker.Press(activeHull) && !client.ShipPickerVisible && !readWorld().PlayerIsSpectator
+                && Math.Abs(readWorld().Player.Position.X - teamSpawn.X) < 0.01f && Math.Abs(readWorld().Player.Position.Y - teamSpawn.Y) < 0.01f
+                && Math.Abs(readWorld().Player.Hull - (player.Definition.Defense.MaximumHull - 20)) < 0.01f,
+                $"Choosing a ship must bring the pilot back at the team spawn with the hull kept, got {readWorld().Player.Position} hull {readWorld().Player.Hull}.");
+            GD.Print($"STATION SMOKE PASS: the open station screen held the dock clock at zero; 30 s still at {repairDock.Name} warned, 60 s sent the pilot to spectator mode, and choosing a ship entered again at the team spawn with the hull damage kept");
+            readWorld().RestorePlayer(readWorld().Player.Position, readWorld().Player.Heading, player.Definition.Defense.MaximumHull);
+            await DockAt(repairDock);
             await Undock();
 
             // Upgrades, hulls and the hangar are at the team's home store: Cold Harbor, where the first pilot spawns.
@@ -226,14 +285,14 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 $"F at the Cold Harbor spawn must open its store, got '{client.Station.TitleText}'.");
 
             // Upgrades: original price, provisional effect applied to the flying ship, ownership saved.
-            var baseSpeed = readWorld().Player.Definition.Physics.MaximumSpeed;
-            var upgrade = station.Upgrades.Where(u => u.Price <= session.Profile.Wallet && u.Effect.MaximumSpeed > 0).OrderBy(u => u.Price).First();
+            var baseSpeed = readWorld().Player.Definition.Hyper!.MaximumSpeed;
+            var upgrade = station.Upgrades.Where(u => u.Price <= session.Profile.Wallet && u.Effect.HyperMaximumSpeed > 0).OrderBy(u => u.Price).First();
             var hullBeforeUpgrade = readWorld().Player.Hull;
             var worldBeforeUpgrade = readWorld();
             var pilesBeforeUpgrade = worldBeforeUpgrade.Collectibles.Select(p => p.Id).ToArray();
             Press($"upgrade:{upgrade.Id}");
             Require(session.Profile!.Upgrades.Contains(upgrade.Id), "Upgrade purchase must persist ownership.");
-            Require(readWorld().Player.Definition.Physics.MaximumSpeed > baseSpeed, $"{upgrade.Name} must raise maximum speed.");
+            Require(readWorld().Player.Definition.Hyper!.MaximumSpeed > baseSpeed, $"{upgrade.Name} must raise the Shift boost top speed.");
             Require(Math.Abs(readWorld().Player.Hull - hullBeforeUpgrade) < 0.01f, "Installing an upgrade must keep the ship's hull.");
             Require(FindAction($"upgrade:{upgrade.Id}").Text == "ACTIVE", "An owned upgrade must be shown as active.");
             Require(ReferenceEquals(worldBeforeUpgrade, readWorld()) && readWorld().Collectibles.Select(p => p.Id).SequenceEqual(pilesBeforeUpgrade),
@@ -250,6 +309,15 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(client.Station.StatusText.Contains("not enough credits"), $"The refusal must be explained, got '{client.Station.StatusText}'.");
             GD.Print($"STATION SMOKE PASS: {upgrade.Name} bought at its original price and its effect applied; unaffordable purchase refused");
 
+            // Resale (RT-F049): the installed module sells back for its raw ITM f[15], leaves the profile and stops applying.
+            var walletBeforeSale = session.Profile!.Wallet;
+            Require(upgrade.Sell is not null && !FindAction($"sellupgrade:{upgrade.Id}").Disabled, "An installed module with a resale price must offer SELL.");
+            Press($"sellupgrade:{upgrade.Id}");
+            Require(!session.Profile!.Upgrades.Contains(upgrade.Id) && session.Profile.Wallet == walletBeforeSale + upgrade.Sell!.Value,
+                $"Selling {upgrade.Name} must pay its resale price and remove it, got wallet {session.Profile.Wallet}.");
+            Require(readWorld().Player.Definition.Hyper!.MaximumSpeed == baseSpeed && FindAction($"sellupgrade:{upgrade.Id}").Disabled,
+                "A sold upgrade must stop applying and its SELL must close.");
+            GD.Print($"STATION SMOKE PASS: {upgrade.Name} sold back for {upgrade.Sell!.Value:N0} credits");
             // Weapons page: the hull's own gun is fitted; an affordable better gun is bought, saved and fired by the ship being flown.
             var ownGun = readWorld().Player.Weapon;
             var gun = station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot && session.UpgradeRefusal(w.Id) == RejectionReason.None).OrderBy(w => w.Price).First();
@@ -266,7 +334,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 $"Buying the {gun.Name} must charge {gun.Price} once and fit it in place, got wallet {session.Profile.Wallet} and gun {readWorld().Player.Weapon.Name}.");
             GD.Print($"STATION SMOKE PASS: the {gun.Name} bought for {gun.Price:N0} credits replaced the {ownGun.Name} on the ship being flown");
             var bomb = station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot && session.UpgradeRefusal(w.Id) == RejectionReason.None).OrderBy(w => w.Price).First();
-            for (var wave = 1000; session.Profile!.Wallet < bomb.Price; wave++)
+            for (var wave = 1000; session.Profile!.Wallet < bomb.Price + 1_000; wave++) // the rest pays for the mines below
                 Require((await session.GrantKillRewardAsync("smoke-weapon", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
                     "The smoke credits must be saved before the bomb projector is bought.");
             Press($"weapon:{bomb.Id}");
@@ -291,10 +359,45 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(flying.Disabled && flying.Text == "FLYING", "The Hangar must list the ship being flown as FLYING.");
             GD.Print("STATION SMOKE PASS: the Hangar at Cold Harbor lists the owned ships (switching is covered by the unit tests)");
 
+            // Space mines (RT-F038): the Plasma Mine sells at the home store for its original price.
+            var munition = station.Munitions.Single();
+            var walletBeforeMines = session.Profile!.Wallet;
+            Press($"munition:{munition.Id}");
+            Press($"munition:{munition.Id}");
+            Require(session.Profile!.Inventory.GetValueOrDefault(munition.Id) == 2 && session.Profile.Wallet == walletBeforeMines - 2 * munition.Buy
+                && readWorld().Cargo.Quantity(munition.Id) == 2,
+                $"Two {munition.Name}s must be bought for {2 * munition.Buy} credits and loaded, got {session.Profile.Inventory.GetValueOrDefault(munition.Id)}.");
+
             SendKey(Key.Escape, true);
             SendKey(Key.Escape, false);
             await nextPhysicsFrame();
             Require(!client.StationVisible && !client.Paused, "Escape must undock without pausing.");
+
+            // No mine is laid in a safe zone (RT-F065); Tab outside one lays it where the ship is, and the profile is charged once,
+            // through the saved pickup queue.
+            var minesBefore = readWorld().MinesLaid;
+            if (readWorld().PlayerInSafeZone)
+            {
+                SendKey(Key.Tab, true);
+                for (var frame = 0; frame < 5; frame++) await nextPhysicsFrame();
+                SendKey(Key.Tab, false);
+                Require(readWorld().MinesLaid == minesBefore && readWorld().Cargo.Quantity(munition.Id) == 2, "No mine may be laid in a safe zone.");
+            }
+            var map = readWorld().Map!;
+            var open = Enumerable.Range(1, 400).SelectMany(step => new[] { new System.Numerics.Vector2(0, step * 16), new System.Numerics.Vector2(step * 16, 0),
+                    new System.Numerics.Vector2(0, -step * 16), new System.Numerics.Vector2(-step * 16, 0) })
+                .Select(offset => readWorld().Player.Position + offset)
+                .First(at => !map.IsBlocked(at) && !map.IsSafeAt(at) && station.DockedAt(at.X, at.Y) is null);
+            readWorld().RestorePlayer(open, readWorld().Player.Heading, readWorld().Player.Hull);
+            SendKey(Key.Tab, true);
+            for (var frame = 0; frame < 10 && readWorld().MinesLaid == minesBefore; frame++) await nextPhysicsFrame();
+            SendKey(Key.Tab, false);
+            for (var frame = 0; frame < 30 && client.PendingPickups > 0; frame++) await nextPhysicsFrame();
+            Require(readWorld().MinesLaid == minesBefore + 1 && readWorld().Mines.Count == 1 && readWorld().Cargo.Quantity(munition.Id) == 1
+                && session.Profile!.Inventory.GetValueOrDefault(munition.Id) == 1 && session.Profile.Ledger[^1].Kind == TransactionKind.UseItems,
+                $"Tab must lay one {munition.Name} and save its use, got {readWorld().MinesLaid - minesBefore} laid, {session.Profile!.Inventory.GetValueOrDefault(munition.Id)} held.");
+            Require(hud.TelemetryText.Contains($"{munition.Name} x1"), $"The HUD must show the mines left, got '{hud.TelemetryText}'.");
+            GD.Print($"STATION SMOKE PASS: {munition.Name} bought at {munition.Buy} credits at {station.Name}, laid with Tab and its use saved once");
 
             // A destroyed ship costs 20% of the credits held, saved once, then respawns at the spawn with a full hull, keeping
             // weapons and upgrades; the cargo in the hold leaves the profile and spills into space where the ship died (Steve, Nov 3-4 2026).
@@ -313,7 +416,9 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             var afterDeath = session.Profile!;
             Require(beforeDeath.Wallet > 0 && afterDeath.Wallet == beforeDeath.Wallet - penalty && afterDeath.Ledger[^1].Kind == TransactionKind.ShipDestroyed,
                 $"A destroyed ship must cost {penalty} credits (20% of {beforeDeath.Wallet}), got wallet {afterDeath.Wallet}.");
-            var lostUnits = beforeDeath.Inventory.Values.Sum();
+            // Bought mines are kept (Steve, Nov 3 2026: all purchased items remain); everything else in the hold is lost.
+            var lost = beforeDeath.Inventory.Where(i => i.Key != munition.Id).ToDictionary(i => i.Key, i => i.Value);
+            var lostUnits = lost.Values.Sum();
             // The hull itself also leaves its original wreck, VEH f[68..69] = 2008 x1 (Wreckage) on every original hull (RT-F043),
             // as its own pile that the pilot who died can never collect (review R1-1), so a death never pays.
             var hullWreck = readWorld().Player.Definition.Wreck;
@@ -323,13 +428,14 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(lostUnits > 0 && hullWreck is { ItemId: "2008", Quantity: 1 } && wreck.All(c => c.ExpiresAt is not null)
                 && hullPile.Length == 1 && hullPile[0].ItemId == "2008" && hullPile[0].Quantity == 1 && hullPile[0].DroppedFrom is not null
                 && !readWorld().CanCollect(hullPile[0])
-                && cargoPiles.Sum(c => c.Quantity) == lostUnits && cargoPiles.Select(c => c.ItemId).Order().SequenceEqual(beforeDeath.Inventory.Keys.Order())
+                && cargoPiles.Sum(c => c.Quantity) == lostUnits && cargoPiles.Select(c => c.ItemId).Order().SequenceEqual(lost.Keys.Order())
                 && wreck.All(c => System.Numerics.Vector2.Distance(c.Position, deathPoint) < WorldSimulation.WreckSpreadRadius + 1),
                 $"The destroyed ship's {lostUnits} cargo units and its hull's Wreckage must spill into space as expiring piles, got {wreck.Sum(c => c.Quantity)}.");
-            Require(afterDeath.Inventory.Count == 0 && readWorld().Cargo.Quantity(pile.ItemId) == 0 && client.PendingPickups == 0
+            Require(afterDeath.Inventory.Keys.SequenceEqual([munition.Id]) && afterDeath.Inventory[munition.Id] == 1
+                && readWorld().Cargo.Quantity(munition.Id) == 1 && readWorld().Cargo.Quantity(pile.ItemId) == 0 && client.PendingPickups == 0
                 && afterDeath.Upgrades.SequenceEqual(beforeDeath.Upgrades)
                 && afterDeath.OwnedShips.Keys.SequenceEqual(beforeDeath.OwnedShips.Keys) && !client.DestructionPending,
-                "A destroyed ship must lose its cargo and keep its upgrades and owned ships.");
+                "A destroyed ship must lose its cargo and keep its mines, upgrades and owned ships.");
             Require(client.WorldInstanceId != worldBeforeDeath && !readWorld().Player.IsDestroyed
                 && Math.Abs(readWorld().Player.Hull - readWorld().Player.Definition.Defense.MaximumHull) < 0.01f,
                 "A destroyed ship must respawn with a full hull.");
@@ -372,11 +478,61 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             var restored = readWorld().Player;
             Require(Math.Abs(restored.Position.X - ship.X) < 0.01f && Math.Abs(restored.Position.Y - ship.Y) < 0.01f && Math.Abs(restored.Hull - ship.Hull) < 0.01f,
                 "The relaunched ship must be where it was saved, with the saved hull.");
-            Require(restored.Definition.Physics.MaximumSpeed > baseSpeed, "The relaunched ship must keep its upgrade effect.");
+            Require(restored.Definition.Hyper!.MaximumSpeed == baseSpeed && !reopened.Upgrades.Contains(upgrade.Id), "The relaunched ship must stay without the module that was sold back.");
             await nextPhysicsFrame();
             Require(hud.CreditsText == $"CREDITS  {reopened.Wallet:N0}", "The HUD must show the reopened wallet.");
             GD.Print($"STATION SMOKE PASS: reload and reopen restored revision {reopened.Revision}, wallet {reopened.Wallet}, hull {ship.Hull:0} at ({ship.X:0}, {ship.Y:0}), {reopened.Upgrades.Count} upgrade(s)");
-            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post trade of wreckage and refined ore, Repair Dock repair guard, Cold Harbor store and hangar for the first pilot's team, upgrade effect, inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen verified.");
+
+            // Review R1-1 of #140: a spectator who enters again in a different owned ship also starts at the team spawn, not where
+            // that ship was parked, and keeps the hull damage it was parked with.
+            session = client.Session!;
+            for (var n = 0; session.Profile!.Wallet < sameRace.Price; n++)
+                await session.GrantKillRewardAsync("smoke-second-hull", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, n));
+            Require((await session.BuyShipAsync(sameRace.HullId, station.X, station.Y)).Status == TransactionStatus.Applied, $"The smoke pilot must be able to buy the {sameRace.HullId}.");
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.Picker.Press(sameRace.HullId) && client.ActiveHullId == sameRace.HullId, "The picker must fly the second owned ship.");
+            var parkedAt = open;
+            var parkedHull = readWorld().Player.Definition.Defense.MaximumHull - 7;
+            readWorld().RestorePlayer(parkedAt, 0, parkedHull);
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.Picker.Press(active) && client.ActiveHullId == active, "The picker must fly the first ship again and park the second.");
+            Teleport(new System.Numerics.Vector2(repairDock.X, repairDock.Y));
+            readWorld().ElapseWithoutTicking(61 * WorldSimulation.TickRate);
+            await nextPhysicsFrame();
+            Require(readWorld().PlayerIsSpectator && client.ShipPickerVisible, "Past 60 s still at the Repair Dock the pilot must be in spectator mode again.");
+            Require(client.Picker.Press(sameRace.HullId) && client.ActiveHullId == sameRace.HullId && !readWorld().PlayerIsSpectator && !client.ShipPickerVisible,
+                "A spectator must be able to enter again in the other owned ship.");
+            Require(System.Numerics.Vector2.Distance(readWorld().Player.Position, new System.Numerics.Vector2(teamSpawn.X, teamSpawn.Y)) < 0.01f
+                && readWorld().Player.Velocity == System.Numerics.Vector2.Zero && readWorld().PlayerStillTicks == 0
+                && Math.Abs(readWorld().Player.Hull - parkedHull) < 0.01f,
+                $"The other ship must enter at the team spawn at rest with its own hull damage, got {readWorld().Player.Position} hull {readWorld().Player.Hull} (parked at {parkedAt}, hull {parkedHull}).");
+            Require(session.Profile!.Ship is { } entered && Math.Abs(entered.X - teamSpawn.X) < 0.01f && Math.Abs(entered.Y - teamSpawn.Y) < 0.01f,
+                "The entry at the team spawn must be saved.");
+            GD.Print("STATION SMOKE PASS: a spectator who chose another owned ship entered at the team spawn, not where it was parked, with its hull damage kept");
+
+            // RT-F053 Free Traders: the pause menu's join is checked by the server (store zone, energy), enters deep space, keeps the hull
+            // and survives a relaunch. Going back is refused in open deep space (CFG TeamChangeEnabled=0 on terrain 0).
+            var hullBeforeJoin = readWorld().Player.Hull;
+            Require(client.Team?.Name == "Cold Harbor" && client.FreeTradersTeam == 4, $"The pilot must start on Cold Harbor with Free Traders on offer, got {client.Team?.Name}.");
+            Require(client.SwitchTeam(client.FreeTradersTeam), $"Joining Free Traders from the Cold Harbor store zone must work: {hud.NoticeText}");
+            var deep = readWorld().Player.Position;
+            Require(client.Team?.Name == "Free Traders" && client.Session!.Profile!.ChosenTeam == 4
+                && deep.X > 11700 && deep.X < 21800 && deep.Y > 10800 && deep.Y < 20900 // the DeepSpaceWarpA box, 10000 x 10000 around (16784, 15840)
+                && Math.Abs(readWorld().Player.Hull - hullBeforeJoin) < 0.01f && !client.Paused,
+                $"A Free Trader must be saved on the profile, warped into the DeepSpaceWarpA box and keep its hull, got {client.Team?.Name} at {deep}.");
+            // The join saved team, hold wipe and the deep space position in one revision: the profile's ship is already there (no second save).
+            var joined = client.Session!.Profile!.Ship!;
+            Require(Math.Abs(joined.X - deep.X) < 0.01f && Math.Abs(joined.Y - deep.Y) < 0.01f && Math.Abs(joined.Hull - hullBeforeJoin) < 0.01f,
+                $"The saved ship must already be at the deep space entry with its hull, got ({joined.X:0}, {joined.Y:0}) hull {joined.Hull:0}.");
+            Require(!client.SwitchTeam(null) && client.Team?.Name == "Free Traders" && client.Session!.Profile!.ChosenTeam == 4,
+                "Leaving Free Traders in open deep space must be refused by the server (TeamChangeEnabled=0).");
+            client.ReopenProfileFromDisk();
+            Require(client.Team?.Name == "Free Traders" && Math.Abs(readWorld().Player.Position.X - deep.X) < 0.01f && Math.Abs(readWorld().Player.Position.Y - deep.Y) < 0.01f,
+                "A relaunch must keep the Free Traders team and the saved deep space position.");
+            GD.Print($"STATION SMOKE PASS: joined Free Traders from the store zone (server checked), warped to ({deep.X:0}, {deep.Y:0}) in deep space, leaving refused in open space, team kept across a relaunch");
+            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post instant wreckage trade and timed refined-ore trade, Repair Dock timed original repair and guard, the 60-second dock rule's warning, spectator mode and return at the team spawn in the same or another owned ship, Cold Harbor store and hangar for the first pilot's team, upgrade effect and resale (kept across destruction and relaunch), inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen, Free Traders join into deep space kept across a relaunch verified.");
             return true;
         }
         catch (Exception exception)

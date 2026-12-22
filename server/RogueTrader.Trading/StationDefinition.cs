@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RogueTrader.GameData;
 using RogueTrader.Simulation;
 
 namespace RogueTrader.Trading;
@@ -9,22 +10,55 @@ namespace RogueTrader.Trading;
 /// One cargo item the station knows. <see cref="UnitWeight"/> is the raw ITM mass for original items. Buy/sell are whole
 /// currency units; null means not offered (original resources have raw buy 0 and sell 0/-1: no shop trades them).
 /// </summary>
-public sealed record StationGood(string Id, string Name, long UnitWeight, long? Buy, long? Sell);
+public sealed record StationGood(string Id, string Name, long UnitWeight, long? Buy, long? Sell)
+{
+    /// <summary>ITM f[10]: whether a player may voluntarily drop the item (RT-F049). Recorded; the game has no voluntary drop yet.</summary>
+    public bool Droppable { get; init; }
+    /// <summary>ITM f[13] raw: a negative value caps the held quantity at its absolute value, 0 is unlimited (RT-F049).</summary>
+    public int MaxAllowed { get; init; }
+}
 
 /// <summary>
-/// A Trading Outpost recipe (RT-F045): each unit of <see cref="InputItemId"/> handed in pays <see cref="CreditsPerUnit"/>.
-/// The input, credit item and raw value are original; paying the raw f[31] value per unit is a NEW/provisional reading
-/// (recipe quantities, f+4 and the award flow are undecoded).
+/// A Trading Outpost recipe (RT-F045), one ComputerProduct block of VEH id 404: every unit of <see cref="InputItemId"/> handed
+/// in pays <see cref="CreditsPerUnit"/>. Every value is original. The emulator's ArenaComputer reads <see cref="InputQuantity"/>
+/// -1 as "every unit of the input the pilot holds" and <see cref="OutputQuantity"/> -1 as "that many credit items", charges
+/// <see cref="Cost"/>, and delivers a product whose <see cref="Time"/> is above 0 after Time x 10 ms. A credit item is a type 1
+/// MultiItem, and its f[31] Cash (<see cref="CreditsPerUnit"/>) is paid per item (Player.applyMultiItem).
 /// </summary>
-public sealed record StationTrade(string Id, string Name, string InputItemId, string CreditItemId, string CreditName, long CreditsPerUnit, int RawField4);
+public sealed record StationTrade(string Id, string Name, string InputItemId, string CreditItemId, string CreditName, long CreditsPerUnit, int Time)
+{
+    /// <summary>Raw f+2 Quantity; the only shape the Trading Posts implement is -1 (one credit item per unit handed in).</summary>
+    public int OutputQuantity { get; init; } = -1;
+    /// <summary>Raw f+6 PlayerItemNeededQuantity; the only shape the Trading Posts implement is -1 (all units held).</summary>
+    public int InputQuantity { get; init; } = -1;
+    /// <summary>Raw f+7 Cost in credits; the only shape the Trading Posts implement is 0.</summary>
+    public long Cost { get; init; }
+    /// <summary>How long the Trading Post works on the order: raw Time x 10 ms (the emulator's ArenaComputer).</summary>
+    [JsonIgnore] public TimeSpan Duration => TimeSpan.FromMilliseconds(Math.Max(0, Time) * 10L);
+}
 
 /// <summary>
-/// A public refinery recipe (RT-F044): <see cref="InputItemId"/> becomes <see cref="OutputItemId"/>. Name and both items are
-/// original (VEH id 400); converting one unit into one unit for free is a NEW/provisional reading (f+4 and quantities undecoded).
+/// A public refinery recipe (RT-F044), one ComputerProduct block of VEH id 400: <see cref="InputItemId"/> becomes
+/// <see cref="OutputItemId"/>. Every value is original. The emulator's ArenaComputer reads <see cref="InputQuantity"/> -1 as
+/// "every unit of the input the pilot holds" and <see cref="OutputQuantity"/> -1 as "that many units x 1", charges
+/// <see cref="Cost"/>, and delivers a product whose <see cref="Time"/> is above 0 after Time x 10 ms.
 /// </summary>
-public sealed record StationRefineRecipe(string Id, string Name, string InputItemId, string OutputItemId, int RawField4);
+public sealed record StationRefineRecipe(string Id, string Name, string InputItemId, string OutputItemId, int Time)
+{
+    /// <summary>Raw f+2 Quantity; the only shape the refinery implements is -1 (one output unit per input unit used).</summary>
+    public int OutputQuantity { get; init; } = -1;
+    /// <summary>Raw f+6 PlayerItemNeededQuantity; the only shape the refinery implements is -1 (all units held).</summary>
+    public int InputQuantity { get; init; } = -1;
+    /// <summary>Raw f+7 Cost in credits; the only shape the refinery implements is 0.</summary>
+    public long Cost { get; init; }
+    /// <summary>How long the refinery works on the order: raw Time x 10 ms (the emulator's ArenaComputer).</summary>
+    [JsonIgnore] public TimeSpan Duration => TimeSpan.FromMilliseconds(Math.Max(0, Time) * 10L);
+}
 
-/// <summary>A refinery the ship docks at separately from the station (original refineries are their own sites).</summary>
+/// <summary>
+/// The first refinery, which the ship docks at separately from the station (original refineries are their own sites), and
+/// the recipes every refinery offers. Further refineries are <see cref="StationDefinition.Outposts"/> with the refine service.
+/// </summary>
 public sealed record RefineryDefinition(string StationId, string Name, float X, float Y, float DockRadius)
 {
     public IReadOnlyList<StationRefineRecipe> Recipes { get; init; } = [];
@@ -40,7 +74,7 @@ public static class SiteServices
     public const string Trade = "trade";
     /// <summary>A Repair Dock: the repair rows.</summary>
     public const string Repair = "repair";
-    /// <summary>A refinery: the refinery recipes.</summary>
+    /// <summary>A refinery: the refinery recipes (the main <see cref="StationDefinition.Refinery"/> and any refine outposts).</summary>
     public const string Refine = "refine";
 
     public static bool IsKnown(string? service) => service is Store or Trade or Repair or Refine;
@@ -57,13 +91,23 @@ public sealed record ServiceSite(string StationId, string Name, string Service, 
 }
 
 /// <summary>
-/// A repair service. <see cref="HullPoints"/> is restored on purchase, or the whole hull when <see cref="RestoresFullHull"/>
-/// is set; refused at full hull.
+/// A Repair Dock service (RT-F047). <see cref="HullPoints"/> is restored on delivery, or the whole hull when
+/// <see cref="RestoresFullHull"/> is set; a hull repair is refused at full hull. A service with <see cref="RemovesUpgrades"/>
+/// restores nothing and takes off the first of those upgrades the pilot owns instead (Remove Armor), and is refused when none
+/// is owned. Original services are VEH id 407 product blocks: the price is the block's Cost and the work takes Time x 10 ms.
 /// </summary>
 public sealed record StationRepair(string Id, string Name, long Price, float HullPoints, string? Source = null)
 {
     /// <summary>Restores the flown ship to its maximum hull whatever that is (Full Repair, Steve's 500-credit repair, Nov 4 2026).</summary>
     public bool RestoresFullHull { get; init; }
+    /// <summary>Raw Time of the VEH id 407 product block, in units of 10 ms; 0 is done at once.</summary>
+    public int Time { get; init; }
+    /// <summary>Upgrade ids this service takes off, first owned first (the original Remove Armor's input items); null for a hull repair.</summary>
+    public IReadOnlyList<string>? RemovesUpgrades { get; init; }
+    /// <summary>How long the dock works on the order: raw Time x 10 ms.</summary>
+    [JsonIgnore] public TimeSpan Duration => TimeSpan.FromMilliseconds(Math.Max(0, Time) * 10L);
+    /// <summary>True for a service that takes an upgrade off rather than restoring hull.</summary>
+    [JsonIgnore] public bool RemovesUpgrade => RemovesUpgrades is { Count: > 0 };
 }
 
 /// <summary>
@@ -77,19 +121,32 @@ public sealed record StationShip(string HullId, string Name, long Price, string?
 }
 
 /// <summary>
-/// Provisional effect of one upgrade, as fractions of the base ship value (0.1 = +10%) except <see cref="MaximumHull"/>
-/// (hull points). See <see cref="StationUpgrade.EffectBasis"/> for where each number comes from.
+/// Effect of one upgrade, as fractions of the base ship value (0.1 = +10%) except <see cref="MaximumHull"/> (hull points),
+/// <see cref="ExtraEnergy"/> and <see cref="ExtraEnergyPerSecond"/> (energy units). See <see cref="StationUpgrade.EffectBasis"/> for where each number comes from.
 /// </summary>
 public sealed record UpgradeEffect
 {
     public float ForwardThrust { get; init; }
     public float MaximumSpeed { get; init; }
+    /// <summary>Fraction of the Shift boost's top speed (original Vehicle Hyper Top Speed, ITM f[43] per mille).</summary>
+    public float HyperMaximumSpeed { get; init; }
     public float RotationSpeed { get; init; }
     public float MaximumEnergy { get; init; }
     public float EnergyRegeneration { get; init; }
+    /// <summary>Energy capacity added, in the hull's own energy units (original Extra Capacity, ITM f[33]).</summary>
+    public float ExtraEnergy { get; init; }
+    /// <summary>Energy recharge added per second (original Recharge Rate, ITM f[34], in the hull's tenths per second).</summary>
+    public float ExtraEnergyPerSecond { get; init; }
     public float MaximumHull { get; init; }
     /// <summary>Protection against each hull damage type (armour, RT-F041); null for an upgrade that gives none.</summary>
     public RogueTrader.GameData.ShipArmor? Armor { get; init; }
+
+    /// <summary>
+    /// The hyperdrive ability an owned upgrade of this kind grants (RT-F054): <see cref="WarpAbility.CoreKind"/> for the HyperCore,
+    /// <see cref="WarpAbility.JumpKind"/> or <see cref="WarpAbility.RecallKind"/> for the system. Null for every other upgrade.
+    /// Abilities are keys, not numbers: they do not touch the ship's statistics and each one holds its own slot.
+    /// </summary>
+    public string? WarpAbility { get; init; }
 
     public static UpgradeEffect None { get; } = new();
 }
@@ -105,6 +162,15 @@ public sealed record StationUpgrade(string Id, string Name, long Price)
     /// <summary>Raw ITM f[20]; upgrades sharing one are treated as one slot (only the best-priced owned one is active).</summary>
     public int HeldCategory { get; init; }
     public IReadOnlyList<int> RawModifiers { get; init; } = [];
+    /// <summary>
+    /// ITM f[15] resale price per module; null when the raw value is -1 (cannot be sold back). 0 is a legal 0-credit sale (every
+    /// original armour row), as in the emulator (RT-F049).
+    /// </summary>
+    public long? Sell { get; init; }
+    /// <summary>ITM f[10]: voluntary drop permission (RT-F049). Every original upgrade row is 0; recorded only.</summary>
+    public bool Droppable { get; init; }
+    /// <summary>ITM f[13] raw (-1 on every buyable original upgrade, so one of each; ownership is a set, which already enforces it).</summary>
+    public int MaxAllowed { get; init; }
     public UpgradeEffect Effect { get; init; } = UpgradeEffect.None;
     public string EffectBasis { get; init; } = "";
 }
@@ -146,6 +212,10 @@ public sealed class StationDefinition
     public IReadOnlyList<StationUpgrade> Upgrades { get; init; } = [];
     /// <summary>Guns and bomb projectors sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
     public IReadOnlyList<StationWeapon> Weapons { get; init; } = [];
+    /// <summary>Space mines the home stores sell (RT-F038); each is also a cargo item that stays with the pilot on destruction.</summary>
+    public IReadOnlyList<StationMunition> Munitions { get; init; } = [];
+    /// <summary>The hyperdrive abilities of the implemented HyperDrive Systems rows (RT-F054); each names an upgrade of <see cref="Upgrades"/>.</summary>
+    public IReadOnlyList<WarpAbility> WarpAbilities { get; init; } = [];
     /// <summary>Hulls sold here; null (absent from the JSON) sells none.</summary>
     public IReadOnlyList<StationShip>? Ships { get; init; }
     public IReadOnlyList<CollectibleSpawn> Collectibles { get; init; } = [];
@@ -190,7 +260,12 @@ public sealed class StationDefinition
     /// (<c>ShipDefinition.Cargo</c>), the item weights to the station's goods.
     /// </summary>
     public CargoCatalog CreateCargoCatalog(long cargoCapacity) =>
-        new(cargoCapacity, Goods.Select(g => new CargoItemDefinition(g.Id, g.UnitWeight)), Collectibles);
+        new(cargoCapacity, Goods.Select(g => new CargoItemDefinition(g.Id, g.UnitWeight))
+            .Concat(Munitions.Select(m => new CargoItemDefinition(m.Id, m.UnitWeight) { MaxQuantity = m.MaxCarried, KeptOnDestruction = true })),
+            Collectibles);
+
+    /// <summary>The mine the ship lays (the first the stores sell), or null when the station sells none.</summary>
+    [JsonIgnore] public MineDefinition? PlayerMine => Munitions.FirstOrDefault()?.Mine;
 
     /// <summary>Goods at their own prices; a Trading Outpost recipe is a sell price for its input item.</summary>
     /// <remarks>Goods and recipes are priced at the Trading Posts, repairs at the Repair Docks, upgrades and hulls at the stores.</remarks>
@@ -201,17 +276,32 @@ public sealed class StationDefinition
         return new StationPriceTable(Ids(SiteServices.Trade), Goods.Select(g =>
                 (g.Id, g.Buy, Trades.FirstOrDefault(t => t.InputItemId == g.Id) is { } trade ? trade.CreditsPerUnit : g.Sell)))
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
-            .WithUpgradePrices(Upgrades.Select(u => (u.Id, u.Price)).Concat(Weapons.Select(w => (w.Id, w.Price))), stores)
+            .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
+            // A raw buy of 0 means "cannot be bought" (emulator: buyPrice == 0 returns), so a free upgrade is never offered.
+            .WithUpgradePrices(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price)).Concat(Weapons.Select(w => (w.Id, w.Price))), stores)
+            .WithUpgradeSellPrices(Upgrades.Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value)), stores)
+            .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
+            .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)), stores)
             .WithShipPrices((Ships ?? []).Select(h => (h.HullId, h.Price)), stores)
             .WithShipRequirements((Ships ?? []).Where(h => h.RequiresOneOf is { Count: > 0 }).Select(h => (h.HullId, (IReadOnlyCollection<string>)h.RequiresOneOf!)), stores)
-            .WithRefineRecipes(Refinery?.StationId ?? "", Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
+            .WithRefineRecipes(Ids(SiteServices.Refine), Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
     }
+
+    /// <summary>The repair service with this id, or null.</summary>
+    public StationRepair? Repair(string repairId) => Repairs.FirstOrDefault(r => r.Id == repairId);
+
+    /// <summary>The Trading Post recipe with this id, or null.</summary>
+    public StationTrade? Trade(string tradeId) => Trades.FirstOrDefault(t => t.Id == tradeId);
+
+    /// <summary>The refinery recipe with this id, or null.</summary>
+    public StationRefineRecipe? RefineRecipe(string recipeId) => Refinery?.Recipes.FirstOrDefault(r => r.Id == recipeId);
 
     public long? SellPrice(string itemId) =>
         Trades.FirstOrDefault(t => t.InputItemId == itemId)?.CreditsPerUnit ?? Goods.FirstOrDefault(g => g.Id == itemId)?.Sell;
 
     public string NameOf(string itemId) =>
         Goods.FirstOrDefault(g => g.Id == itemId)?.Name
+        ?? Munitions.FirstOrDefault(m => m.Id == itemId)?.Name
         ?? Upgrades.FirstOrDefault(u => u.Id == itemId)?.Name
         ?? Weapons.FirstOrDefault(w => w.Id == itemId)?.Name
         ?? Repairs.FirstOrDefault(r => r.Id == itemId)?.Name
@@ -238,6 +328,18 @@ public sealed class StationDefinition
     }
 
     /// <summary>LF line endings on every OS, so the derived file and its oracle test match on Windows too (review R3-2).</summary>
+    /// <summary>
+    /// The upgrades a removal service can take off, active one first: the highest-priced (ties by id), the same rule as
+    /// <see cref="UpgradeEffects.Active"/> for upgrades that share one held slot, which all the original armours do. Removing the first
+    /// owned one therefore takes off the armour the pilot is flying with, not a cheaper one they also own.
+    /// </summary>
+    public IReadOnlyList<string> RemovalOrder(StationRepair repair)
+    {
+        ArgumentNullException.ThrowIfNull(repair);
+        var price = Upgrades.ToDictionary(u => u.Id, u => u.Price, StringComparer.Ordinal);
+        return (repair.RemovesUpgrades ?? []).OrderByDescending(id => price.GetValueOrDefault(id)).ThenBy(id => id, StringComparer.Ordinal).ToList();
+    }
+
     public string ToJson() => JsonSerializer.Serialize(this, Json).ReplaceLineEndings("\n") + "\n";
 
     private void Validate()
@@ -246,14 +348,29 @@ public sealed class StationDefinition
         if (StartingWallet < 0) throw new InvalidDataException("startingWallet must not be negative.");
         if (Goods.Concat<object>(Repairs).Concat(Upgrades).Concat(Weapons).Concat(Trades).Concat(Ships ?? []).Any(x => x is null)) throw new InvalidDataException("Null station entry.");
         foreach (var repair in Repairs)
-            if (!float.IsFinite(repair.HullPoints) || repair.HullPoints <= 0)
+        {
+            if (repair.Time < 0 || repair.Price < 0) throw new InvalidDataException($"Repair '{repair.Id}' needs a non-negative time and price.");
+            if (repair.RemovesUpgrade)
+            {
+                if (repair.HullPoints != 0 || repair.RestoresFullHull || repair.RemovesUpgrades!.Any(string.IsNullOrEmpty))
+                    throw new InvalidDataException($"Repair '{repair.Id}' removes upgrades, so it must restore no hull.");
+                if (repair.RemovesUpgrades!.Any(id => Upgrades.All(u => u.Id != id)))
+                    throw new InvalidDataException($"Repair '{repair.Id}' removes an upgrade the station does not know.");
+            }
+            else if (!float.IsFinite(repair.HullPoints) || repair.HullPoints <= 0)
                 throw new InvalidDataException($"Repair '{repair.Id}' hullPoints must be positive.");
+        }
+        if (Repairs.GroupBy(r => r.Id).Any(g => g.Count() > 1)) throw new InvalidDataException("Two repairs share one id.");
         foreach (var trade in Trades)
         {
             if (Goods.All(g => g.Id != trade.InputItemId)) throw new InvalidDataException($"Trade '{trade.Id}' input '{trade.InputItemId}' is not a station good.");
             if (trade.CreditsPerUnit <= 0) throw new InvalidDataException($"Trade '{trade.Id}' must pay a positive amount.");
+            // The sell core pays one credit item per unit handed in, for free: the pinned blocks' shape.
+            if (trade.OutputQuantity != -1 || trade.InputQuantity != -1 || trade.Cost != 0 || trade.Time < 0)
+                throw new InvalidDataException($"Trade '{trade.Id}' must use all units held, pay one credit item per unit, be free and take a non-negative time.");
         }
         if (Trades.GroupBy(t => t.InputItemId).Any(g => g.Count() > 1)) throw new InvalidDataException("Two trades share one input item.");
+        if (Trades.GroupBy(t => t.Id).Any(g => g.Count() > 1)) throw new InvalidDataException("Two trades share one id.");
         if (Refinery is { } refinery)
         {
             if (refinery.StationId == StationId) throw new InvalidDataException("The refinery needs its own station id.");
@@ -262,16 +379,31 @@ public sealed class StationDefinition
                 if (recipe is null) throw new InvalidDataException("Null refinery recipe.");
                 if (Goods.All(g => g.Id != recipe.InputItemId) || Goods.All(g => g.Id != recipe.OutputItemId) || recipe.InputItemId == recipe.OutputItemId)
                     throw new InvalidDataException($"Refinery recipe '{recipe.Id}' must turn one station good into another.");
+                // The transaction core turns each input unit used into one output unit for free: the pinned blocks' shape.
+                if (recipe.OutputQuantity != -1 || recipe.InputQuantity != -1 || recipe.Cost != 0 || recipe.Time < 0)
+                    throw new InvalidDataException($"Refinery recipe '{recipe.Id}' must use all units held, make one per unit, be free and take a non-negative time.");
             }
+            if (refinery.Recipes.GroupBy(r => r.Id).Any(g => g.Count() > 1)) throw new InvalidDataException("Two refinery recipes share one id.");
             _ = refinery.Site;
         }
         foreach (var outpost in Outposts)
         {
             if (outpost is null || string.IsNullOrEmpty(outpost.StationId)) throw new InvalidDataException("An outpost needs a station id.");
-            if (!SiteServices.IsKnown(outpost.Service) || outpost.Service == SiteServices.Refine)
+            if (!SiteServices.IsKnown(outpost.Service))
                 throw new InvalidDataException($"Outpost '{outpost.StationId}' offers an unknown service '{outpost.Service}'.");
+            if (outpost.Service == SiteServices.Refine && Refinery is null)
+                throw new InvalidDataException($"Refine outpost '{outpost.StationId}' needs the refinery's recipes.");
         }
         _ = new StationDirectory(Sites); // duplicate ids, positions and radii
+        foreach (var munition in Munitions)
+        {
+            if (munition is null || munition.Mine is null) throw new InvalidDataException("A munition needs its mine.");
+            if (Goods.Any(g => g.Id == munition.Id)) throw new InvalidDataException($"Munition '{munition.Id}' is also a station good.");
+            if (munition.Mine.ItemId != munition.Id) throw new InvalidDataException($"Munition '{munition.Id}' lays a mine that uses '{munition.Mine.ItemId}'.");
+            if (munition.MaxCarried < 1 || munition.Buy < 0 || munition.Sell < 0) throw new InvalidDataException($"Munition '{munition.Id}' needs a carry limit and prices.");
+            try { munition.Mine.Validate(); }
+            catch (ArgumentException e) { throw new InvalidDataException(e.Message, e); }
+        }
         foreach (var upgrade in Upgrades)
             if (upgrade.Effect is null) throw new InvalidDataException($"Upgrade '{upgrade.Id}' has no effect entry.");
         foreach (var weapon in Weapons)

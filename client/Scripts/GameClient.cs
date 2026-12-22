@@ -46,6 +46,11 @@ public partial class GameClient : Node2D
     private long _nextPickupRetryTick;
     private readonly PickupCommitQueue _pickups = new();
     private MineralFieldCatalog? _minerals;
+    private MeteorShowerCatalog? _meteors;
+    private int _showersSeen;
+    private DefenseSatelliteCatalog? _satellites;
+    private int _satelliteKillsSeen;
+    private int _satelliteAnnouncementsSeen;
     /// <summary>The site the station screen was opened at (main station, refinery, Trading Post, Repair Dock or team store).</summary>
     private ServiceSite? _dockedSite;
     /// <summary>The team this pilot joined (Steve, Nov 4 2026: the first pilot joins Cold Harbor, then teams take turns).</summary>
@@ -89,6 +94,10 @@ public partial class GameClient : Node2D
     /// <summary>Sector id of the 1,400-unit practice sector the game flew before the full-size map; its save is moved onto the map once.</summary>
     private const string LegacySectorId = "first_contact";
     private MinimapView _minimap = null!;
+    // The 60-second dock rule: the world whose warnings and spectator sends were last shown, and how many warnings it had.
+    private WorldSimulation? _dockWorld;
+    private int _dockWarningsSeen;
+    private bool _spectatorShown;
     private SectorMapOverlay _sectorMap = null!;
 
     /// <summary>The weapon definition a ship definition starts with, as the roster names it.</summary>
@@ -113,10 +122,7 @@ public partial class GameClient : Node2D
             // The local server holds this one pilot, who joins the sector and so the first team (Cold Harbor). A new ship, and
             // a ship respawned after its destruction, starts at the team's spawn.
             _teams = new TeamRoster(_shipCatalogs[_roster.StarterHullId].Sector.Teams);
-            _team = _teams.Join(LocalProfileId);
-            if (_team is { } team)
-                foreach (var (hullId, catalog) in _shipCatalogs.ToArray())
-                    _shipCatalogs[hullId] = new GameCatalog(catalog.Ship, catalog.Weapon, catalog.Sector with { PlayerSpawn = catalog.Sector.SpawnOf(team.Index) });
+            AssignTeam(_teams.Join(LocalProfileId));
             _catalog = _shipCatalogs[_roster.StarterHullId];
             var starterJson = ReadDefinition($"ships/{_roster.Ships.First(s => s.HullId == _roster.StarterHullId).Definition}");
             _practiceCatalog = GameCatalog.FromJson(starterJson, WeaponJsonFor(starterJson), practiceJson);
@@ -134,6 +140,10 @@ public partial class GameClient : Node2D
             _cargo = _stationDefinition.CreateCargoCatalog(_catalog.Ship.Cargo.Capacity);
             _killReward = KillRewardDefinition.FromJson(ReadDefinition("rewards/kill_reward.json"));
             _minerals = MineralFieldCatalog.FromJson(ReadDefinition("minerals/mineral_spawns.json"));
+            // Meteor showers are placed on the full-size Rogue map only; the practice sector has none.
+            if (_map is not null) _meteors = MeteorShowerCatalog.FromJson(ReadDefinition("hazards/meteor_showers.json"));
+            // The station defense satellites stand around the four stations of the full-size map only.
+            if (_map is not null) _satellites = DefenseSatelliteCatalog.FromJson(ReadDefinition("defenses/defense_satellites.json"));
             var userArgs = OS.GetCmdlineUserArgs();
             _profileRoot = ProjectSettings.GlobalizePath("user://profiles");
             foreach (var arg in userArgs)
@@ -147,6 +157,8 @@ public partial class GameClient : Node2D
             }
             if (hullSpriteCheck) SeedHullSpriteCheckProfile();
             OpenProfile();
+            // A relogin keeps the hand-chosen team (RT-F053); no join event runs, so nothing is wiped or moved.
+            AssignTeam(TeamSwitch.Restore(_teams, LocalProfileId, _session?.Profile?.ChosenTeam));
             FlyActiveShip();
             _world = NewWorld(restoreSavedShip: true, loadSector: true);
             _originals = OriginalSpriteLibrary.LoadIfAvailable();
@@ -170,6 +182,8 @@ public partial class GameClient : Node2D
             _hud.QuitRequested += () => GetTree().Quit();
             _hud.OriginalContentRequested += () => SetInspectionVisible(true);
             _hud.ReloadProfileRequested += () => ReloadProfile();
+            _hud.FreeTradersTeam = FreeTradersTeam ?? -1;
+            _hud.JoinTeamRequested += team => SwitchTeam(team < 0 ? null : team);
             AddChild(_hud);
             _minimap = new MinimapView(_map, _view.Station, _view.Refinery, RadarLook.FromJson(ReadDefinition("ui/radar.json")),
                 OriginalUiArt.LoadIfAvailable()) { Outposts = _view.Outposts };
@@ -177,10 +191,19 @@ public partial class GameClient : Node2D
             _sectorMap = new SectorMapOverlay(_map, _view.Station, _view.Refinery) { Outposts = _view.Outposts };
             _hud.AddChild(_sectorMap);
             _stationScreen = new StationScreen(_stationDefinition) { Visible = false };
-            _stationScreen.SellRequested += (item, quantity) => StationTransaction(s => s.SellAsync(item, quantity, PlayerX, PlayerY), $"Traded {quantity} {_stationDefinition.NameOf(item)} for {quantity * (_stationDefinition.SellPrice(item) ?? 0):N0} credits.");
-            _stationScreen.RefineRequested += (recipe, quantity) => StationTransaction(s => s.RefineAsync(recipe, quantity, PlayerX, PlayerY), $"Refined {quantity} {_stationDefinition.NameOf(_stationDefinition.Refinery!.Recipes.Single(r => r.Id == recipe).InputItemId)}.");
+            _stationScreen.TradeRequested += OrderTrade;
+            _stationScreen.IsTrading = input => _session?.TradeOrders.Any(o => o.Trade.InputItemId == input) ?? false;
+            _stationScreen.RefineRequested += OrderRefine;
+            _stationScreen.IsRefining = input => _session?.RefineOrders.Any(o => o.Recipe.InputItemId == input) ?? false;
+            _stationScreen.MunitionRequested += (item, quantity) => StationTransaction(s => quantity > 0
+                    ? s.BuyMunitionAsync(item, quantity, PlayerX, PlayerY)
+                    : s.SellMunitionAsync(item, -quantity, PlayerX, PlayerY),
+                quantity > 0 ? $"Bought {quantity} {_stationDefinition.NameOf(item)}." : $"Sold {-quantity} {_stationDefinition.NameOf(item)}.");
             _stationScreen.UpgradeRequested += upgrade => StationTransaction(s => s.BuyUpgradeAsync(upgrade, PlayerX, PlayerY), $"Installed {_stationDefinition.NameOf(upgrade)}.");
-            _stationScreen.RepairRequested += repair => StationTransaction(s => s.RepairAsync(repair, PlayerX, PlayerY, _world.Player.Hull, _playCatalog.Ship.Defense.MaximumHull), null, repair);
+            _stationScreen.SellUpgradeRequested += upgrade => StationTransaction(s => s.SellUpgradeAsync(upgrade, PlayerX, PlayerY),
+                $"Sold {_stationDefinition.NameOf(upgrade)} for {_session?.UpgradeResale(upgrade) ?? 0:N0} credits.");
+            _stationScreen.RepairRequested += OrderRepair;
+            _stationScreen.IsRepairing = () => _session?.RepairOrders.Count > 0;
             _stationScreen.BuyShipRequested += hull => StationTransaction(s => s.BuyShipAsync(hull, PlayerX, PlayerY),
                 $"Bought the {_stationDefinition.NameOf(hull)}. It waits in your hangar; fly it from the Hangar page.");
             _stationScreen.SwitchShipRequested += hull => SwitchShipInHangar(hull);
@@ -266,7 +289,10 @@ public partial class GameClient : Node2D
             if (_inspectionVisible || _stationVisible || _shipPickerVisible)
             {
                 _view.InputState = default;
+                // An open station screen is activity: the dock clock stays at zero while the pilot shops (Steve, Nov 17 2026).
+                if (_stationVisible) _world.RegisterPlayerActivity();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while docked, inspecting or choosing a ship
+                ObserveDockTime();
                 return;
             }
             if (_smokeTest is not null)
@@ -285,15 +311,20 @@ public partial class GameClient : Node2D
                 var input = FlightInput.Capture();
                 _world.Tick(input);
                 _view.InputState = input;
+                AnnounceMeteorShowers();
+                AnnounceSatelliteKills();
+                AnnounceDefenseStructures();
                 CommitPickups();
                 CommitKills();
                 CommitDestruction();
+                ObserveDockTime();
                 if (_world.TickNumber - _lastShipSaveTick >= ShipSaveIntervalTicks) SaveShip();
             }
             else
             {
                 _view.InputState = default;
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while paused
+                ObserveDockTime();
             }
         }
         catch (Exception exception)
@@ -310,6 +341,9 @@ public partial class GameClient : Node2D
         _hud.Update(_world, _playCatalog);
         _minimap.Update(_world);
         _sectorMap.Update(_world);
+        if (_session is { RefineOrderDue: true }) DeliverRefined();
+        if (_session is { TradeOrderDue: true }) DeliverTraded();
+        if (_session is { RepairOrderDue: true }) DeliverRepaired();
         RefreshProfileViews();
         if (_noticeExpiresMs != 0 && Time.GetTicksMsec() >= _noticeExpiresMs)
         {
@@ -391,11 +425,35 @@ public partial class GameClient : Node2D
             SetStationVisible(true);
             GetViewport().SetInputAsHandled();
         }
+        else if (!_paused && (input.IsActionPressed(FlightInput.HyperJumpAction) || input.IsActionPressed(FlightInput.HyperRecallAction)))
+        {
+            UseHyperDrive(input.IsActionPressed(FlightInput.HyperJumpAction) ? WarpAbility.JumpId : WarpAbility.RecallId);
+            GetViewport().SetInputAsHandled();
+        }
         else if (input.IsActionPressed("flight_reset"))
         {
             ResetSector();
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    // RT-F054: the server's own random source for hyperdrive landings; the client never chooses a destination.
+    private readonly SeededWarpRandom _hyperRandom = new((ulong)System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue) << 17 ^ (ulong)Time.GetTicksUsec());
+
+    /// <summary>
+    /// Asks the server to use an owned Hyper Jump / Hyper Recall (RT-F054). Ownership, HyperCore, energy, terrain, delay and the
+    /// destination are all decided in <see cref="HyperDrive"/>; the ship is saved at its new place at once, like any move.
+    /// </summary>
+    private void UseHyperDrive(string upgradeId)
+    {
+        if (_session?.Profile is not { } profile)
+        {
+            Notice("Hyperdrive needs a loaded profile.", warning: true);
+            return;
+        }
+        var result = HyperDrive.Use(_world, _stationDefinition, profile.Upgrades, upgradeId, _playCatalog.Sector, _team?.Index ?? 0, _hyperRandom);
+        Notice(result.Message, warning: !result.Succeeded);
+        if (result.Succeeded) SaveShip();
     }
 
     /// <summary>Keys the open sector map takes: its own key or Escape close it, +/- and PageUp/PageDown zoom, Home centres.
@@ -465,6 +523,91 @@ public partial class GameClient : Node2D
         }
         _hud.SetMenuVisible(_paused);
     }
+
+    /// <summary>Makes <paramref name="team"/> the pilot's team and points every hull's spawn at it (the new world is then placed by the warp group).</summary>
+    private void AssignTeam(TeamDefinition? team)
+    {
+        _team = team;
+        if (team is null) return;
+        foreach (var (hullId, catalog) in _shipCatalogs.ToArray())
+            _shipCatalogs[hullId] = new GameCatalog(catalog.Ship, catalog.Weapon, catalog.Sector with { PlayerSpawn = catalog.Sector.SpawnOf(team.Index) });
+        if (_shipCatalogs.TryGetValue(ActiveHullId, out var active)) _catalog = active;
+    }
+
+    /// <summary>The Free Traders team number offered by the pause menu, or null when this sector has none.</summary>
+    public int? FreeTradersTeam => _teams.Teams.FirstOrDefault(t => !t.AutoBalanced)?.Index;
+
+    /// <summary>
+    /// Switches team by hand (RT-F053), validated by <see cref="TeamSwitch"/> the way the emulator's <c>?team</c> is: the ship must be on a
+    /// terrain that allows team changes and hold the minimum energy, and the team must have room. Joining wipes the hold's ore,
+    /// wreckage and deployables in the same save as the team (CFG [Event] ManualJoinTeam), refills the reactor and warps the ship
+    /// through warp group 0: a Free Trader lands in deep space. The hull is not repaired. <paramref name="team"/> null: back to the militia balance rule.
+    /// </summary>
+    public bool SwitchTeam(int? team)
+    {
+        if (_session?.Profile is null || _team is null)
+        {
+            Notice("Team changes need the saved profile; station services are offline.", warning: true);
+            return false;
+        }
+        if (_world.Player.IsDestroyed || _pendingDestruction is not null)
+        {
+            Notice("Refused: the ship's destruction must be saved first.", warning: true);
+            return false;
+        }
+        var terrainAllows = _map?.RuleAt(_world.Player.Position).TeamChangeEnabled ?? true;
+        var decision = TeamSwitch.Evaluate(_teams, LocalProfileId, team, _world.Player.Energy, terrainAllows);
+        if (!decision.Allowed || !decision.Changes)
+        {
+            Notice(decision.Allowed ? $"You are already on {decision.Target!.Name}." : TeamSwitchText(decision.Refusal, decision.Target), warning: decision.Allowed == false);
+            return false;
+        }
+        // Cargo picked up but not yet saved is saved first, so the wipe takes it and no late grant brings it back.
+        CommitPickups(force: true);
+        if (_pickups.Count > 0)
+        {
+            Notice("Refused: collected cargo is not saved yet; try again in a moment.", warning: true);
+            return false;
+        }
+        // The join warp is resolved before anything is saved, and its ship condition (the hull as flown, the entry position) goes into the
+        // same save as the team and the hold wipe: either all three are saved or none, so a relaunch can never restore the new team at
+        // the old station position (review R1-1). The new world is then built with the same world id, so it places the ship at that spot.
+        var worldId = _smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(_smokeWorlds + 1);
+        var entry = ResolveEntry(worldId, decision.Target!.Index, afterDestruction: false);
+        var destination = new ShipCondition(_world.Player.Hull, entry.X, entry.Y, entry.Heading, ShipPlacement.CoordinateVersionFor(_map));
+        var outcome = Await(TeamSwitch.SwitchAsync(_teams, _session, LocalProfileId, team, _world.Player.Energy, terrainAllows, destination));
+        if (!outcome.Succeeded)
+        {
+            Notice(TeamSwitchText(outcome.Refusal, outcome.Team) + (outcome.SaveReason != RejectionReason.None ? $" ({outcome.SaveReason})" : ""), warning: true);
+            if (outcome.SaveReason is RejectionReason.PersistenceFailed or RejectionReason.PersistenceConflict) ReloadProfile();
+            return false;
+        }
+        AssignTeam(outcome.Team);
+        // The ship keeps its hull (a switch is no repair); the new world places it through the team's warp group and fills the reactor.
+        var hull = _world.Player.Hull;
+        _world = NewWorld(restoreSavedShip: false, loadSector: false, presetWorldId: worldId);
+        _world.RestorePlayer(new System.Numerics.Vector2(destination.X, destination.Y), destination.Heading, hull);
+        _view.SetWorld(_world);
+        _paused = false;
+        _hud.SetMenuVisible(false);
+        SaveSector(); // the ship condition is already saved with the team
+        ReconcileHold();
+        var lost = outcome.Wiped.Sum(w => w.Value);
+        Notice($"Joined {outcome.Team!.Name}." + (lost > 0 ? $" The join dropped {lost:N0} cargo unit{(lost == 1 ? "" : "s")} from your hold: {string.Join(", ", outcome.Wiped.Select(w => $"{w.Value} {_stationDefinition.NameOf(w.Key)}"))}." : ""));
+        return true;
+    }
+
+    private static string TeamSwitchText(TeamSwitchRefusal refusal, TeamDefinition? team) => refusal switch
+    {
+        TeamSwitchRefusal.Disabled => "Manual team switching is disabled.",
+        TeamSwitchRefusal.WrongTerrain => "Can't change team from this terrain; fly into a SpaceDock store zone first.",
+        TeamSwitchRefusal.NotEnoughEnergy => $"Cannot switch teams unless you have at least {TeamSwitch.MinimumEnergy} energy.",
+        TeamSwitchRefusal.TeamFull => team is null ? "Every station team is full." : $"{team.Name} is full.",
+        TeamSwitchRefusal.NotChoosable => "That team cannot be joined by hand.",
+        TeamSwitchRefusal.NotInSector => "You are not in the sector.",
+        TeamSwitchRefusal.IdentityMismatch => "The team change was refused: it is not this pilot's profile.",
+        _ => "The team change was not saved.",
+    };
 
     private void ResetSector()
     {
@@ -544,6 +687,9 @@ public partial class GameClient : Node2D
         _repository = null;
         _sectorStore = null;
         OpenProfile();
+        // A relaunched process knows nothing of the old roster: it joins again and the profile's chosen team (Free Traders) is kept.
+        _teams = new TeamRoster(_teams.Teams);
+        AssignTeam(TeamSwitch.Restore(_teams, LocalProfileId, _session?.Profile?.ChosenTeam));
         FlyActiveShip();
         _world = NewWorld(restoreSavedShip: true, loadSector: true);
         _view.SetWorld(_world);
@@ -638,7 +784,7 @@ public partial class GameClient : Node2D
     /// was saved, and requeues the rewards that were taken from it but not yet saved to the profile. Only a save folder with
     /// no sector file (or an unreadable one, which is quarantined) starts a fresh sector with a new sector instance id.
     /// </summary>
-    private WorldSimulation NewWorld(bool restoreSavedShip, bool loadSector)
+    private WorldSimulation NewWorld(bool restoreSavedShip, bool loadSector, bool afterDestruction = false, Guid? presetWorldId = null)
     {
         // Give the outgoing world's unpaid kills and unsaved pickups one last try; whatever is still unsaved stays queued.
         CommitKills(force: true);
@@ -673,12 +819,32 @@ public partial class GameClient : Node2D
         // The id also seeds the mineral placement of a fresh sector; a continued sector keeps its own random state. The salt
         // comes from the id's own bytes, so a logged world id replays its placement. Smoke runs number their worlds instead of
         // drawing random ids, so every acceptance run lays the field out the same way.
-        var worldId = _smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(++_smokeWorlds);
+        var worldId = presetWorldId ?? (_smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(++_smokeWorlds));
+        if (presetWorldId is not null && _smokeProfileRoot is not null) _smokeWorlds++;
         _worldInstanceId = worldId.ToString("N");
+        // A pilot entering the sector, or whose ship was destroyed, is placed by the original warp group (RT-F052), drawn by the
+        // server from the world id so a logged id replays it. A saved ship position is still restored below (ShipPlacement).
+        if (_map is not null && _team is { } warpTeam)
+        {
+            var entry = ResolveEntry(worldId, warpTeam.Index, afterDestruction);
+            _playCatalog = new GameCatalog(_playCatalog.Ship, _playCatalog.Weapon, _playCatalog.Sector with { PlayerSpawn = entry });
+        }
         var minerals = _minerals?.ForWorld(BitConverter.ToUInt64(worldId.ToByteArray(), 0));
+        var meteors = _meteors?.ForWorld(BitConverter.ToUInt64(worldId.ToByteArray(), 8));
+        _showersSeen = 0;
+        var satellites = _satellites?.ForWorld(BitConverter.ToUInt64(worldId.ToByteArray(), 4));
+        _satelliteKillsSeen = 0;
+        _satelliteAnnouncementsSeen = 0;
         // The hold is the saved inventory plus the pickups still owed to the profile.
         var hold = _pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()), _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId));
-        var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map) { PilotId = LocalProfileId, PilotOrigin = LocalInstallOrigin };
+        var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map, meteors: meteors, satellites: satellites,
+            playerMine: _stationDefinition.PlayerMine)
+        {
+            // The pilot's own team's satellites hold their fire and let the pilot's shots through (emulator isValidTarget).
+            PlayerTeam = _team?.Index,
+            PilotId = LocalProfileId,
+            PilotOrigin = LocalInstallOrigin,
+        };
         world.ApplyPlayerBomb(FittedBomb());
         if (sector is not null && !world.RestoreSector(sector))
             Notice("The saved sector belongs to another sector and was not used.", warning: true);
@@ -689,9 +855,18 @@ public partial class GameClient : Node2D
         {
             // Each saved ship carries its own coordinate version (review R1-2): one saved in the old practice sector keeps its
             // hull and heading but starts at the spawn, whichever ship it is and whenever it is next flown.
-            world.RestorePlayer(ShipPlacement.Position(ship, _map, world.Player.Position), ship.Heading, ship.Hull);
+            if (world.RestorePlayer(ShipPlacement.Position(ship, _map, world.Player.Position), ship.Heading, ship.Hull))
+                world.ContinuePlayerStillness(ShipPlacement.StillTicks(ship, ClockUtcNow)); // the dock clock ran on while it was parked
         }
         return world;
+    }
+
+    /// <summary>The server-drawn warp spawn for a pilot of <paramref name="team"/> in the world with this id (same draw for the same id).</summary>
+    private SpawnDefinition ResolveEntry(Guid worldId, int team, bool afterDestruction)
+    {
+        var sector = EffectiveCatalog().Sector;
+        var warpRandom = new SeededWarpRandom(BitConverter.ToUInt64(worldId.ToByteArray(), 8) ^ 0x57415250UL);
+        return afterDestruction ? TeamEntry.Respawn(sector, _map, team, 1, warpRandom) : TeamEntry.Enter(sector, _map, team, 1, warpRandom);
     }
 
     /// <summary>
@@ -730,6 +905,35 @@ public partial class GameClient : Node2D
             Notice($"Sector state could not be read ({exception.Message}); the sector starts afresh.", warning: true);
             return null;
         }
+    }
+
+    /// <summary>Shows the sector message of each standing meteor shower that appeared since the last call (LIO f[23], "Meteor Shower Detected!").</summary>
+    private void AnnounceMeteorShowers()
+    {
+        foreach (var message in _world.TakeMeteorShowerAnnouncements(ref _showersSeen)) Notice(message, warning: true);
+    }
+
+    /// <summary>Names each defense satellite the pilot destroyed since the last call (NEW message; the original text is not known).</summary>
+    private void AnnounceSatelliteKills()
+    {
+        for (; _satelliteKillsSeen < _world.DefenseSatelliteKills.Count; _satelliteKillsSeen++)
+        {
+            var kill = _world.DefenseSatelliteKills[_satelliteKillsSeen];
+            if (kill.HostileToAll)
+            {
+                Notice($"Destroyed a {kill.StructureName ?? "Null structure"}.");
+                continue;
+            }
+            var team = _teams?.Teams.FirstOrDefault(t => t.Index == kill.Team)?.Name ?? $"team {kill.Team}";
+            Notice($"Destroyed a {team} defense satellite.");
+        }
+    }
+
+    /// <summary>Shows each spawner warning (LIO f[23], "Attention! A Null Death Orb has been detected! All pilots on alert!") that appeared since the last call.</summary>
+    private void AnnounceDefenseStructures()
+    {
+        for (; _satelliteAnnouncementsSeen < _world.DefenseSatelliteAnnouncements.Count; _satelliteAnnouncementsSeen++)
+            Notice(_world.DefenseSatelliteAnnouncements[_satelliteAnnouncementsSeen].Text, warning: true);
     }
 
     /// <summary>Queues the pickups and kills the world recorded since the last call.</summary>
@@ -790,7 +994,12 @@ public partial class GameClient : Node2D
         if (_session?.Profile is null || _world is null) return null;
         var player = _world.Player;
         if (player.IsDestroyed) return null; // a wreck is recorded as a destruction (CommitDestruction), never saved as a condition
-        var result = Await(_session.SaveShipAsync(player.Hull, player.Position.X, player.Position.Y, player.Heading, ShipPlacement.CoordinateVersionFor(_map)));
+        // A pilot in spectator mode comes back at the team spawn, so the ship is saved there; otherwise it is saved where it is,
+        // with when it last moved, so the 60-second dock clock keeps running while the pilot is away.
+        var spawn = _catalog.Sector.PlayerSpawn;
+        var (x, y, heading) = _world.PlayerIsSpectator ? (spawn.X, spawn.Y, spawn.Heading) : (player.Position.X, player.Position.Y, player.Heading);
+        var stillSince = _world.PlayerIsSpectator ? (DateTimeOffset?)null : ShipPlacement.StillSince(_world.PlayerStillTicks, ClockUtcNow);
+        var result = Await(_session.SaveShipAsync(player.Hull, x, y, heading, ShipPlacement.CoordinateVersionFor(_map), stillSince));
         if (!result.Saved) _profileStatus = $"Ship condition could not be saved ({result.Reason}).";
         _lastShipSaveTick = _world.TickNumber;
         return result.Saved ? null : result.Reason;
@@ -853,6 +1062,59 @@ public partial class GameClient : Node2D
         _session?.FlyShip(_catalog.Ship.Cargo.Capacity);
     }
 
+    private DateTimeOffset ClockUtcNow => _sectorStore?.UtcNow ?? DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// The 60-second dock rule (CFG MaxTimeAllowed on the Repair Docks and Trade Zones): shows the world's half-time warning, and
+    /// when the world sends the pilot to spectator mode, closes whatever screen is open, saves the ship at the team spawn and
+    /// shows the ship picker, which is how a spectator enters again. The world decides both; this only displays them.
+    /// </summary>
+    private void ObserveDockTime()
+    {
+        if (_world is null) return;
+        if (!ReferenceEquals(_world, _dockWorld))
+        {
+            _dockWorld = _world;
+            _dockWarningsSeen = 0;
+        }
+        if (_world.DockTimeWarnings > _dockWarningsSeen)
+        {
+            _dockWarningsSeen = _world.DockTimeWarnings;
+            if (!_world.PlayerIsSpectator)
+                Notice(string.Format(System.Globalization.CultureInfo.InvariantCulture, WorldSimulation.DockTimeWarningFormat, _world.DockTimeLimitSecondsHere / 2), warning: true);
+        }
+        if (!_world.PlayerIsSpectator)
+        {
+            _spectatorShown = false;
+            return;
+        }
+        if (_spectatorShown) return;
+        _spectatorShown = true;
+        if (_stationVisible) SetStationVisible(false);
+        if (_inspectionVisible) SetInspectionVisible(false);
+        if (_paused)
+        {
+            _paused = false;
+            _hud.SetMenuVisible(false);
+        }
+        SetSectorMapVisible(false);
+        SaveShip(); // saved at the team spawn, where it comes back
+        Notice(WorldSimulation.SentToSpectatorMessage, warning: true);
+        if (_session?.Profile is { OwnedShips.Count: > 0 })
+        {
+            ShowShipPicker();
+            _shipPicker.SetStatus($"{WorldSimulation.SentToSpectatorMessage} Choose a ship to enter.", error: true);
+            return;
+        }
+        // Offline there is no picker: the ship enters again at once, at the team spawn.
+        var spawn = _catalog.Sector.PlayerSpawn;
+        _world.ReturnFromSpectator(new System.Numerics.Vector2(spawn.X, spawn.Y), spawn.Heading);
+        _spectatorShown = false;
+        Notice($"{WorldSimulation.SentToSpectatorMessage} Back at the team spawn.", warning: true);
+    }
+
+    public bool PlayerIsSpectator => _world.PlayerIsSpectator;
+
     public void ShowShipPicker()
     {
         if (_session?.Profile is not { } profile || profile.OwnedShips.Count == 0) return; // offline: keep flying the starter
@@ -874,6 +1136,7 @@ public partial class GameClient : Node2D
             _shipPicker.SetStatus("That hull cannot be flown yet.", error: true);
             return;
         }
+        var wasSpectator = _world.PlayerIsSpectator; // read before a different ship rebuilds the world (review R1-1)
         if (hullId != _session.Profile.ShipHullId)
         {
             if (SaveShip() is { } unsaved) // the ship left behind is parked exactly as it is now, or not at all
@@ -896,11 +1159,19 @@ public partial class GameClient : Node2D
         // The chosen ship enters the game with the hull it was saved with: a damaged ship stays damaged across a relaunch or a
         // ship pick and is repaired at the station's Full Repair for 500 credits (Steve, Nov 4 2026). A ship never flown (new or
         // just bought) and a ship respawned after destruction have no saved condition, so they start at full hull.
+        // Choosing a ship is how a spectator enters again (CFG ExitSpectatorMessage: "You must choose a ship before you can enter.
+        // Press f11."): the emulator's unspec re-enters the arena, so the ship comes back at the team spawn, still damaged. That
+        // holds for whichever ship was chosen: another one leaves the place it was parked and keeps its own hull.
+        var entry = _catalog.Sector.PlayerSpawn;
+        var entryPosition = new System.Numerics.Vector2(entry.X, entry.Y);
+        var returned = _world.ReturnFromSpectator(entryPosition, entry.Heading)
+            || (wasSpectator && _world.RestorePlayer(entryPosition, entry.Heading, _world.Player.Hull));
+        if (returned) _spectatorShown = false;
         SaveShip();
         _shipPickerVisible = false;
         _shipPicker.Visible = false;
         _hud.Visible = !_stationVisible && !_inspectionVisible;
-        Notice($"Flying the {_catalog.Ship.Name}.");
+        Notice(returned ? $"Flying the {_catalog.Ship.Name}, back from spectator mode at the team spawn." : $"Flying the {_catalog.Ship.Name}.");
     }
 
     /// <summary>
@@ -968,7 +1239,8 @@ public partial class GameClient : Node2D
         {
             // Offline (no save folder): there is no wallet to charge; the unsaved hold spills into space with the ship.
             _pickups.StartNewWorld();
-            SpillCargo(_world.Cargo.Items.ToArray());
+            // Bought items such as space mines stay with the pilot, as they do when the loss is saved (Steve, Nov 3 2026).
+            SpillCargo(_world.Cargo.Items.Where(i => !_cargo.KeptOnDestruction(i.Key)).ToArray());
             Respawn($"Ship destroyed; its cargo{WreckNotice()} dropped where it died. Station services are offline, so no credits were charged.");
             return true;
         }
@@ -1027,7 +1299,7 @@ public partial class GameClient : Node2D
     {
         _pendingDestruction = null;
         _nextDestructionRetryTick = 0;
-        _world = NewWorld(restoreSavedShip: false, loadSector: false);
+        _world = NewWorld(restoreSavedShip: false, loadSector: false, afterDestruction: true);
         _view?.SetWorld(_world);
         SaveShip();
         Notice(message, warning: true);
@@ -1073,10 +1345,92 @@ public partial class GameClient : Node2D
         _ => "Weapons, upgrades, hulls and your hangar are here. Goods sell at the Trading Posts and repairs at the Repair Docks.",
     };
 
+    /// <summary>Places a refinery order for every unit of the recipe's input held (RT-F044); it is delivered from _Process when due.</summary>
+    private void OrderRefine(string recipeId)
+    {
+        if (_session is null) return;
+        var held = _session.Profile?.Inventory.GetValueOrDefault(_stationDefinition.RefineRecipe(recipeId)?.InputItemId ?? "") ?? 0;
+        var refusal = _session.OrderRefine(recipeId, PlayerX, PlayerY);
+        if (refusal != RejectionReason.None)
+            _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
+        else if (!_session.RefineOrderDue)
+            _stationScreen.SetStatus($"Refining {held} {_stationDefinition.NameOf(_stationDefinition.RefineRecipe(recipeId)!.InputItemId)}...");
+        DeliverRefined();
+        RefreshProfileViews(rebuildStation: true);
+    }
+
+    /// <summary>Places a Trading Post order for every unit of the recipe's input held (RT-F045); it is delivered from _Process when due.</summary>
+    private void OrderTrade(string tradeId)
+    {
+        if (_session is null) return;
+        var trade = _stationDefinition.Trade(tradeId);
+        var held = _session.Profile?.Inventory.GetValueOrDefault(trade?.InputItemId ?? "") ?? 0;
+        var refusal = _session.OrderTrade(tradeId, PlayerX, PlayerY);
+        if (refusal != RejectionReason.None)
+            _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
+        else if (!_session.TradeOrderDue)
+            _stationScreen.SetStatus($"Trading {held} {_stationDefinition.NameOf(trade!.InputItemId)}...");
+        DeliverTraded();
+        RefreshProfileViews(rebuildStation: true);
+    }
+
+    /// <summary>Places a Repair Dock order (RT-F047); it is delivered from _Process when due, so the hull is restored after 1.5 s.</summary>
+    private void OrderRepair(string repairId)
+    {
+        if (_session is null) return;
+        var refusal = _session.OrderRepair(repairId, PlayerX, PlayerY, _world.Player.Hull, _world.Player.Definition.Defense.MaximumHull);
+        if (refusal != RejectionReason.None)
+            _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
+        else if (!_session.RepairOrderDue)
+            _stationScreen.SetStatus($"{_stationDefinition.NameOf(repairId)}...");
+        DeliverRepaired();
+        RefreshProfileViews(rebuildStation: true);
+    }
+
+    /// <summary>Commits Repair Dock orders whose time has ended, whether or not the station screen is still open.</summary>
+    private void DeliverRepaired()
+    {
+        while (_session is { RepairOrderDue: true } session)
+        {
+            var delivered = Await(session.DeliverRepairedAsync());
+            if (delivered is not { } d) break;
+            var removed = d.Result.UpgradeId;
+            ShowTransaction(d.Result, removed is null ? null : $"{d.Order.Repair.Name}: {_stationDefinition.NameOf(removed)} removed.",
+                d.Order.Repair.RemovesUpgrade ? null : d.Order.Repair.Id);
+        }
+    }
+
+    /// <summary>Commits Trading Post orders whose time has ended, whether or not the station screen is still open.</summary>
+    private void DeliverTraded()
+    {
+        while (_session is { TradeOrderDue: true } session)
+        {
+            var delivered = Await(session.DeliverTradedAsync());
+            if (delivered is not { } d) break;
+            ShowTransaction(d.Result, $"Traded {d.Order.Quantity} {_stationDefinition.NameOf(d.Order.Trade.InputItemId)} for {d.Order.Quantity * d.Order.Trade.CreditsPerUnit:N0} credits.", null);
+        }
+    }
+
+    /// <summary>Commits refinery orders whose time has ended, whether or not the station screen is still open.</summary>
+    private void DeliverRefined()
+    {
+        while (_session is { RefineOrderDue: true } session)
+        {
+            var delivered = Await(session.DeliverRefinedAsync());
+            if (delivered is not { } d) break;
+            ShowTransaction(d.Result, $"Refined {d.Order.Quantity} {_stationDefinition.NameOf(d.Order.Recipe.InputItemId)} into {_stationDefinition.NameOf(d.Order.Recipe.OutputItemId)}.", null);
+        }
+    }
+
     private void StationTransaction(Func<StationProfileSession, Task<TransactionResult>> run, string? success, string? repairId = null)
     {
         if (_session is null) return;
-        var result = Await(run(_session));
+        ShowTransaction(Await(run(_session)), success, repairId);
+    }
+
+    private void ShowTransaction(TransactionResult result, string? success, string? repairId)
+    {
+        if (_session is null) return;
         if (result.Status == TransactionStatus.Applied)
         {
             if (repairId is not null)
@@ -1112,6 +1466,9 @@ public partial class GameClient : Node2D
         RejectionReason.InsufficientInventory => "not enough cargo to sell.",
         RejectionReason.CargoCapacityExceeded => "the hold is full.",
         RejectionReason.UpgradeAlreadyOwned => "upgrade already installed.",
+        RejectionReason.UpgradeNotOwned => "that module is not installed.",
+        RejectionReason.UpgradeNotSellable => "that module cannot be sold back.",
+        RejectionReason.MaxAllowedExceeded => "you already hold the maximum of that item.",
         RejectionReason.StationAccessDenied => "you are no longer docked.",
         RejectionReason.NotForSale => "not traded here.",
         RejectionReason.UpgradeHasNoEffect => "this upgrade has no effect yet; nothing was charged.",
@@ -1119,7 +1476,8 @@ public partial class GameClient : Node2D
         RejectionReason.WeaponNotForHull => "the ship you are flying cannot carry that weapon; nothing was charged.",
         RejectionReason.ShipAlreadyOwned => "you already own that hull.",
         RejectionReason.ShipRequirementNotMet => "you need a hull of the same race first.",
-        RejectionReason.NothingToRepair => "the hull is already at maximum (or the ship is destroyed); nothing was charged.",
+        RejectionReason.SiteBusy => "the refinery or Trading Post is still working on an order.",
+        RejectionReason.NothingToRepair => "nothing to repair: the hull is at maximum, the ship is destroyed or no armour is fitted; nothing was charged.",
         _ => reason.ToString(),
     };
 

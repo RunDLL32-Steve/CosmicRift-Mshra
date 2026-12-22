@@ -17,7 +17,10 @@ public sealed class StationPriceTable : IPriceSource
     private readonly Dictionary<(string Station, string Item), long> _buy = new();
     private readonly Dictionary<(string Station, string Item), long> _sell = new();
     private readonly Dictionary<(string Station, string Upgrade), long> _upgrade = new();
+    private readonly Dictionary<(string Station, string Upgrade), long> _upgradeSell = new();
+    private readonly Dictionary<string, int> _maxQuantity = new();
     private readonly Dictionary<(string Station, string Repair), long> _repair = new();
+    private readonly Dictionary<(string Station, string Repair), string[]> _repairRemovals = new();
     private readonly Dictionary<(string Station, string Hull), long> _ship = new();
     private readonly Dictionary<(string Station, string Hull), IReadOnlyCollection<string>> _shipRequirement = new();
     private readonly Dictionary<(string Station, string Recipe), (string Input, string Output)> _refine = new();
@@ -78,6 +81,15 @@ public sealed class StationPriceTable : IPriceSource
             if (OriginalUpgradeCategories.Contains(i.Category) && i.Buy.Value > 0)
                 foreach (var station in table._stationIds)
                     table._upgrade[(station, Key(i))] = i.Buy.Value;
+        // Resale (RT-F049, emulator ScriptArena.handlePlayerShop): raw f[15] -1 cannot be sold, anything else pays f[15] per unit,
+        // so 0 is a legal 0-credit sale. Offered for installed upgrades and armour only; cargo keeps the stricter "> 0" rule above.
+        foreach (var i in items.Items)
+        {
+            if (OriginalUpgradeCategories.Contains(i.Category) && i.Sell.Value >= 0)
+                foreach (var station in table._stationIds)
+                    table._upgradeSell[(station, Key(i))] = i.Sell.Value;
+            if (i.MaxAllowed.Value != 0) table._maxQuantity[Key(i)] = Math.Abs(i.MaxAllowed.Value);
+        }
         table.RawPrices = items.Items.Select(i => new RawItemPrice(Key(i), i.Buy.Value, i.Sell.Value)).ToArray();
         return table;
     }
@@ -93,6 +105,32 @@ public sealed class StationPriceTable : IPriceSource
 
     public bool TryGetUpgradePrice(string stationId, string upgradeId, out long price) =>
         _upgrade.TryGetValue((stationId, upgradeId), out price);
+
+    public bool TryGetUpgradeSellPrice(string stationId, string upgradeId, out long price) =>
+        _upgradeSell.TryGetValue((stationId, upgradeId), out price);
+
+    public bool TryGetMaxQuantity(string itemId, out int maxQuantity) =>
+        _maxQuantity.TryGetValue(itemId, out maxQuantity);
+
+    /// <summary>
+    /// Adds explicit resale prices for installed upgrades (NEW fixtures or hand-authored data; 0 is a legal 0-credit sale, an
+    /// absent id cannot be sold back). A repeated id is refused. Returns this table.
+    /// </summary>
+    public StationPriceTable WithUpgradeSellPrices(IEnumerable<(string UpgradeId, long Price)> prices, IEnumerable<string>? at = null) =>
+        AddPrices(prices, _upgradeSell, "upgrade resale", at);
+
+    /// <summary>Adds per-item holding caps (|ITM f[13]|); an entry must be positive and a repeated item is refused. Returns this table.</summary>
+    public StationPriceTable WithMaxQuantities(IEnumerable<(string ItemId, int Max)> limits)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        var batch = limits.ToArray();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (item, max) in batch)
+            if (string.IsNullOrEmpty(item) || max <= 0 || !seen.Add(item) || _maxQuantity.ContainsKey(item))
+                throw new ArgumentException($"Invalid or duplicate holding cap for '{item}'.", nameof(limits));
+        foreach (var (item, max) in batch) _maxQuantity[item] = max;
+        return this;
+    }
 
     public bool TryGetShipPrice(string stationId, string hullId, out long price) =>
         _ship.TryGetValue((stationId, hullId), out price);
@@ -124,11 +162,45 @@ public sealed class StationPriceTable : IPriceSource
     public bool TryGetRepairPrice(string stationId, string repairId, out long price) =>
         _repair.TryGetValue((stationId, repairId), out price);
 
+    public bool TryGetRepairRemovals(string stationId, string repairId, out IReadOnlyList<string> upgradeIds)
+    {
+        var found = _repairRemovals.TryGetValue((stationId, repairId), out var ids);
+        upgradeIds = found ? ids! : [];
+        return found;
+    }
+
+    /// <summary>Repairs that take an owned upgrade off instead of restoring hull (RT-F047 Remove Armor). Returns this table.</summary>
+    public StationPriceTable WithRepairRemovals(IEnumerable<(string RepairId, IReadOnlyList<string> UpgradeIds)> removals, IEnumerable<string>? at = null)
+    {
+        ArgumentNullException.ThrowIfNull(removals);
+        var batch = removals.ToArray();
+        foreach (var (repair, ids) in batch)
+            if (string.IsNullOrEmpty(repair) || ids is null || ids.Count == 0 || ids.Any(string.IsNullOrEmpty))
+                throw new ArgumentException($"Invalid repair removal for '{repair}'.", nameof(removals));
+        var stations = Stations(at);
+        foreach (var (repair, ids) in batch)
+            foreach (var station in stations)
+                _repairRemovals[(station, repair)] = ids.ToArray();
+        return this;
+    }
+
     public bool TryGetRefineRecipe(string stationId, string recipeId, out string inputItemId, out string outputItemId)
     {
         var found = _refine.TryGetValue((stationId, recipeId), out var recipe);
         (inputItemId, outputItemId) = found ? recipe : ("", "");
         return found;
+    }
+
+    /// <summary>Adds the same refinery recipes at each of <paramref name="refineryIds"/> (every original refinery offers all three). Returns this table.</summary>
+    public StationPriceTable WithRefineRecipes(IEnumerable<string> refineryIds, IEnumerable<(string RecipeId, string InputItemId, string OutputItemId)> recipes)
+    {
+        ArgumentNullException.ThrowIfNull(refineryIds);
+        ArgumentNullException.ThrowIfNull(recipes);
+        var batch = recipes.ToArray();
+        var ids = refineryIds.ToArray();
+        if (batch.Length > 0 && ids.Length == 0) throw new ArgumentException("Refinery recipes need a refinery id.", nameof(refineryIds));
+        foreach (var id in ids) WithRefineRecipes(id, batch);
+        return this;
     }
 
     /// <summary>Adds refinery recipes offered only at <paramref name="refineryId"/>; a repeated recipe id is refused. Returns this table.</summary>
@@ -153,13 +225,40 @@ public sealed class StationPriceTable : IPriceSource
     public StationPriceTable WithUpgradePrices(IEnumerable<(string UpgradeId, long Price)> prices, IEnumerable<string>? at = null) =>
         AddPrices(prices, _upgrade, "upgrade", at);
 
+    /// <summary>
+    /// Adds item buy/sell prices at <paramref name="at"/> (for example space mines at the home stores). An item already priced at
+    /// one of those stations is refused, so a batch can never overwrite a good. Returns this table.
+    /// </summary>
+    public StationPriceTable WithItemPrices(IEnumerable<(string ItemId, long? Buy, long? Sell)> prices, IEnumerable<string>? at = null)
+    {
+        ArgumentNullException.ThrowIfNull(prices);
+        var stations = Stations(at);
+        var batch = prices.ToArray();
+        if (batch.Length == 0) return this;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, buy, sell) in batch)
+        {
+            if (string.IsNullOrEmpty(id)) throw new ArgumentException("An item price needs an id.", nameof(prices));
+            if (!seen.Add(id) || stations.Any(s => _buy.ContainsKey((s, id)) || _sell.ContainsKey((s, id))))
+                throw new ArgumentException($"Duplicate item price for '{id}'.", nameof(prices));
+            if (buy < 0 || sell < 0) throw new ArgumentException($"Negative item price for '{id}'.", nameof(prices));
+        }
+        foreach (var (id, buy, sell) in batch)
+            foreach (var station in stations)
+            {
+                if (buy is { } b) _buy[(station, id)] = b;
+                if (sell is { } s) _sell[(station, id)] = s;
+            }
+        return this;
+    }
+
     /// <summary>Adds hull prices (schema 6 owned ships) at every station of this table; a repeated hull id is refused. Returns this table.</summary>
     public StationPriceTable WithShipPrices(IEnumerable<(string HullId, long Price)> prices, IEnumerable<string>? at = null) =>
         AddPrices(prices, _ship, "ship", at);
 
     /// <summary>
-    /// Adds explicit repair prices. The original repair rows (ids 39/40/43) have buy 0 and no decoded cost (RT-F047), so no price
-    /// is ever derived from original data: every repair price here is authored and NEW/provisional.
+    /// Adds explicit repair prices. The Repair Dock prices come from the VEH id 407 product Cost (RT-F047); the station data says
+    /// which ones are original and which are NEW.
     /// </summary>
     public StationPriceTable WithRepairPrices(IEnumerable<(string RepairId, long Price)> prices, IEnumerable<string>? at = null) =>
         AddPrices(prices, _repair, "repair", at);

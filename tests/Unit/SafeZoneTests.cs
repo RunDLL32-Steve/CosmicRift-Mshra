@@ -184,7 +184,8 @@ public sealed class SafeZoneTests
         }
         // Every team spawns in its SpaceDock store zone, so a new pilot starts safe.
         var sector = TestWorld.RogueCatalog().Sector;
-        Assert.All(sector.Teams, team => Assert.True(map.IsSafeAt(new Vector2(team.Spawn.X, team.Spawn.Y))));
+        // (The Free Traders have no station: they spawn in open deep space, which is not safe, RT-F053.)
+        Assert.All(sector.Teams.Where(t => t.HasHomeStation), team => Assert.True(map.IsSafeAt(new Vector2(team.Spawn.X, team.Spawn.Y))));
         // The NEW practice range stays in open space, so it can still be fought over.
         Assert.False(map.IsSafeAt(new Vector2(RogueTrader.Trading.OriginalMapBuilder.PracticeRangeX, RogueTrader.Trading.OriginalMapBuilder.PracticeRangeY)));
         Assert.All(sector.Targets, target => Assert.False(map.IsSafeAt(new Vector2(target.X, target.Y))));

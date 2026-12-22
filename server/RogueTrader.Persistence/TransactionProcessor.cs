@@ -105,6 +105,14 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         return ExecuteAsync(ctx, new Req(TransactionKind.BuyUpgrade, r.TransactionId, r.ProfileId, r.StationId, null, r.UpgradeId, 0, 0, null, shapeOk), ct);
     }
 
+    public Task<TransactionResult> SellUpgradeAsync(TransactionContext ctx, SellUpgradeRequest r, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(r);
+        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.StationId) && IdOk(r.UpgradeId);
+        return ExecuteAsync(ctx, new Req(TransactionKind.SellUpgrade, r.TransactionId, r.ProfileId, r.StationId, null, r.UpgradeId, 0, 0, null, shapeOk), ct);
+    }
+
     public Task<TransactionResult> RepairAsync(TransactionContext ctx, RepairRequest r, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
@@ -128,12 +136,20 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         // Snapshot the caller's dictionary once: shape check, fingerprint and application then see the same items
         // even if the caller mutates its collection while the request waits for the profile lock.
         var items = SnapshotItems(r.Items);
-        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.SourceId) && r.Currency >= 0 && items is not null
-            && (r.Currency > 0 || items.Count > 0);
+        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.SourceId) && r.Currency >= 0 && r.BountyDelta >= 0 && items is not null
+            && (r.Currency > 0 || items.Count > 0 || r.BountyDelta > 0);
         if (shapeOk)
             foreach (var (item, qty) in items!)
                 if (!IdOk(item) || qty <= 0) { shapeOk = false; break; }
-        return ExecuteAsync(ctx, new Req(TransactionKind.GrantReward, r.TransactionId, r.ProfileId, r.SourceId, null, null, 0, r.Currency, items, shapeOk), ct);
+        return ExecuteAsync(ctx, new Req(TransactionKind.GrantReward, r.TransactionId, r.ProfileId, r.SourceId, null, null, 0, r.Currency, items, shapeOk, r.BountyDelta), ct);
+    }
+
+    public Task<TransactionResult> UseItemsAsync(TransactionContext ctx, UseItemsRequest r, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(r);
+        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.SourceId) && IdOk(r.ItemId) && r.Quantity > 0;
+        return ExecuteAsync(ctx, new Req(TransactionKind.UseItems, r.TransactionId, r.ProfileId, r.SourceId, r.ItemId, null, r.Quantity, 0, null, shapeOk), ct);
     }
 
     public Task<TransactionResult> RecordConductAsync(TransactionContext ctx, RecordConductRequest r, CancellationToken ct = default)
@@ -172,6 +188,21 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
             var owned = committed.OwnedShips.SetItem(hullId, null);
             if (committed.ShipHullId is { } current) owned = owned.SetItem(current, committed.Ship);
             return (RejectionReason.None, committed with { ShipHullId = hullId, Ship = parked, OwnedShips = owned });
+        }, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ShipConditionResult> SelectTeamAsync(TransactionContext ctx, string profileId, int? team, IReadOnlyCollection<string> wipedItemIds, ShipCondition? destination = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(wipedItemIds);
+        if (!IdOk(profileId) || team is < 0 || wipedItemIds.Any(i => !IdOk(i))
+            || (destination is not null && (!destination.IsValid || destination.Hull <= 0))) return new ShipConditionResult(false, RejectionReason.InvalidRequest, -1);
+        var wiped = wipedItemIds.ToHashSet(StringComparer.Ordinal);
+        return await MutateAsync(ctx, profileId, committed =>
+        {
+            if (committed.ChosenTeam == team) return (RejectionReason.None, committed);
+            var inventory = committed.Inventory.RemoveRange(wiped);
+            return (RejectionReason.None, committed with { ChosenTeam = team, Inventory = inventory, Ship = destination ?? committed.Ship });
         }, ct).ConfigureAwait(false);
     }
 
@@ -247,9 +278,9 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
     // ---- Pipeline ------------------------------------------------------------------------------------------
 
     private sealed record Req(TransactionKind Kind, string? TransactionId, string? ProfileId, string? Place, string? ItemId,
-        string? UpgradeId, int Quantity, long Currency, IReadOnlyDictionary<string, int>? Items, bool ShapeOk)
+        string? UpgradeId, int Quantity, long Currency, IReadOnlyDictionary<string, int>? Items, bool ShapeOk, long BountyDelta = 0)
     {
-        public bool NeedsStation => Kind is not (TransactionKind.GrantReward or TransactionKind.RecordConduct or TransactionKind.ShipDestroyed);
+        public bool NeedsStation => Kind is not (TransactionKind.GrantReward or TransactionKind.RecordConduct or TransactionKind.ShipDestroyed or TransactionKind.UseItems);
     }
 
     private sealed record Plan(long CurrencyDelta, long WalletAfter, ImmutableSortedDictionary<string, int> NewInventory,
@@ -373,8 +404,11 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     if (!_prices.TryGetBuyUnitPrice(q.Place!, q.ItemId!, out var unit)) return RejectionReason.NotForSale;
                     if (unit < 0) return RejectionReason.InvalidPrice;
                     var total = checked(unit * (long)q.Quantity);
-                    if (c.Wallet < total) return RejectionReason.InsufficientFunds;
                     inventory.TryGetValue(q.ItemId!, out var held);
+                    // ITM f[13]: the emulator refuses a purchase that would take the held quantity past |maxAllowed| (never clamps).
+                    if (_prices.TryGetMaxQuantity(q.ItemId!, out var maxHeld) && held + (long)q.Quantity > maxHeld)
+                        return RejectionReason.MaxAllowedExceeded;
+                    if (c.Wallet < total) return RejectionReason.InsufficientFunds;
                     inventory[q.ItemId!] = checked(held + q.Quantity);
                     deltas[q.ItemId!] = q.Quantity;
                     currencyDelta = -total;
@@ -408,11 +442,31 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     walletAfter = c.Wallet - price;
                     break;
                 }
+                case TransactionKind.SellUpgrade:
+                {
+                    if (!c.Upgrades.Contains(q.UpgradeId!)) return RejectionReason.UpgradeNotOwned;
+                    if (!_prices.TryGetUpgradeSellPrice(q.Place!, q.UpgradeId!, out var price)) return RejectionReason.UpgradeNotSellable;
+                    if (price < 0) return RejectionReason.InvalidPrice;
+                    upgrades = upgrades.Remove(q.UpgradeId!);
+                    upgradeId = q.UpgradeId;
+                    currencyDelta = price;
+                    walletAfter = checked(c.Wallet + price);
+                    break;
+                }
                 case TransactionKind.Repair:
                 {
                     if (!_prices.TryGetRepairPrice(q.Place!, q.ItemId!, out var price)) return RejectionReason.NotForSale;
                     if (price < 0) return RejectionReason.InvalidPrice;
                     if (c.Wallet < price) return RejectionReason.InsufficientFunds;
+                    // Remove Armor swaps the first owned listed upgrade away (emulator applyUpgradeItem); with none owned it would do
+                    // nothing, so it is refused and never charged.
+                    if (_prices.TryGetRepairRemovals(q.Place!, q.ItemId!, out var removals))
+                    {
+                        var removed = removals.FirstOrDefault(c.Upgrades.Contains);
+                        if (removed is null) return RejectionReason.NothingToRepair;
+                        upgrades = upgrades.Remove(removed);
+                        upgradeId = removed;
+                    }
                     repairId = q.ItemId;
                     currencyDelta = -price;
                     walletAfter = c.Wallet - price;
@@ -446,6 +500,20 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                         deltas[item] = qty;
                         increases = true;
                     }
+                    if (q.BountyDelta > 0)
+                        bounty = Math.Min(_options.MaximumPilotBounty,
+                            checked(Math.Max(c.Bounty, _options.PilotBountyStart ?? 0) + q.BountyDelta));
+                    break;
+                }
+                case TransactionKind.UseItems:
+                {
+                    inventory.TryGetValue(q.ItemId!, out var held);
+                    if (held < q.Quantity) return RejectionReason.InsufficientInventory;
+                    if (held == q.Quantity) inventory.Remove(q.ItemId!);
+                    else inventory[q.ItemId!] = held - q.Quantity;
+                    deltas[q.ItemId!] = -q.Quantity;
+                    currencyDelta = 0;
+                    walletAfter = c.Wallet;
                     break;
                 }
                 case TransactionKind.RecordConduct:
@@ -485,11 +553,18 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     if (!string.Equals(c.ShipHullId, q.ItemId, StringComparison.Ordinal)) return RejectionReason.ShipNotActive;
                     // Steve, Nov 3 2026: the ship respawns with its weapons, and all purchased items remain; the player loses 20% of
                     // the credits they hold, and the cargo in the hold (minerals and every other hold item) is lost with the ship.
-                    // Upgrades and owned ships are untouched; the ship returns to the spawn.
+                    // Upgrades and owned ships are untouched; the ship returns to the spawn. Bought items the cargo rules keep
+                    // (space mines) stay with the pilot.
                     var penalty = c.Wallet / 100 * DestructionPenaltyPercent + c.Wallet % 100 * DestructionPenaltyPercent / 100;
-                    foreach (var (item, held) in c.Inventory) deltas[item] = -held;
-                    inventory.Clear();
+                    foreach (var (item, held) in c.Inventory)
+                    {
+                        if (_cargo.KeptOnDestruction(item)) continue;
+                        deltas[item] = -held;
+                        inventory.Remove(item);
+                    }
                     ship = null;
+                    // RT-F051 (ORIGINAL, ScriptArena.cs:1000): a death resets the pilot's bounty to [Bounty] Start.
+                    if (_options.PilotBountyStart is { } bountyStart) bounty = bountyStart;
                     currencyDelta = -penalty;
                     walletAfter = c.Wallet - penalty;
                     break;
@@ -537,6 +612,8 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                 sb.Append(L(item)).Append('=').Append(qty.ToString(CultureInfo.InvariantCulture));
             }
         }
+        // Appended only when set, so every fingerprint recorded before the pilot bounty existed still matches its replay.
+        if (q.BountyDelta != 0) sb.Append("|bounty=").Append(q.BountyDelta.ToString(CultureInfo.InvariantCulture));
         return ProfileSerializer.Sha256Hex(sb.ToString());
     }
 }

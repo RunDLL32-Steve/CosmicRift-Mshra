@@ -48,15 +48,18 @@ public sealed partial class WorldSimulation
     /// <param name="cargo">Cargo rules and collectible piles; omitted means no cargo space and no piles.</param>
     /// <param name="initialCargo">Starting contents of the player's hold (for example a persisted inventory).</param>
     /// <param name="map">Walls and terrain; omitted means open space everywhere and drops keep their spawn's own life.</param>
+    /// <param name="playerMine">The space mine the player's ship lays from its hold (RT-F038); omitted means it lays none.</param>
     public WorldSimulation(GameCatalog catalog, CargoCatalog? cargo = null,
         IEnumerable<KeyValuePair<string, int>>? initialCargo = null, MiningCatalog? mining = null, MineralFieldCatalog? minerals = null,
-        SectorMap? map = null)
+        SectorMap? map = null, MeteorShowerCatalog? meteors = null,
+        DefenseSatelliteCatalog? satellites = null, MineDefinition? playerMine = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         Catalog = catalog;
         Map = map;
         cargo ??= new CargoCatalog(0, []);
         Cargo = new CargoHold(cargo, initialCargo);
+        PlayerMine = ValidatePlayerMine(playerMine, cargo);
         _collectibles = cargo.Collectibles.Select(spawn => new CollectibleState(spawn)).ToList();
         Collectibles = _collectibles.AsReadOnly();
         var spawn = catalog.Sector.PlayerSpawn;
@@ -77,6 +80,19 @@ public sealed partial class WorldSimulation
         _miningEquipment = mining?.Equipment;
         _mineralSpawns = CreateMineralSpawns(minerals, cargo);
         _mineralRandom = minerals?.Seed ?? 0;
+        if (meteors is not null && meteors.Spawns.Count > 0)
+        {
+            _shower = meteors.Shower;
+            _meteorSpawns = meteors.Spawns.Select(s => new MeteorSpawnState(s)).ToArray();
+            _meteorRandom = meteors.Seed;
+        }
+        if (satellites is not null && satellites.Spawns.Count > 0)
+        {
+            _satellite = satellites.Satellite;
+            _satelliteSpawns = satellites.Spawns.Select(s => new SatelliteSpawnState(s, satellites.KindOf(s))).ToArray();
+            _satelliteRandom = satellites.Seed;
+        }
+        RestartStillClock();
     }
 
     public void Tick(ShipInput input)
@@ -84,22 +100,26 @@ public sealed partial class WorldSimulation
         TickNumber++;
         if (TargetRespawnTick is { } respawnAt && TickNumber >= respawnAt) RespawnTargets();
         StepMineralSpawns();
-        if (!Player.IsDestroyed)
+        StepMeteorShowers();
+        StepDefenseSatellites();
+        if (!PlayerOutOfGame)
         {
             var previous = Player.Position;
+            var shotsBefore = ShotsFired;
+            var minesBefore = MinesLaid;
             var engagedHyper = MovePlayer(input);
             CollectPickups(previous);
             // Existing swept pickups precede extraction; new drops use only the current position.
             if (input.Mine && TryMine()) CollectPickups(Player.Position);
-            var recharge = engagedHyper is not { RechargeWhileEngaged: false }
-                ? Player.Definition.Reactor.EnergyRegenerationPerSecond : 0;
-            // A terrain's EnergyRate adds to the hull's recharge: Rogue's safe zones drain 200 energy a second (RT-F065).
-            var terrainRate = Map?.RuleAt(Player.Position).EnergyPerSecond ?? 0;
-            Player.Energy = Math.Clamp(Player.Energy + (recharge + terrainRate) * TickDuration, 0, Player.Definition.Reactor.MaximumEnergy);
+            ShipMotion.Recharge(Player, Map, engagedHyper);
             if (input.Fire && TryFire(Player.Weapon, Player.NextFireTick) is { } nextShot) Player.NextFireTick = nextShot;
             if (input.Bomb && Player.Bomb is { } bomb && TryFire(bomb, Player.NextBombTick) is { } nextBomb) Player.NextBombTick = nextBomb;
+            if (input.LayMine) TryLayMine();
+            // Laying a mine is an item use, which the emulator counts as activity like a shot.
+            TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
         }
         MoveProjectiles();
+        StepMines();
     }
 
     /// <summary>
@@ -127,6 +147,7 @@ public sealed partial class WorldSimulation
     {
         if (!float.IsFinite(hullPoints) || hullPoints < 0)
             throw new ArgumentOutOfRangeException(nameof(hullPoints), "Damage must be finite and non-negative.");
+        if (PlayerIsSpectator) return 0; // a spectator's ship is out of the game
         var before = Player.Hull;
         Player.Hull = MathF.Max(0, before - hullPoints);
         return before - Player.Hull;
@@ -146,6 +167,7 @@ public sealed partial class WorldSimulation
         Player.Heading = MathF.IEEERemainder(heading, MathF.Tau);
         Player.Velocity = Vector2.Zero;
         Player.Hull = MathF.Min(Player.Definition.Defense.MaximumHull, hull);
+        RestartStillClock(); // a placement is a warp, which restarts the dock clock (see ContinuePlayerStillness)
         return true;
     }
 
@@ -193,7 +215,7 @@ public sealed partial class WorldSimulation
     /// <summary>
     /// Counts time that passes while the world is not ticking (the player is docked, paused or in the inspector, or the game
     /// was closed) toward a pending target-group respawn and toward the mineral spawn timers, so both run on real elapsed time
-    /// (owner rules, November 1 and 2, 2026). Mineral spawns place the piles that fall due in that time; nothing else moves
+    /// (owner rules, November 1 and 2, 2026), and toward the 60-second dock clock (<see cref="PlayerStillTicks"/>). Mineral spawns place the piles that fall due in that time; nothing else moves
     /// and <see cref="TickNumber"/> does not change. The group respawns at once if its delay has run out.
     /// </summary>
     public void ElapseWithoutTicking(int ticks)
@@ -201,6 +223,10 @@ public sealed partial class WorldSimulation
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
         if (ticks == 0) return;
         ElapseMineralSpawns(ticks);
+        ElapseMeteorShowers(ticks);
+        ElapseDefenseSatellites(ticks);
+        ElapseMines(ticks);
+        ElapseStillness(ticks); // the dock clock runs while paused, docked or away too
         if (TargetRespawnTick is not { } respawnAt) return;
         TargetRespawnTick = respawnAt - ticks;
         if (TargetRespawnTick <= TickNumber) RespawnTargets();
@@ -233,63 +259,17 @@ public sealed partial class WorldSimulation
 
     private ShipHyper? MovePlayer(ShipInput input)
     {
-        var previous = Player.Position;
-        var flight = Map is null ? null : Player.Definition.TerrainFlight(Map.TerrainAt(previous));
-        if (flight is null)
-            AsteroidCollisions += ShipMotion.Step(Player, Asteroids, input);
-        else
-            StepInTerrain(input, flight);
-        // Walls are server-side only for now: the shared C7 motion path (and so client prediction) does not know the map yet.
-        if (Map is not null && MapCollision.MoveShip(Player, previous, Map, TickDuration)) WallCollisions++;
-        var hyper = flight is null ? Player.Definition.Hyper : flight.Hyper;
-        return Player.IsHyperEngaged ? hyper : null;
+        var (asteroidHits, hitWall, engagedHyper) = ShipMotion.Step(Player, Asteroids, Map, input);
+        AsteroidCollisions += asteroidHits;
+        if (hitWall) WallCollisions++;
+        return engagedHyper;
     }
-
-    private (ShipDefinition Own, ShipTerrainFlight Flight, ShipDefinition Flown)? _terrainFlight;
 
     /// <summary>The fraction of its speed a ship keeps over one tick in a terrain with this friction (the emulator's formula).</summary>
     public static float TerrainSpeedRetainedPerTick(ShipTerrainFlight flight)
     {
         ArgumentNullException.ThrowIfNull(flight);
         return 1 - flight.FrictionPerTenMilliseconds * (TickDuration * 1000 / 10);
-    }
-
-    // F12: inside a dock or trade zone (the terrain under the ship's centre at the start of the tick) the hull flies that terrain's
-    // values. The emulator bot's order is thrust, then friction, then the top-speed clamp: (v + a·dt)·f. The shared motion step
-    // is thrust then clamp, so the speed is scaled by f first and the thrust by f too, which gives exactly (v + a·dt)·f before the
-    // clamp. Like the walls this runs only here, not in the shared C7 motion path, so client prediction does not know terrains yet.
-    private void StepInTerrain(ShipInput input, ShipTerrainFlight flight)
-    {
-        var own = Player.Definition;
-        if (_terrainFlight is not { } cached || !ReferenceEquals(cached.Own, own) || !ReferenceEquals(cached.Flight, flight))
-        {
-            var keep = TerrainSpeedRetainedPerTick(flight);
-            var flown = own with
-            {
-                Physics = flight.Physics with
-                {
-                    ForwardThrust = flight.Physics.ForwardThrust * keep,
-                    ReverseThrust = flight.Physics.ReverseThrust * keep,
-                },
-                Hyper = flight.Hyper is { } hyper ? hyper with
-                {
-                    ForwardThrust = hyper.ForwardThrust * keep,
-                    ReverseThrust = hyper.ReverseThrust * keep,
-                } : null,
-            };
-            cached = (own, flight, flown);
-            _terrainFlight = cached;
-        }
-        Player.Velocity *= TerrainSpeedRetainedPerTick(flight);
-        Player.Definition = cached.Flown;
-        try
-        {
-            AsteroidCollisions += ShipMotion.Step(Player, Asteroids, input);
-        }
-        finally
-        {
-            Player.Definition = own;
-        }
     }
 
     // Piles are visited in catalog order and the swept ship path catches piles passed between ticks. A pile the hold cannot
@@ -328,7 +308,7 @@ public sealed partial class WorldSimulation
         var velocity = direction * weapon.MuzzleVelocity;
         if (weapon.InheritsShipVelocity)
             velocity += Player.Velocity;
-        _projectiles.Add(new ProjectileState(++_nextProjectileId, Player, weapon, position, velocity));
+        _projectiles.Add(new ProjectileState(++_nextProjectileId, Player.Id, weapon, position, velocity));
         ShotsFired++;
         return TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
     }
@@ -341,6 +321,7 @@ public sealed partial class WorldSimulation
             var end = projectile.Position + projectile.Velocity * TickDuration;
             var hitFraction = float.PositiveInfinity;
             ShipState? hitShip = null;
+            DefenseSatelliteState? hitSatellite = null;
             if (Map is not null && MapCollision.SweepProjectile(Map, projectile.Position, end, out var terrainHit))
                 hitFraction = terrainHit;
             foreach (var asteroid in Asteroids)
@@ -352,7 +333,8 @@ public sealed partial class WorldSimulation
             // A ship in a safe zone cannot be hit: the shot flies on through it (RT-F065).
             foreach (var target in Targets)
             {
-                if (!target.IsDestroyed && target.Id != projectile.OwnerShipId && !IsSafe(target)
+                // Practice targets are hit by the player's shots only, so a meteor never takes a kill from the player.
+                if (!target.IsDestroyed && projectile.OwnerShipId == Player.Id && !IsSafe(target)
                     && CircleCollision.Sweep(projectile.Position, end, target.Position,
                         projectile.Radius + target.Radius, out var fraction) && fraction < hitFraction)
                 {
@@ -360,14 +342,31 @@ public sealed partial class WorldSimulation
                     hitShip = target;
                 }
             }
+            // The player's shots hit enemy defense satellites.
+            if (SweepSatellites(projectile, end, ref hitFraction) is { } satellite)
+            {
+                hitSatellite = satellite;
+                hitShip = null;
+            }
+            // Meteors, satellite shots (and any shot the player did not fire) hit the player's ship.
+            if (!PlayerOutOfGame && projectile.OwnerShipId != Player.Id && !IsSafe(Player)
+                && CircleCollision.Sweep(projectile.Position, end, Player.Position, projectile.Radius + Player.Radius, out var playerHit)
+                && playerHit < hitFraction)
+            {
+                hitFraction = playerHit;
+                hitShip = Player;
+                hitSatellite = null;
+            }
             projectile.AgeTicks++;
             if (float.IsFinite(hitFraction))
             {
                 projectile.Position = Vector2.Lerp(projectile.Position, end, hitFraction);
                 if (hitShip is not null)
-                    ApplyDamage(hitShip, projectile, projectile.Damage, projectile.ShieldDrain);
+                    ApplyDamage(hitShip, projectile.OwnerShipId, projectile.WeaponId, projectile.ShieldDrain, projectile.Damage, projectile.DamageType);
+                else if (hitSatellite is not null)
+                    DamageSatellite(hitSatellite, projectile.OwnerShipId, projectile.Damage);
                 if (projectile.Blast is { } blast)
-                    ApplyBlast(projectile, blast, hitShip);
+                    ApplyBlast(projectile, blast, hitShip, hitSatellite);
                 _projectiles.RemoveAt(index);
             }
             else if (projectile.AgeTicks >= projectile.LifetimeTicks)
@@ -385,25 +384,39 @@ public sealed partial class WorldSimulation
     /// not shield a ship, and a weapon with no target filter hurts the ship that fired it too. A ship in a safe zone is never hurt. A shot whose lifetime runs out
     /// vanishes without a blast (NWS row 421: the Fusion Torch "no longer explodes at the end of it's lifetime").
     /// </summary>
-    private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck)
+    private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck, DefenseSatelliteState? struckSatellite)
     {
         foreach (var target in Targets.Append(Player))
         {
             if (ReferenceEquals(target, struck) || target.IsDestroyed || IsSafe(target)) continue;
+            if (ReferenceEquals(target, Player) && PlayerOutOfGame) continue; // a spectator has no ship to hurt
             if (target.Id == projectile.OwnerShipId && !blast.HurtsOwner) continue;
             var distance = MathF.Max(0, Vector2.Distance(projectile.Position, target.Position) - target.Radius);
             if (distance > blast.Reach) continue;
             var damage = WeaponBlast.At(distance, blast.HullRadius, projectile.Damage, blast.HullOuter);
             var drain = projectile.ShieldDrain is { } inner ? WeaponBlast.At(distance, blast.DrainRadius, inner, blast.DrainOuter) : (float?)null;
-            if (damage > 0 || drain > 0) ApplyDamage(target, projectile, damage, drain);
+            if (damage > 0 || drain > 0) ApplyDamage(target, projectile.OwnerShipId, projectile.WeaponId, drain, damage, projectile.DamageType);
+        }
+        if (projectile.OwnerShipId != Player.Id) return;
+        // As with a direct hit, the pilot's own team's satellites are spared and a satellite takes the plain hull damage.
+        foreach (var satellite in DefenseSatellites.ToArray())
+        {
+            if (ReferenceEquals(satellite, struckSatellite) || IsFriendly(satellite)) continue;
+            var distance = MathF.Max(0, Vector2.Distance(projectile.Position, satellite.Position) - satellite.Kind.Radius);
+            var damage = WeaponBlast.At(distance, blast.HullRadius, projectile.Damage, blast.HullOuter);
+            if (damage > 0) DamageSatellite(satellite, projectile.OwnerShipId, damage);
         }
     }
 
-    private void ApplyDamage(ShipState target, ProjectileState projectile, float damage, float? shieldDrain)
+    /// <summary>
+    /// One hit from <paramref name="ownerShipId"/>'s weapon. A target destroyed by it is counted as a kill; the player's own
+    /// loss is not (it is the ship-destroyed flow, which the caller starts).
+    /// </summary>
+    private void ApplyDamage(ShipState target, string ownerShipId, string weaponId, float? shieldDrain, float damage, DamageType? damageType)
     {
         // Armour stops part of the hull damage by type (RT-F041); the shield drain is untouched (every armour's energy-drain
         // protection, ITM f[62..63], is 0).
-        var hullDamage = ShipArmor.HullDamage(damage, projectile.DamageType, target.Definition.Defense.Armor);
+        var hullDamage = ShipArmor.HullDamage(damage, damageType, target.Definition.Defense.Armor);
         if (shieldDrain is { } drain)
         {
             // For a ship whose energy is its shield, the shield is energy.
@@ -416,16 +429,22 @@ public sealed partial class WorldSimulation
         {
             var absorbed = MathF.Min(target.Shield, damage);
             target.Shield -= absorbed;
-            target.Hull = MathF.Max(0, target.Hull - ShipArmor.HullDamage(damage - absorbed, projectile.DamageType, target.Definition.Defense.Armor));
+            target.Hull = MathF.Max(0, target.Hull - ShipArmor.HullDamage(damage - absorbed, damageType, target.Definition.Defense.Armor));
         }
-        target.LastDamagedByShipId = projectile.OwnerShipId;
-        target.LastDamageWeaponId = projectile.WeaponId;
+        target.LastDamagedByShipId = ownerShipId;
+        target.LastDamageWeaponId = weaponId;
+        if (ReferenceEquals(target, Player))
+        {
+            // The client records the player's destruction (CommitDestruction); it is not a target kill.
+            if (ownerShipId.StartsWith(DefenseSatellitePrefix, StringComparison.Ordinal)) SatelliteHits++;
+            else if (ownerShipId.StartsWith(MeteorShowerPrefix, StringComparison.Ordinal)) MeteorHits++;
+            return;
+        }
         if (target.IsDestroyed)
         {
-            target.DestroyedByShipId = projectile.OwnerShipId;
-            if (ReferenceEquals(target, Player)) return; // the player's own loss is no target kill
+            target.DestroyedByShipId = ownerShipId;
             DestroyedTargets++;
-            _kills.Add(new TargetKill(target.Id, projectile.OwnerShipId, TickNumber, TargetWave));
+            _kills.Add(new TargetKill(target.Id, ownerShipId, TickNumber, TargetWave));
             if (TargetRespawnDelayTicks > 0 && Targets.All(t => t.IsDestroyed)) TargetRespawnTick = TickNumber + TargetRespawnDelayTicks;
         }
     }

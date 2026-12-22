@@ -96,10 +96,10 @@ public sealed class ProjectileState
     public int AgeTicks { get; internal set; }
     public int LifetimeTicks { get; }
 
-    internal ProjectileState(long id, ShipState owner, WeaponDefinition weapon, Vector2 position, Vector2 velocity)
+    internal ProjectileState(long id, string ownerId, WeaponDefinition weapon, Vector2 position, Vector2 velocity)
     {
         Id = id;
-        OwnerShipId = owner.Id;
+        OwnerShipId = ownerId;
         WeaponId = weapon.Id;
         Position = position;
         Velocity = velocity;

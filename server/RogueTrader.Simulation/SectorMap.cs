@@ -13,7 +13,13 @@ namespace RogueTrader.Simulation;
 /// CFG <c>EnergyRate</c>, raw: tenths of an energy unit per second (the VEH EnergyRate scale, see OriginalEnergyScale), added to
 /// the hull's own recharge while the ship is on this terrain. Rogue's safe zones have -2000, a 200 energy-per-second drain.
 /// </param>
-public sealed record TerrainRule(bool Safety = false, bool DeleteLiveWeapons = false, int EnergyRate = 0)
+/// <param name="MaxTimeAllowed">
+/// CFG <c>MaxTimeAllowed</c>, in seconds (0: no limit). A pilot whose ship stands still on this terrain for longer is sent to
+/// spectator mode, with a warning at half the time (the InfantryOnline emulator's reading, Arena.poll). Rogue has 60 on the
+/// Repair Docks (Terrain9) and the Refinery/Trade Zone (Terrain15).
+/// </param>
+/// <param name="TeamChangeEnabled">CFG <c>TeamChangeEnabled</c> (RT-F053): the <c>?team</c> command works only while the ship is on a terrain that has it set (every Rogue terrain but 0 open space, 9 Repair Dock and 15 Refinery Zone).</param>
+public sealed record TerrainRule(bool Safety = false, bool DeleteLiveWeapons = false, int EnergyRate = 0, int MaxTimeAllowed = 0, bool TeamChangeEnabled = false)
 {
     /// <summary>Open space with no safe-zone rule (CFG [Terrain0] of Rogue).</summary>
     public static readonly TerrainRule Open = new();
@@ -59,7 +65,8 @@ public sealed class SectorMap
 
     /// <param name="terrainRules">Safe-zone rules per terrain (16 entries); omitted means open space everywhere.</param>
     public SectorMap(int width, int height, byte[] tiles, IReadOnlyList<int> terrainPrizeExpireSeconds, int lioOffsetX = 0, int lioOffsetY = 0,
-        IReadOnlyList<TerrainRule>? terrainRules = null)
+        IReadOnlyList<TerrainRule>? terrainRules = null, IReadOnlyList<WarpFieldDefinition>? warpFields = null,
+        int initialEntryWarpGroup = 0, int respawnWarpGroup = 0)
     {
         ArgumentNullException.ThrowIfNull(tiles);
         ArgumentNullException.ThrowIfNull(terrainPrizeExpireSeconds);
@@ -79,7 +86,20 @@ public sealed class SectorMap
             throw new ArgumentException($"A map needs {TerrainCount} terrain rules.", nameof(terrainRules));
         _rules = terrainRules?.ToArray() ?? Enumerable.Repeat(TerrainRule.Open, TerrainCount).ToArray();
         LioOffset = new Vector2(lioOffsetX, lioOffsetY);
+        if (warpFields is not null && warpFields.Any(w => w is null)) throw new ArgumentException("Null warp field.", nameof(warpFields));
+        WarpFields = warpFields?.ToArray() ?? [];
+        InitialEntryWarpGroup = initialEntryWarpGroup;
+        RespawnWarpGroup = respawnWarpGroup;
     }
+
+    /// <summary>Every LIO warp row of the sector in file order (RT-F052); empty for a map without them. <see cref="WarpResolver"/> reads them.</summary>
+    public IReadOnlyList<WarpFieldDefinition> WarpFields { get; }
+
+    /// <summary>The warp group a pilot entering the sector is sent through (CFG [WarpGroup] InitialEntry; [Event] JoinTeam warp=).</summary>
+    public int InitialEntryWarpGroup { get; }
+
+    /// <summary>The warp group a destroyed ship is sent through (CFG [Event] KilledByEnemy / KilledByTeam warp=).</summary>
+    public int RespawnWarpGroup { get; }
 
     /// <summary>Width in tiles.</summary>
     public int Width { get; }
@@ -164,7 +184,7 @@ public sealed class SectorMap
     /// <summary>How long a drop lying at <paramref name="position"/> lasts: the PrizeExpire of the terrain under it, in ticks.</summary>
     public long PrizeExpireTicksAt(Vector2 position) => _prizeExpireTicks[TerrainAt(position)];
 
-    /// <summary>Safe-zone rules per terrain number (CFG [Terrain0..15] Safety, DeleteLiveWeapons, EnergyRate).</summary>
+    /// <summary>Safe-zone rules per terrain number (CFG [Terrain0..15] Safety, DeleteLiveWeapons, EnergyRate, MaxTimeAllowed).</summary>
     public IReadOnlyList<TerrainRule> TerrainRules => _rules;
 
     /// <summary>The safe-zone rule of the terrain under a position (open space outside the map).</summary>
@@ -203,7 +223,8 @@ public sealed class SectorMap
         if (document.Tiles is null || document.TerrainPrizeExpireSeconds is null) throw new JsonException("Sector map needs tiles and terrain expiry.");
         var tiles = DecodeTiles(Convert.FromBase64String(document.Tiles), checked(document.Width * document.Height));
         return new SectorMap(document.Width, document.Height, tiles, document.TerrainPrizeExpireSeconds,
-            document.LioOffset?.X ?? 0, document.LioOffset?.Y ?? 0, document.TerrainRules);
+            document.LioOffset?.X ?? 0, document.LioOffset?.Y ?? 0, document.TerrainRules, document.WarpFields,
+            document.InitialEntryWarpGroup, document.RespawnWarpGroup);
     }
 
     /// <summary>
@@ -267,6 +288,9 @@ public sealed class SectorMap
         public Offset? LioOffset { get; set; }
         public int[]? TerrainPrizeExpireSeconds { get; set; }
         public TerrainRule[]? TerrainRules { get; set; }
+        public WarpFieldDefinition[]? WarpFields { get; set; }
+        public int InitialEntryWarpGroup { get; set; }
+        public int RespawnWarpGroup { get; set; }
         public string? Tiles { get; set; }
     }
 

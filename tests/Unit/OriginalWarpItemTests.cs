@@ -167,3 +167,68 @@ public sealed class OriginalWarpItemTests
         Assert.Equal(OriginalWarpItem.HyperCoreReferenceField, 34);
     }
 }
+
+/// <summary>RT-F054: the named emulator fields (ItmInfo.WarpItem.Load indexes) of the HyperCore, Hyper Jump and Hyper Recall rows.</summary>
+public sealed class OriginalWarpItemFieldTests
+{
+    private static readonly Lazy<OriginalItemCatalog> Catalog = new(() => OriginalItemCatalog.Load(OriginalAssets.Root!));
+    private static OriginalWarpItem Row(int id) => OriginalWarpItems.Resolve(Catalog.Value).Single(w => w.Item.Id == id);
+
+    [RequiresOriginalAssetsFact]
+    public void HyperJumpRow110_NamedFields()
+    {
+        var jump = Row(25);
+        Assert.Equal((110, 2500, 1000), (jump.Item.RowNumber, jump.Item.Buy.Value, jump.Item.Sell.Value));
+        Assert.Equal((OriginalWarpItemMode.RandomWarp, 9, 0, 250), (jump.WarpMode, jump.WarpGroup, jump.AreaEffectRadius, jump.AccuracyRadius));
+        Assert.Equal((2011, 1, 0, 0), (jump.RequiredItem, jump.RequiredItemAmount, jump.UseAmmoId, jump.AmmoUsedPerShot));
+        Assert.Equal((50, 30, -1, 1000, 1000), (jump.FireDelay, jump.FireDelayOther, jump.MaxFireDelay, jump.EntryFireDelay, jump.ReloadDelayAsynchronous));
+        Assert.Equal(Enumerable.Repeat(-2, 16), jump.EnergyCostTerrain);
+        Assert.Equal(0, jump.PortalTime);
+        Assert.Contains("random deep space", jump.Description);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void HyperCoreRow111_IsTheRequiredItemOfBothAbilities()
+    {
+        var core = Row(OriginalWarpItem.HyperCoreId);
+        Assert.Equal((111, 4, 5000, 1500), (core.Item.RowNumber, core.Item.RecordType, core.Item.Buy.Value, core.Item.Sell.Value));
+        Assert.Empty(core.EnergyCostTerrain);
+        Assert.Equal(0, core.WarpGroup); // not an ability row: every named field reads 0
+        Assert.All(new[] { 25, 31 }, id => Assert.Equal(core.Item.Id, Row(id).RequiredItem));
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void HyperRecallRow118_NamedFields()
+    {
+        var recall = Row(31);
+        Assert.Equal((118, 2500, 1000), (recall.Item.RowNumber, recall.Item.Buy.Value, recall.Item.Sell.Value));
+        Assert.Equal((OriginalWarpItemMode.Lio, 10, 0, 250), (recall.WarpMode, recall.WarpGroup, recall.AreaEffectRadius, recall.AccuracyRadius));
+        Assert.Equal((2011, 1, 50, 1000), (recall.RequiredItem, recall.RequiredItemAmount, recall.FireDelay, recall.EntryFireDelay));
+        Assert.Equal(Enumerable.Repeat(-2, 16), recall.EnergyCostTerrain);
+        Assert.Contains("Militia team memebers will jump back near their SpaceDock", recall.Description);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void EmulatorLayoutReproducesTheOtherWarpRows()
+    {
+        // The emulator's indexes give the documented modes for the rows left open: Controlled 1, Gate 3, Beacon and Portal 5, Warp-Start 6.
+        var modes = OriginalWarpItems.AllAbilityRows(Catalog.Value).ToDictionary(w => w.Item.Id, w => w.WarpMode);
+        Assert.Equal(OriginalWarpItemMode.WarpTeam, modes[30]);
+        Assert.Equal(OriginalWarpItemMode.SummonTeam, modes[33]);
+        Assert.Equal(OriginalWarpItemMode.Portal, modes[29]);
+        Assert.Equal(OriginalWarpItemMode.Portal, modes[26]);
+        Assert.Equal(OriginalWarpItemMode.Lio, modes[27]);
+        Assert.Equal(6000, OriginalWarpItems.AllAbilityRows(Catalog.Value).Single(w => w.Item.Id == 29).PortalTime);
+    }
+
+    [Fact]
+    public void SyntheticRowReadsTheEmulatorIndexes()
+    {
+        var f = Enumerable.Repeat("0", OriginalWarpItem.AbilityFieldCount).ToArray();
+        f[0] = "17"; f[1] = "v57"; f[2] = "25"; f[3] = "\"n\""; f[4] = "\"HyperDrive Systems\""; f[5] = "\"\""; f[6] = "\"d\""; f[23] = "None"; f[24] = "None";
+        f[34] = "2011"; f[35] = "1"; f[36] = "-2"; f[51] = "7"; f[54] = "50"; f[57] = "1000"; f[93] = "6"; f[94] = "10";
+        var row = OriginalWarpItems.Resolve(OriginalItemCatalog.FromRecords(RawRecordReader.Parse(string.Join(",", f), "t.itm"))).Single();
+        Assert.Equal((2011, 1, 50, 1000, OriginalWarpItemMode.Lio, 10), (row.RequiredItem, row.RequiredItemAmount, row.FireDelay, row.EntryFireDelay, row.WarpMode, row.WarpGroup));
+        Assert.Equal((-2, 7, 16), (row.EnergyCostTerrain[0], row.EnergyCostTerrain[15], row.EnergyCostTerrain.Count));
+    }
+}

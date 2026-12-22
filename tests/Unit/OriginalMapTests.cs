@@ -37,6 +37,20 @@ public sealed class OriginalMapTests
         Assert.Equal(derived, File.ReadAllText(Committed("sectors", "rogue_map.json")).ReplaceLineEndings("\n"));
     }
 
+    /// <summary>
+    /// The warp part of the committed map against the pinned LIO and CFG. Needs no LFS content, so it also regenerates the warp rows
+    /// (RT_WRITE_DERIVED_MAP=1) where the LVL is only a pointer; the tiles are kept as committed.
+    /// </summary>
+    [RequiresOriginalAssetsFact]
+    public void CommittedMap_WarpRowsMatchPinnedLio()
+    {
+        var path = Committed("sectors", "rogue_map.json");
+        var cfg = OriginalCfg.LoadRogue(OriginalAssets.Root!);
+        var derived = SectorMapDocument.FromJson(File.ReadAllText(path)).WithWarpRows(cfg, OriginalWarpField.LoadRogue(OriginalAssets.Root!)).ToJson();
+        if (Environment.GetEnvironmentVariable("RT_WRITE_DERIVED_MAP") == "1") File.WriteAllText(path, derived);
+        Assert.Equal(derived, File.ReadAllText(path).ReplaceLineEndings("\n"));
+    }
+
     [RequiresOriginalLevelFact]
     public void CommittedMap_ReadsEveryTileAsTheG6GridDoes()
     {
@@ -73,7 +87,7 @@ public sealed class OriginalMapTests
             (spawn.LioRow, spawn.Name, spawn.X, spawn.Y, spawn.Width, spawn.Height, spawn.WarpGroup, spawn.WarpMode, spawn.WarpModeParameter));
         // The four station teams have an initial-entry warp; their first warps are rows 6, 7, 29 and 30.
         Assert.Equal(new[] { (0, 6), (1, 7), (2, 29), (3, 30) }, spawns.Select(s => (s.WarpModeParameter, s.LioRow)));
-        Assert.Equal(new[] { "Cold Harbor", "Northern Cross", "Cassandra", "Yankee Station" }, sector.Teams.Select(t => t.Name));
+        Assert.Equal(new[] { "Cold Harbor", "Northern Cross", "Cassandra", "Yankee Station", "Free Traders" }, sector.Teams.Select(t => t.Name));
         Assert.All(sector.Teams, t => Assert.Equal(10, t.MaxPlayers)); // CFG [TeamInfo0..3] MaxPlayers=10
     }
 
@@ -146,10 +160,10 @@ public sealed class OriginalMapTests
     {
         var map = Map.Value;
         var sector = Sector();
-        Assert.Equal(new[] { 0, 1, 2, 3 }, sector.Teams.Select(t => t.Index));
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, sector.Teams.Select(t => t.Index)); // 4 = Free Traders (RT-F053), no station
         Assert.Equal(sector.PlayerSpawn, sector.Teams[0].Spawn); // the first pilot's spawn is Cold Harbor SpawnA
         Assert.Equal(sector.PlayerSpawn, sector.SpawnOf(0));
-        foreach (var team in sector.Teams)
+        foreach (var team in sector.Teams.Where(t => t.HasHomeStation))
         {
             var at = new Vector2(team.Spawn.X, team.Spawn.Y);
             Assert.False(map.IsBlocked(at), $"{team.Name} spawns on a wall at {at}.");

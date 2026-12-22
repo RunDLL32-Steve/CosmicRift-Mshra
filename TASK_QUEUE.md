@@ -31,8 +31,19 @@ No active rows: M1 to M9 are merged (see the history below).
 Only after every earlier cloud-eligible row is claimed, merged or blocked. Apply the listed dependencies as hard gates.
 
 -   RT-F043 (wreckage/drop lifecycle): a destroyed hull drops its original VEH f[68]/f[69] Wreckage where it died. IN REVIEW on `claude/project-thread-mddct7` (November 9, 2026); NWS row 338/340 quantities and spec/team-change order remain open.
+-   RT-F048 (upgrade effects): engine, thruster and power mods apply the original UtilityItem fields (f[42] top speed, f[43] boost top speed, f[44] thrust, f[45] rotation, f[33] energy capacity, f[34] recharge). IN REVIEW on `claude/project-thread-ypyib7-rt-f048` (November 17, 2026). The per mille unit is RECONSTRUCTED; slots, stacking and HyperDrive systems remain open.
+
+-   RT-F047 (Repair Docks): the original VEH 407 services (Repair 5 for 10, Repair 10 for 20, Remove Armor for 100, 1.5 s each) plus Steve's NEW Full Repair, CFG radius 250. IN REVIEW on `claude/project-thread-ypyib7-rt-f047`, stacked on RT-F045 (November 17, 2026). Native acceptance remains open.
+
+-   RT-F045 (Trading Posts): the original all-held/free/timed VEH 404 trades, CFG radius 250, one timed order at a time across refineries and posts. IN REVIEW on `claude/project-thread-ypyib7`, stacked on RT-F044 (November 17, 2026). Native acceptance remains open.
+
+-   RT-F044 (public refinery): both LIO refineries, plus the original all-held/free/timed refine with CFG radius 250 and one timed order at a time. IN REVIEW on `claude/project-thread-v252zd` (November 16, 2026). Native acceptance remains open.
 
 Otherwise no active rows: C1 is merged; C7 scoped library acceptance is verified and its [PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117) awaits final gates.
+
+In progress (claim by branch `claude/project-thread-n1dvi7`, November 9, 2026, stacked on the meteor shower branch of PR 130): station defense satellites, RT-F278 GunSat (VEH 410) with its PirateStationCannon RT-F168 (ITM 1038) at the twelve team-owned LIO hide rows RT-F351 to RT-F362. Destruction drops stay with the RT-F043 claim.
+
+In progress (claim by branch `claude/project-thread-gh5bol`, December 1, 2026, stacked on the defense satellite branch of PR 136): RT-F059 Null Death Orb (VEH 401) and Null Kill Station (VEH 405) at LIO rows 19 and 23, with their DeathOrbCannon (ITM 1014) and DeathRay (ITM 1037). Null Wreckage and drops stay open.
 
 ## Completed queue history (not active work)
 
