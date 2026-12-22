@@ -126,7 +126,8 @@
         "velocityX": 0,
         "velocityY": 0
       },
-      "homeStationId": "trading_outpost"
+      "homeStationId": "trading_outpost",
+      "autoBalanced": true
     },
     {
       "index": 1,
@@ -139,7 +140,8 @@
         "velocityX": 0,
         "velocityY": 0
       },
-      "homeStationId": "store_northern_cross"
+      "homeStationId": "store_northern_cross",
+      "autoBalanced": true
     },
     {
       "index": 2,
@@ -152,7 +154,8 @@
         "velocityX": 0,
         "velocityY": 0
       },
-      "homeStationId": "store_cassandra"
+      "homeStationId": "store_cassandra",
+      "autoBalanced": true
     },
     {
       "index": 3,
@@ -165,13 +168,28 @@
         "velocityX": 0,
         "velocityY": 0
       },
-      "homeStationId": "store_yankee_station"
+      "homeStationId": "store_yankee_station",
+      "autoBalanced": true
+    },
+    {
+      "index": 4,
+      "name": "Free Traders",
+      "maxPlayers": 10,
+      "spawn": {
+        "x": 16784,
+        "y": 15840,
+        "heading": -1.5707964,
+        "velocityX": 0,
+        "velocityY": 0
+      },
+      "autoBalanced": false
     }
   ],
   "evidence": [
     "Map: rogue_map.json, the pinned LVL/Rogue.lvl at map-pixel scale (1 world unit = 1 original pixel).",
     "Teams and spawns: the SpecificTeam warps of CFG [WarpGroup] InitialEntry=0 (team 0 Cold Harbor: LIO row 6 'Cold Harbor SpawnA' (1936, 1776, box 300 x 250); team 1 Northern Cross: LIO row 7 'Northern CrossA' (26176, 2976, box 100 x 80); team 2 Cassandra: LIO row 29 'CassandraA' (25888, 21376, box 350 x 300); team 3 Yankee Station: LIO row 30 'YankeeStationA' (6896, 27072, box 100 x 100)), minus the LVL offset 48; names and MaxPlayers from CFG [TeamInfoN]. The team spawn recorded here (NEW: the open store-zone (terrain 10) point nearest the centre of the team's first warp box) is only the fallback and the catalog's PlayerSpawn; a pilot who enters or respawns is placed by the warp group itself (WarpResolver over rogue_map.json WarpFields, RT-F052: a random valid row of the team, centre or an open random point in its box).",
     "NEW (Steve, November 4, 2026): the first pilot joins team 0 (Cold Harbor); after that each pilot joins the team with the fewest pilots, ties going to the lower team (CFG [Arena] ForceEvenTeams=0: the original did not force even teams).",
+    "Free Traders: CFG [TeamInfo4] Free Traders (MaxPlayers 10) has no station area and no SpecificTeam warp, so it has no home store and enters and respawns through the Unassigned escape of warp group 0, LIO row 28 'DeepSpaceWarpA' (RT-F053). Its recorded spawn is only the fallback (NEW: the open tile nearest that box's centre). Pilots join it only by choice (autoBalanced=false), never through the balance rule.",
     "NEW: the practice targets and asteroids of first_contact.json, moved unchanged to (4400, 1600) in open space east of Cold Harbor."
   ]
 }

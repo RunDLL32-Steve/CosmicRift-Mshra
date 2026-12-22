@@ -18,7 +18,8 @@ namespace RogueTrader.Simulation;
 /// spectator mode, with a warning at half the time (the InfantryOnline emulator's reading, Arena.poll). Rogue has 60 on the
 /// Repair Docks (Terrain9) and the Refinery/Trade Zone (Terrain15).
 /// </param>
-public sealed record TerrainRule(bool Safety = false, bool DeleteLiveWeapons = false, int EnergyRate = 0, int MaxTimeAllowed = 0)
+/// <param name="TeamChangeEnabled">CFG <c>TeamChangeEnabled</c> (RT-F053): the <c>?team</c> command works only while the ship is on a terrain that has it set (every Rogue terrain but 0 open space, 9 Repair Dock and 15 Refinery Zone).</param>
+public sealed record TerrainRule(bool Safety = false, bool DeleteLiveWeapons = false, int EnergyRate = 0, int MaxTimeAllowed = 0, bool TeamChangeEnabled = false)
 {
     /// <summary>Open space with no safe-zone rule (CFG [Terrain0] of Rogue).</summary>
     public static readonly TerrainRule Open = new();

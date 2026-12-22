@@ -99,7 +99,7 @@ public sealed class ProfileSerializerTests
         payload["ownedShips"]!["fixture-hull-2"]!.AsObject().Remove("stillSinceUtc");
         var old = ProfileSerializer.Decode(WithPayload(payload.ToJsonString(), version: 7), ProfileSchemaMigrations.BuiltIn);
         Assert.True(old.Profile is not null, string.Join("; ", old.Diagnostics.Select(d => d.Message)));
-        Assert.Equal(8, old.Profile!.SchemaVersion);
+        Assert.Equal(PlayerProfile.CurrentSchemaVersion, old.Profile!.SchemaVersion);
         Assert.Null(old.Profile.Ship!.StillSinceUtc);
         Assert.Null(old.Profile.OwnedShips["fixture-hull-2"]!.StillSinceUtc);
         Assert.Equal(ShipCondition.MapPixels, old.Profile.Ship.CoordinateVersion);
