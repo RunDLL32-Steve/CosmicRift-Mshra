@@ -31,10 +31,11 @@ namespace RogueTrader.Simulation;
 /// <param name="MaxPlayerDistance">An event fails unless a player is within this distance of the spawn centre (f[17]; 0 = no check).</param>
 /// <param name="ExpireTicks">A drop vanishes this long after it lands (terrain PrizeExpire; 0 = never).</param>
 /// <param name="Probability">f[13]: 0 means the spawn runs only its initial events.</param>
+/// <param name="RelativeId">f[24]: the id by which other spawners find these drops (<see cref="DefenseSatelliteSpawnDefinition.RelativeId"/>); 0 = none.</param>
 public sealed record MineralSpawnDefinition(string Id, string ItemId, int Quantity, float X, float Y, float Width, float Height,
     int AttemptTicks, int SucceedTicks, float PileRadius, int InitialCount = 1, int MaxInArea = -1, int MaxInLevel = -1,
     float ClumpRadius = 0, int ClumpQuantity = 1, int MinPlayers = 0, int MaxPlayers = int.MaxValue, float MinPlayerDistance = 0,
-    float MaxPlayerDistance = 0, long ExpireTicks = 0, int Probability = 1);
+    float MaxPlayerDistance = 0, long ExpireTicks = 0, int Probability = 1, int RelativeId = 0);
 
 /// <summary>
 /// Mineral spawn areas for one sector, plus the seed of their placement. Omitted from the world, no minerals appear. On its

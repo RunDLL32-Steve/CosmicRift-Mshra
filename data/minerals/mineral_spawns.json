@@ -10,7 +10,7 @@
     "Positions f[4]/f[5] are read as the area centre and f[6]/f[7] as its full width/height in original map pixels, moved by the LVL offset (48 pixels) as the emulator moves LIO positions; f[16], f[17] and f[26] are distances in the same pixels. World units are map pixels (1:1). f[17]=99999 means no check.",
     "A drop that would land on a blocked map tile or overlap a (NEW) practice-range asteroid is retried, up to the emulator's 10 tries per event with 5 back per drop placed (the emulator's blocked-tile test). The map-edge clamp is not applied.",
     "Pickup radius is CFG [Arena] ItemPickupDistance=80 pixels, added to the ship radius.",
-    "f[22], f[24] and f[25] are kept raw and not applied. Rows whose f[21] is not positive are not spawned."
+    "f[24] RelativeId names the drops for spawners that place around them (Tellerium SpawnG is 4, which the Null structures look for); it does nothing to the drops. f[22] and f[25] are kept raw and not applied. Rows whose f[21] is not positive are not spawned."
   ],
   "seed": 5932471394700772690,
   "spawns": [
@@ -489,7 +489,8 @@
           "f26": 350,
           "f27": 15
         }
-      }
+      },
+      "relativeId": 4
     },
     {
       "id": "14",

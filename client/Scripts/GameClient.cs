@@ -952,6 +952,7 @@ public partial class GameClient : Node2D
     private bool SaveSectorIfChanged(bool force = false)
     {
         if (_world is null) return true;
+        if (force) _world.RecordAmmoUse();
         ObserveWorld();
         if (ReferenceEquals(_sectorSavedWorld, _world) && _sectorSavedPickups == _world.Pickups.Count && _sectorSavedKills == _world.Kills.Count)
             return true;
@@ -965,6 +966,7 @@ public partial class GameClient : Node2D
     private bool SaveSector()
     {
         if (_world is null || _sectorStore is null) return _sectorStore is null;
+        _world.RecordAmmoUse(); // the saved sector must owe every round fired in it
         ObserveWorld();
         try
         {
@@ -1010,9 +1012,14 @@ public partial class GameClient : Node2D
             .Where(entry => _cargo.IsKnown(entry.Key) && entry.Value > 0);
 
     /// <summary>The world hold is always the saved inventory plus the pickups still waiting to be saved.</summary>
-    private void ReconcileHold() =>
+    private void ReconcileHold()
+    {
+        // Rounds fired but not recorded yet must be owed first, or the saved inventory would put them back in the hold.
+        _world.RecordAmmoUse();
+        ObserveWorld();
         _world.Cargo.ReplaceContents(_pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()),
             _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId)).ToArray());
+    }
 
     /// <summary>
     /// Saves every pickup the world recorded (queue M7 mining slice) through the idempotent transaction core, one grant per
@@ -1341,6 +1348,9 @@ public partial class GameClient : Node2D
             if (_session.DockedAt(PlayerX, PlayerY) is not { } site) return;
             SetSectorMapVisible(false);
             _dockedSite = site;
+            // Save the rounds fired on the way here, then refit: a gun that has run out gives way to the next best one.
+            CommitPickups(force: true);
+            ApplyUpgrades();
             _stationScreen.SetMode(site.Service, site.Name);
             _stationScreen.SetStatus($"Welcome to {site.Name}. {ServiceHint(site.Service)}");
         }
@@ -1453,7 +1463,8 @@ public partial class GameClient : Node2D
                 success = $"{_stationDefinition.NameOf(repairId)}: {restored:0} hull restored.";
                 SaveShip();
             }
-            if (result.UpgradeId is not null) ApplyUpgrades();
+            // Buying or selling ammunition at a store can also change the gun that is fitted.
+            if (result.UpgradeId is not null || _stationVisible) ApplyUpgrades();
             _stationScreen.SetStatus($"{success}  Saved at revision {result.Revision}.");
         }
         else

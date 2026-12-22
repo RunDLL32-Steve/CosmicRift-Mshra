@@ -68,8 +68,24 @@
       "definition": "original_d_cannon.json"
     },
     {
+      "weaponId": "1024",
+      "definition": "original_mass_driver.json"
+    },
+    {
       "weaponId": "1084",
       "definition": "original_meson_cannon.json"
+    },
+    {
+      "weaponId": "1028",
+      "definition": "original_light_mass_driver.json"
+    },
+    {
+      "weaponId": "1035",
+      "definition": "original_heavy_mass_driver.json"
+    },
+    {
+      "weaponId": "1068",
+      "definition": "original_moltor_cannon.json"
     },
     {
       "weaponId": "1085",

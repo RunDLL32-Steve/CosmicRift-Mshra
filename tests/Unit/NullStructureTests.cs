@@ -88,49 +88,63 @@ public sealed class NullStructureTests
     {
         var catalog = Shipped();
 
-        Assert.Equal(new[] { "401", "405" }, catalog.OtherKinds.Select(k => k.VehicleId));
-        Assert.Equal(new[] { "Null Death Orb", "Null Kill Station" }, catalog.OtherKinds.Select(k => k.Name));
-        Assert.All(catalog.OtherKinds, k =>
+        var kinds = catalog.OtherKinds.Where(k => k.VehicleId is "401" or "405").ToArray();
+        Assert.Equal(new[] { "Null Death Orb", "Null Kill Station" }, kinds.Select(k => k.Name));
+        Assert.All(kinds, k =>
         {
             // Hitpoints 500, PhysicalRadius 50, TrackingRadius 2500, FireRadius 2000; fireDelay 150 x 10 ms = 90 ticks, no clip;
             // RepairRate 33: 0.33 hull every 330 ms (20 ticks) from 50 hull up; ObeyLos 1.
             Assert.Equal((500f, 50f, 2500f, 2000f), (k.MaximumHull, k.Radius, k.TrackingRadius, k.FireRadius));
             Assert.Equal((90, 0, 0, 20, 0.33f, 50f, true), (k.FireIntervalTicks, k.ClipSize, k.ReloadTicks, k.RepairIntervalTicks, k.RepairAmount, k.HullToOperate, k.ObeyLos));
-            Assert.Equal((DamageType.Energy, 20f, 750f), (k.Cannon.DamageType, k.Cannon.Damage, k.Cannon.ShieldDrain));
+            Assert.Equal((DamageType.Energy, 20f, 750f), (k.Cannon!.DamageType, k.Cannon.Damage, k.Cannon.ShieldDrain));
             Assert.Equal(20f, k.Cannon.LifetimeSeconds);
             Assert.False(k.Cannon.InheritsShipVelocity);
         });
         // Muzzle 3500 / 4000 thousandths of a pixel per 10 ms = 350 / 400 px/s.
-        Assert.Equal(new[] { ("1014", 350f), ("1037", 400f) }, catalog.OtherKinds.Select(k => (k.Cannon.Id, k.Cannon.MuzzleVelocity)));
+        Assert.Equal(new[] { ("1014", 350f), ("1037", 400f) }, kinds.Select(k => (k.Cannon!.Id, k.Cannon.MuzzleVelocity)));
 
-        var spawns = catalog.Spawns.Where(s => s.VehicleId is not null).ToArray();
+        var spawns = catalog.Spawns.Where(s => s.VehicleId is "401" or "405").ToArray();
         Assert.Equal(new[] { ("47", "401"), ("52", "405") }, spawns.Select(s => (s.Id, s.VehicleId!)));
         Assert.All(spawns, s =>
         {
             // 48,000 tenths of a second = 4,800 s = 288,000 ticks; nothing stands before the first attempt (InitialCount 0).
             Assert.Equal((288000, 288000, 0, 1, true), (s.AttemptTicks, s.SucceedTicks, s.InitialCount, s.MaxInLevel, s.HostileToAll));
             Assert.Equal((2000f, 2000f, 1000f, 0f), (s.Width, s.Height, s.MinPlayerDistance, s.MaxPlayerDistance));
-            // LIO position (0, 0) less the 48-pixel LVL offset.
-            Assert.Equal((-48f, -48f), (s.X, s.Y));
+            // No position of its own: it lies around objects with relative id 4.
+            Assert.Equal(4, s.RelativeId);
             Assert.StartsWith("Attention! A Null ", s.Announcement);
         });
         Assert.Equal(new[] { 2, 1 }, spawns.Select(s => s.MaxInArea));
     }
 
     [Fact]
-    public void ShippedNullSpawnerAreas_HoldOpenTilesOfTheRogueMap()
+    public void ShippedNullSpawners_LookForTheTelleriumThatOnlyACrowdedSectorGrows()
     {
-        // The emulator picks a random point in the 2000 x 2000 area centred on the map corner; at least one open tile must lie in it,
-        // or the structure could never be placed.
-        var map = TestWorld.RogueMap;
-        foreach (var s in Shipped().Spawns.Where(s => s.VehicleId is not null))
-        {
-            var open = 0;
-            for (var y = (int)(s.Y - s.Height / 2); y < s.Y + s.Height / 2; y += SectorMap.TileSize)
-            for (var x = (int)(s.X - s.Width / 2); x < s.X + s.Width / 2; x += SectorMap.TileSize)
-                if (!map.IsBlocked(new Vector2(x + SectorMap.TileSize / 2f, y + SectorMap.TileSize / 2f))) open++;
-            Assert.True(open > 0, $"{s.Name}: no open tile in its area");
-        }
+        // LIO row 54 SpawnG (id 85) is the one record with relative id 4, and its f[14] needs 80 players.
+        var minerals = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json"));
+        var field = Assert.Single(minerals.Spawns, s => s.RelativeId == 4);
+        Assert.Equal(("85", 80), (field.Id, field.MinPlayers));
+        Assert.All(minerals.Spawns.Where(s => s.Id != "85"), s => Assert.Equal(0, s.RelativeId));
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(80, true)]
+    public void ANullStructure_AppearsAroundRelativeDrops_OnlyWhileThereAreSome(int players, bool appears)
+    {
+        var field = new MineralSpawnDefinition("85", "2003", 1, 5000, 3000, 400, 400, 600, 600, 80, ClumpRadius: 100, ClumpQuantity: 3, MinPlayers: 80, RelativeId: 4);
+        var other = field with { Id = "15", X = -5000, MinPlayers = 0, RelativeId = 0 };
+        var cargo = new CargoCatalog(1000, [new CargoItemDefinition("2003", 1)]);
+        var orb = OrbSpawn() with { X = 0, Y = 0, Width = 200, Height = 200, RelativeId = 4 };
+        var world = new WorldSimulation(Gun(), cargo, minerals: new MineralFieldCatalog([field, other], 3), satellites: Catalog(orb)) { PlayersInSector = players };
+        Run(world, 1);
+
+        Assert.Equal(appears ? 1 : 0, world.DefenseSatellites.Count);
+        Assert.Equal(appears ? 1 : 0, world.DefenseSatelliteAnnouncements.Count);
+        if (!appears) return;
+        var at = world.DefenseSatellites[0].Position;
+        Assert.Contains(world.Collectibles.Where(p => p.Id.StartsWith("mineral:85:", StringComparison.Ordinal)),
+            p => MathF.Abs(p.Position.X - at.X) <= 100 && MathF.Abs(p.Position.Y - at.Y) <= 100);
     }
 
     // ---- Simulation ----------------------------------------------------------------------------------------------------
@@ -219,7 +233,7 @@ public sealed class NullStructureTests
     {
         var world = World(Shipped(), game: Gun());
         Run(world, 600);
-        Assert.DoesNotContain(world.DefenseSatellites, s => s.HostileToAll);
+        Assert.DoesNotContain(world.DefenseSatellites, s => s.Kind.VehicleId is "401" or "405");
         Assert.All(world.CaptureSector().SatelliteSpawns!.Where(s => s.Id is "47" or "52"), s => Assert.InRange(s.TicksUntilAttempt, 287000, 288000));
     }
 

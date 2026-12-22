@@ -29,11 +29,14 @@ namespace RogueTrader.Simulation;
 /// <param name="MaxInLevel">An attempt fails while this many satellites of its own kind stand anywhere in the sector (f[19]; -1 = no limit).</param>
 /// <param name="VehicleId">The VEH id of the kind this spawner places (the negated f[20]); null means the catalog's own satellite (GunSat).</param>
 /// <param name="HostileToAll">The structure belongs to no team: it fires at every pilot and the player's shots always hit it (the Null NPCs, RT-F059).</param>
+/// <param name="RelativeId">f[8]: when not 0, the area lies around each unowned object with this relative id instead of around X/Y, and
+/// nothing is placed while there is none (the emulator's <c>findRelativeID</c>): structures whose
+/// <see cref="DefenseSatelliteDefinition.RelativeId"/> matches, then drops of mineral spawns whose <see cref="MineralSpawnDefinition.RelativeId"/> does.</param>
 /// <param name="Announcement">Text shown to every pilot when this spawner places a structure (LIO f[22]); null or empty for none.</param>
 public sealed record DefenseSatelliteSpawnDefinition(string Id, string Name, int Team, float X, float Y, float Width, float Height,
     int AttemptTicks, int SucceedTicks, int InitialCount = 1, int Probability = 1, int MinPlayers = 0, int MaxPlayers = int.MaxValue,
     float MinPlayerDistance = 0, float MaxPlayerDistance = 0, int MaxInArea = -1, int MaxInLevel = -1,
-    string? VehicleId = null, bool HostileToAll = false, string? Announcement = null);
+    string? VehicleId = null, bool HostileToAll = false, string? Announcement = null, int RelativeId = 0);
 
 /// <summary>
 /// What a standing defense satellite is and does (VEH 410 GunSat and the ITM 1038 PirateStationCannon it fires), read as the
@@ -55,10 +58,11 @@ public sealed record DefenseSatelliteSpawnDefinition(string Id, string Name, int
 /// <param name="RepairAmount">Hull repaired each interval (RepairRate / 100).</param>
 /// <param name="HullToOperate">Below this hull it neither fires nor repairs (VEH f[211] HitpointsRequiredToOperate).</param>
 /// <param name="ObeyLos">VEH f[214]: walls between the satellite and a pilot hide the pilot from it.</param>
-/// <param name="Cannon">The projectile it fires: id, speed, radius, life, hull damage and shield drain.</param>
+/// <param name="Cannon">The projectile it fires: id, speed, radius, life, hull damage and shield drain. Null for a structure that carries no weapon (the Solar Mold).</param>
+/// <param name="RelativeId">VEH f[137]: the id by which spawners find it (see <see cref="DefenseSatelliteSpawnDefinition.RelativeId"/>); 0 = none.</param>
 public sealed record DefenseSatelliteDefinition(string VehicleId, string Name, float MaximumHull, float Radius, float TrackingRadius,
     float FireRadius, int FireIntervalTicks, int ClipSize, int ReloadTicks, int RepairIntervalTicks, float RepairAmount, float HullToOperate,
-    bool ObeyLos, WeaponDefinition Cannon);
+    bool ObeyLos, WeaponDefinition? Cannon, int RelativeId = 0);
 
 /// <summary>The defense satellite spawners of one sector, the satellite they place, and the placement seed.</summary>
 public sealed class DefenseSatelliteCatalog
@@ -119,15 +123,15 @@ public sealed class DefenseSatelliteCatalog
     private static void ValidateKind(DefenseSatelliteDefinition satellite)
     {
         ArgumentNullException.ThrowIfNull(satellite);
-        var c = satellite.Cannon ?? throw new ArgumentException("A defense satellite needs a cannon.", nameof(satellite));
+        var c = satellite.Cannon;
         if (string.IsNullOrWhiteSpace(satellite.VehicleId) || !Positive(satellite.MaximumHull) || !Positive(satellite.Radius)
-            || !Positive(satellite.TrackingRadius) || !Positive(satellite.FireRadius) || satellite.FireIntervalTicks <= 0
             || satellite.ClipSize < 0 || satellite.ReloadTicks < 0 || satellite.RepairIntervalTicks < 0
             || !float.IsFinite(satellite.RepairAmount) || satellite.RepairAmount < 0
             || !float.IsFinite(satellite.HullToOperate) || satellite.HullToOperate < 0
-            || string.IsNullOrWhiteSpace(c.Id) || !Positive(c.MuzzleVelocity) || !Positive(c.ProjectileRadius) || !Positive(c.LifetimeSeconds)
-            || !float.IsFinite(c.Damage) || c.Damage < 0 || c.ShieldDrain is { } drain && (!float.IsFinite(drain) || drain < 0))
-            throw new ArgumentException("A defense satellite needs an id, a positive hull, size, ranges and fire interval, no negative reload or repair, and a cannon with positive speed, size and life.", nameof(satellite));
+            || c is not null && (!Positive(satellite.TrackingRadius) || !Positive(satellite.FireRadius) || satellite.FireIntervalTicks <= 0
+                || string.IsNullOrWhiteSpace(c.Id) || !Positive(c.MuzzleVelocity) || !Positive(c.ProjectileRadius) || !Positive(c.LifetimeSeconds)
+                || !float.IsFinite(c.Damage) || c.Damage < 0 || c.ShieldDrain is { } drain && (!float.IsFinite(drain) || drain < 0)))
+            throw new ArgumentException("A defense satellite needs an id, a positive hull and size and no negative reload or repair; one with a cannon also needs positive ranges, a fire interval and a cannon with positive speed, size and life.", nameof(satellite));
     }
 
     /// <summary>
@@ -262,20 +266,14 @@ public sealed partial class WorldSimulation
             AgeHazardProjectiles(DefenseSatellitePrefix, ticks);
             var end = checked(SatelliteClock + ticks);
             var first = SatelliteClock + 1;
-            foreach (var spawn in _satelliteSpawns)
+            // In time order over all spawners, because one spawner's structure can be what another places its own around.
+            while (_satelliteSpawns.MinBy(s => DueAt(s, first)) is { } spawn && DueAt(spawn, first) <= end)
             {
-                while ((spawn.NextAttemptTick == 0 ? first : spawn.NextAttemptTick) <= end)
-                {
-                    var at = spawn.NextAttemptTick == 0 ? first : spawn.NextAttemptTick;
-                    AttemptDefenseSatellite(spawn, at);
-                    if (!CanPlaceMore(spawn))
-                    {
-                        // Nothing is removed while the world is not ticking, so every later attempt in the gap would fail the same way.
-                        var delay = spawn.Definition.AttemptTicks;
-                        if (spawn.NextAttemptTick <= end) spawn.NextAttemptTick += ((end - spawn.NextAttemptTick) / delay + 1) * delay;
-                        break;
-                    }
-                }
+                AttemptDefenseSatellite(spawn, DueAt(spawn, first));
+                if (!IsFull(spawn)) continue;
+                // Nothing is removed while the world is not ticking, so every later attempt in the gap would fail the same way.
+                var delay = spawn.Definition.AttemptTicks;
+                if (spawn.NextAttemptTick <= end) spawn.NextAttemptTick += ((end - spawn.NextAttemptTick) / delay + 1) * delay;
             }
             foreach (var satellite in _satellites)
                 if (satellite.Hull >= satellite.Kind.HullToOperate) Repair(satellite, ticks);
@@ -309,11 +307,30 @@ public sealed partial class WorldSimulation
         return _satelliteSpawns.FirstOrDefault(s => s.Definition.Id == spawnId)?.Kind.Cannon;
     }
 
-    private bool CanPlaceMore(SatelliteSpawnState spawn)
+    private static long DueAt(SatelliteSpawnState spawn, long first) => spawn.NextAttemptTick == 0 ? first : spawn.NextAttemptTick;
+
+    /// <summary>
+    /// True when the spawner's limits hold until a structure is removed. A spawner that is only waiting for an object to place around
+    /// is not full.
+    /// </summary>
+    private bool IsFull(SatelliteSpawnState spawn)
     {
         var d = spawn.Definition;
-        if (d.MaxInLevel != -1 && OperatingCount(spawn.Kind) >= d.MaxInLevel) return false;
-        return d.MaxInArea == -1 || CountInArea(spawn) < d.MaxInArea;
+        if (d.MaxInLevel != -1 && OperatingCount(spawn.Kind) >= d.MaxInLevel) return true;
+        return d.MaxInArea != -1 && d.RelativeId == 0 && CountInArea(spawn, new Vector2(d.X, d.Y)) >= d.MaxInArea;
+    }
+
+    /// <summary>
+    /// The centres a spawner places around, in the order it tries them: its own position, or every unowned object with its relative id
+    /// (the emulator's <c>findRelativeID</c> with HuntFrequency -3 and no player asking, which the builder requires of a relative row).
+    /// </summary>
+    private Vector2[] SpawnCentres(DefenseSatelliteSpawnDefinition d)
+    {
+        if (d.RelativeId == 0) return [new Vector2(d.X, d.Y)];
+        var drops = _mineralSpawns.Where(s => s.Definition.RelativeId == d.RelativeId).Select(s => $"{MineralPilePrefix}{s.Definition.Id}:").ToArray();
+        return _satellites.Where(s => s.HostileToAll && s.Kind.RelativeId == d.RelativeId).Select(s => s.Position)
+            .Concat(_collectibles.Where(p => drops.Any(prefix => p.Id.StartsWith(prefix, StringComparison.Ordinal))).Select(p => p.Position))
+            .ToArray();
     }
 
     /// <summary>
@@ -327,11 +344,11 @@ public sealed partial class WorldSimulation
     /// <summary>Operating structures of one kind anywhere in the sector (the emulator counts vehicles of the same type).</summary>
     private int OperatingCount(DefenseSatelliteDefinition kind) => _satellites.Count(s => s.Kind == kind && IsOperating(s));
 
-    private static bool InArea(DefenseSatelliteSpawnDefinition d, DefenseSatelliteState s) =>
-        MathF.Abs(s.Position.X - d.X) <= d.Width / 2 && MathF.Abs(s.Position.Y - d.Y) <= d.Height / 2;
+    private static bool InArea(DefenseSatelliteSpawnDefinition d, Vector2 centre, DefenseSatelliteState s) =>
+        MathF.Abs(s.Position.X - centre.X) <= d.Width / 2 && MathF.Abs(s.Position.Y - centre.Y) <= d.Height / 2;
 
-    private int CountInArea(SatelliteSpawnState spawn) =>
-        _satellites.Count(s => s.Kind == spawn.Kind && InArea(spawn.Definition, s) && IsOperating(s));
+    private int CountInArea(SatelliteSpawnState spawn, Vector2 centre) =>
+        _satellites.Count(s => s.Kind == spawn.Kind && InArea(spawn.Definition, centre, s) && IsOperating(s));
 
     /// <summary>One attempt (the emulator's <c>hideSpawn</c> for a vehicle): timer first, then the player and sector-wide limits.</summary>
     private void AttemptDefenseSatellite(SatelliteSpawnState spawn, long now)
@@ -347,24 +364,25 @@ public sealed partial class WorldSimulation
         if (d.MaxInLevel != -1 && OperatingCount(spawn.Kind) >= d.MaxInLevel) return;
         var events = initial && d.InitialCount > 0 ? d.InitialCount : 1;
         var succeeded = false;
-        for (var e = 0; e < events; e++) succeeded |= PlaceDefenseSatellite(spawn, now);
+        var centres = SpawnCentres(d);
+        // Each event places one structure, at the first centre that takes it.
+        for (var e = 0; e < events; e++) succeeded |= centres.Any(centre => PlaceDefenseSatellite(spawn, centre, now));
         if (succeeded) spawn.NextAttemptTick = checked(now + Math.Min(d.AttemptTicks, d.SucceedTicks));
     }
 
-    /// <summary>One event (the emulator's <c>hideVehicle</c>): distance and area checks, then up to 10 tries for an open point.</summary>
-    private bool PlaceDefenseSatellite(SatelliteSpawnState spawn, long now)
+    /// <summary>One event at one centre (the emulator's <c>hideVehicle</c>): distance and area checks, then up to 10 tries for an open point.</summary>
+    private bool PlaceDefenseSatellite(SatelliteSpawnState spawn, Vector2 centre, long now)
     {
         var d = spawn.Definition;
-        var centre = new Vector2(d.X, d.Y);
         if (d.MinPlayerDistance > 0 && !PlayerOutOfGame && Vector2.Distance(Player.Position, centre) <= d.MinPlayerDistance) return false;
         if (d.MaxPlayerDistance > 0 && (PlayerOutOfGame || Vector2.Distance(Player.Position, centre) > d.MaxPlayerDistance)) return false;
-        if (d.MaxInArea != -1 && CountInArea(spawn) >= d.MaxInArea) return false;
+        if (d.MaxInArea != -1 && CountInArea(spawn, centre) >= d.MaxInArea) return false;
         for (var tries = 0; tries < DropTries; tries++)
         {
-            var point = new Vector2(d.X + (float)((NextSatelliteUnit() - 0.5) * d.Width), d.Y + (float)((NextSatelliteUnit() - 0.5) * d.Height));
+            var point = new Vector2(centre.X + (float)((NextSatelliteUnit() - 0.5) * d.Width), centre.Y + (float)((NextSatelliteUnit() - 0.5) * d.Height));
             if (Map is not null && Map.IsBlocked(point)) continue;
             // The new satellite replaces any disabled one in its area (see IsOperating).
-            _satellites.RemoveAll(s => s.Kind == spawn.Kind && InArea(d, s) && !IsOperating(s));
+            _satellites.RemoveAll(s => s.Kind == spawn.Kind && InArea(d, centre, s) && !IsOperating(s));
             _satellites.Add(new DefenseSatelliteState($"{DefenseSatellitePrefix}{d.Id}:{++spawn.Placed}", d.Id, d.Team, point,
                 spawn.Kind.MaximumHull, spawn.Kind, d.HostileToAll)
             {
@@ -394,9 +412,8 @@ public sealed partial class WorldSimulation
     /// <summary>One shot at the player when they are a valid target, aimed to meet them if they hold their course.</summary>
     private void FireSatellite(DefenseSatelliteState satellite, long now)
     {
-        if (!CanTarget(satellite)) return;
         var d = satellite.Kind;
-        var cannon = d.Cannon;
+        if (d.Cannon is not { } cannon || !CanTarget(satellite)) return;
         var direction = LeadDirection(Player.Position - satellite.Position, Player.Velocity, cannon.MuzzleVelocity);
         satellite.Heading = MathF.Atan2(direction.Y, direction.X);
         _projectiles.Add(new ProjectileState(++_nextProjectileId, satellite.Id, cannon, satellite.Position, direction * cannon.MuzzleVelocity));

@@ -22,14 +22,14 @@ public sealed class WeaponStoreTests
     {
         var station = Station();
         Assert.Equal(new[] { (Plasma, "Plasma Cannon", 2000L), (Meson, "Meson Cannon", 9000L), (Bio, "Bio Cannon", 2000L), (DCannon, "D-Cannon", 5000L), (Torch, "Fusion Torch", 5500L) },
-            station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot).Select(w => (w.Id, w.Name, w.Price)));
+            station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot && w.AmmoItemId is null).Select(w => (w.Id, w.Name, w.Price)));
         Assert.Equal(new[]
             {
                 (PlasmaBomb, "Plasma Bomb", 5000L), (MesonBomb, "Meson Bomb", 6000L), ("1042", "Moltor Bomb", 5500L), ("1000", "Tachyon Bomb", 6000L),
                 ("1075", "Tetron Bomb", 7500L), ("1015", "Mega Moltor Bomb", 7500L), (BlackoutBomb, "Blackout Bomb", 8500L), (FusionBomb, "Fusion Bomb", 6500L),
             },
             station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot).Select(w => (w.Id, w.Name, w.Price)));
-        Assert.Equal(13, station.Weapons.Count);
+        Assert.Equal(17, station.Weapons.Count); // with the four ammunition guns of WeaponAmmoTests
         var roster = ShipRoster.FromJson(Data("ships", "roster.json"));
         foreach (var weapon in station.Weapons)
             Assert.Equal(weapon.Id, GameCatalog.WeaponFromJson(Data("weapons", roster.Weapons.Single(w => w.WeaponId == weapon.Id).Definition)).Id);
@@ -41,9 +41,9 @@ public sealed class WeaponStoreTests
     [RequiresOriginalAssetsFact]
     public void OnlyGunsWhoseRulesAreKnownAreSold()
     {
-        // Mass drivers and the Moltor Cannon need ammunition; the beams' inheritedSpeed is -550.
+        // The beams are left out: their inheritedSpeed is -550.
         var names = OriginalWeaponBuilder.StoreGuns(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
-        Assert.Equal(new[] { "Plasma Cannon", "Meson Cannon", "Bio Cannon", "D-Cannon", "Fusion Torch" }, names);
+        Assert.Equal(new[] { "Plasma Cannon", "Mass Driver", "Meson Cannon", "Bio Cannon", "D-Cannon", "Light Mass Driver", "Heavy Mass Driver", "Moltor Cannon", "Fusion Torch" }, names);
         // Reflex bounces, BioShrapnel splits, and BioPulse, the Disruptor and the Disabler stop a ship's systems.
         var bombs = OriginalWeaponBuilder.StoreBombs(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
         Assert.Equal(new[] { "Plasma Bomb", "Meson Bomb", "Moltor Bomb", "Tachyon Bomb", "Tetron Bomb", "Mega Moltor Bomb", "Blackout Bomb", "Fusion Bomb" }, bombs);

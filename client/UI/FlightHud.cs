@@ -124,6 +124,10 @@ public partial class FlightHud : CanvasLayer
     public void SetOriginalContentAvailable(bool available) =>
         _contentCaption.Text = available ? "ASP ART  /  PROVISIONAL FLIGHT RANGE" : "FIRST CONTACT  /  PROVISIONAL INTERCEPTOR";
 
+    /// <summary>The rounds left for a gun that needs ammunition; empty for one that only needs energy.</summary>
+    private static string AmmoText(WorldSimulation world, WeaponDefinition weapon) => weapon.Ammo is not { } ammo ? ""
+        : world.Cargo.Quantity(ammo.ItemId) is var left && left >= ammo.PerShot ? $" x{left}" : " (NO AMMO)";
+
     public void Update(WorldSimulation world, GameCatalog catalog)
     {
         var player = world.Player;
@@ -136,7 +140,7 @@ public partial class FlightHud : CanvasLayer
         _energy.MaxValue = Math.Max(1, catalog.Ship.Reactor.MaximumEnergy);
         _energy.Value = player.Energy;
         _speed.Text = $"{player.Velocity.Length():000.0}  u/s";
-        _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}{(world.PlayerInSafeZone ? "   SAFE ZONE" : "")}{(world.DockTimeLeftTicks is { } dockLeft ? $"   STILL {Math.Ceiling(dockLeft / (double)WorldSimulation.TickRate):0} s LEFT" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}{(player.Bomb is { } bomb ? $" + {bomb.Name}" : "")}  /  {world.Projectiles.Count} shots"
+        _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}{(world.PlayerInSafeZone ? "   SAFE ZONE" : "")}{(world.DockTimeLeftTicks is { } dockLeft ? $"   STILL {Math.Ceiling(dockLeft / (double)WorldSimulation.TickRate):0} s LEFT" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}{AmmoText(world, catalog.Weapon)}{(player.Bomb is { } bomb ? $" + {bomb.Name}" : "")}  /  {world.Projectiles.Count} shots"
             + (world.PlayerMine is { } mine
                 ? $"\n{mine.Name} x{world.Cargo.Quantity(mine.ItemId)}  /  {world.Mines.Count(m => m.OwnerShipId == player.Id)} of {mine.MaxLivePerPlayer} laid  ({FlightInput.Display(FlightInput.MineAction)})"
                 : "");

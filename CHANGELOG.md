@@ -5,6 +5,23 @@
 -   A pilot who comes back from spectator mode now enters through the team's original entry warp group, like any other entry (RT-F052), instead of one fixed point. The point is drawn once per stay in spectator mode, so the saved ship, a relaunch and the ship picker agree (review of #146, R2-1).
 -   Minerals no longer depend on how time away is split. The shortcut for long absences skipped attempts and random draws, so one long absence and the same time in parts gave different fields. Every attempt now runs. Nothing refilled early before or refills early now.
 
+## The Solar Mold grows, and the Null stations wait for a crowded sector — December 22, 2026
+
+-   RT-F062: one Solar Mold stands in the sector from the start, in the area of `LIO/Rogue.lio` row 80, and after one is destroyed another comes within 80 minutes. It has 500 hull, repairs 1 hull a second, never fires, and is announced with the original "Solar Mold infestation reported!".
+-   Every 50 seconds the mold grows an armed Mold Spore close to it, up to 20 (row 81). A spore has 75 hull and shoots at every pilot in range (6 damage, 300 energy drain). Spores stop growing when the mold is destroyed, and those already out stay until they are shot down.
+-   RT-F059 correction: the Null Death Orb and Null Kill Station no longer appear in the top left corner of the map. Their rows place them around the Tellerium of row 54, which the original drops only with 80 pilots in the sector, so they stay away from smaller sectors.
+-   NEW: the green growth drawn for the mold and its spores (the original sprites are not staged) and the shot radius, scaled as for every other station shot.
+-   Still open for RT-F062: spores that drop prizes (NWS 336), more than one mold (NWS 278) and explosions. The Pirate Base (row 20) looks for relative id 6, which nothing in the pinned zone has, so it is not placed.
+
+## Guns that use ammunition, and weapons sell back — December 22, 2026
+
+-   Home stores sell four more original guns: Light Mass Driver 2,500, Mass Driver 5,000, Heavy Mass Driver 8,500 and Moltor Cannon 5,000. Each shot uses one round and only 10 to 25 energy, against 60 for a Plasma Cannon shot.
+-   The Weapons page sells their ammunition at the original prices, up to the original carry limits: Light Mass Driver Pellets 1 credit (500), Mass Driver Pellets 2 (250), Heavy Mass Driver Pellets 3 (150) and Moltor Rocks 2 (250). Rounds sell back for what they cost and stay with you when the ship is destroyed. The flight display shows how many are left.
+-   Guns and bomb projectors you bought sell back for their original resale price (ITM f[15]), 1,500 to 7,500 credits. The gun a ship comes with cannot be sold.
+-   NEW: a gun with no ammunition is passed over when you dock or enter the sector, so a pilot who runs out gets the next best gun back. It never changes in flight.
+-   No cheating: rounds leave the hold with each shot and are taken from the saved profile once a second through the same idempotent queue as space mines, and before every sector save, so a relaunch or a reset never gives fired rounds back.
+-   The Moltor Cannon's shots keep 75% of the ship's speed (inheritedSpeed 750, read as per mille like the other guns' 1000). Not applied: recoil, and the Heavy Mass Driver's clip of 5, whose normal reload delay is 0. No parity box is ticked.
+
 ## Home stores sell original guns and energy bombs — December 22, 2026
 
 -   Every home store has a Weapons page with 13 original weapons at their original prices. Until now every ship could only fire the cannon it started with. Guns: Plasma Cannon 2,000, Bio Cannon 2,000, D-Cannon 5,000, Fusion Torch 5,500 and Meson Cannon 9,000. Bombs: Plasma 5,000, Moltor 5,500, Meson and Tachyon 6,000, Fusion 6,500, Tetron and Mega Moltor 7,500 and Blackout 8,500.
