@@ -4,7 +4,7 @@ namespace RogueTrader.Trading;
 
 /// <summary>
 /// Applies owned upgrades to a ship definition (NEW/provisional; RT-F048 effects are undecoded). Upgrades sharing a held
-/// category (raw ITM f[20]) occupy one slot, so only the highest-priced owned one per category is active. Fractions add to 1
+/// category (raw ITM f[20]) occupy one slot (hyperdrive abilities, RT-F054, are keys and hold one each), so only the highest-priced owned one per category is active. Fractions add to 1
 /// and multiply the base value; the result never drops below 10% of the base, hull bonuses add points, and armour protection adds type by type.
 /// </summary>
 public static class UpgradeEffects
@@ -17,7 +17,7 @@ public static class UpgradeEffects
         ArgumentNullException.ThrowIfNull(owned);
         var set = owned.ToHashSet(StringComparer.Ordinal);
         return station.Upgrades.Where(u => set.Contains(u.Id))
-            .GroupBy(u => u.HeldCategory == 0 ? "id:" + u.Id : "cat:" + u.HeldCategory)
+            .GroupBy(u => u.HeldCategory == 0 || u.Effect.WarpAbility is not null ? "id:" + u.Id : "cat:" + u.HeldCategory)
             .Select(g => g.OrderByDescending(u => u.Price).ThenBy(u => u.Id, StringComparer.Ordinal).First())
             .OrderBy(u => u.Id, StringComparer.Ordinal)
             .ToList();

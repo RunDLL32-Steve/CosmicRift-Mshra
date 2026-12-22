@@ -135,6 +135,13 @@ public sealed record UpgradeEffect
     /// <summary>Protection against each hull damage type (armour, RT-F041); null for an upgrade that gives none.</summary>
     public RogueTrader.GameData.ShipArmor? Armor { get; init; }
 
+    /// <summary>
+    /// The hyperdrive ability an owned upgrade of this kind grants (RT-F054): <see cref="WarpAbility.CoreKind"/> for the HyperCore,
+    /// <see cref="WarpAbility.JumpKind"/> or <see cref="WarpAbility.RecallKind"/> for the system. Null for every other upgrade.
+    /// Abilities are keys, not numbers: they do not touch the ship's statistics and each one holds its own slot.
+    /// </summary>
+    public string? WarpAbility { get; init; }
+
     public static UpgradeEffect None { get; } = new();
 }
 
@@ -184,6 +191,8 @@ public sealed class StationDefinition
     public IReadOnlyList<StationUpgrade> Upgrades { get; init; } = [];
     /// <summary>Space mines the home stores sell (RT-F038); each is also a cargo item that stays with the pilot on destruction.</summary>
     public IReadOnlyList<StationMunition> Munitions { get; init; } = [];
+    /// <summary>The hyperdrive abilities of the implemented HyperDrive Systems rows (RT-F054); each names an upgrade of <see cref="Upgrades"/>.</summary>
+    public IReadOnlyList<WarpAbility> WarpAbilities { get; init; } = [];
     /// <summary>Hulls sold here; null (absent from the JSON) sells none.</summary>
     public IReadOnlyList<StationShip>? Ships { get; init; }
     public IReadOnlyList<CollectibleSpawn> Collectibles { get; init; } = [];
