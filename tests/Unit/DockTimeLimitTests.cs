@@ -233,4 +233,18 @@ public sealed class DockTimeLimitTests
         Assert.Equal(1, world.MinesLaid);
         Assert.Equal(0, world.PlayerStillTicks);
     }
+
+    [Fact]
+    public void AWarp_RestartsTheClock_AndASpectatorCannotWarp()
+    {
+        var world = new WorldSimulation(TestWorld.Catalog(sector: new SectorDefinition { PlayerSpawn = new SpawnDefinition { X = 80, Y = 320, Heading = 0 } }), map: TimedUnsafeMap());
+        Idle(world, 100);
+        Assert.True(world.WarpPlayer(new Vector2(400, 320), 0, 0));
+        Assert.Equal(0, world.PlayerStillTicks);
+
+        world.ContinuePlayerStillness(LimitTicks + 1);
+        Assert.True(world.PlayerIsSpectator);
+        Assert.False(world.WarpPlayer(new Vector2(80, 320), 0, 0));
+        Assert.Equal((new Vector2(400, 320), 1), (world.Player.Position, world.Warps));
+    }
 }
