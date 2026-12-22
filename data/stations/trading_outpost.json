@@ -10,7 +10,7 @@
     "Trading Outpost pays the credit item's raw f[31] value per input unit; recipe quantities and f+4 undecoded.",
     "Repair raw f[33] amount read as hull points; price 10 credits per point (original buy is 0). Full Repair (500 credits, Steve's price) restores the whole hull.",
     "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
-    "Guns: sold at every home store for their raw price f[8]. The highest-priced gun the pilot owns and the flown hull can carry is fitted; the gun a hull comes with counts as owned. Guns are kept when the ship is destroyed. The ammunition guns and the beams (inheritedSpeed -550, meaning open) are not sold yet.",
+    "Weapons: guns and bomb projectors are sold at every home store for their raw price f[8]. In each slot the highest-priced one the pilot owns and the flown hull can carry is fitted; the gun a hull comes with counts as owned. Weapons are kept when the ship is destroyed. Weapons that need ammunition, bounce off walls, split or stop a ship's systems are not sold yet, nor are the beams (inheritedSpeed -550, meaning open).",
     "Collectible piles: placement (offsets from the station) and quantities.",
     "Refinery: placed at LIO row 13 'RefineryA' (actor -400, LIO 10752, 624; map 10704, 576 after the LVL offset); the second refinery (row 14) is not placed yet; dock radius 150 map pixels; each recipe turns one input unit into one output unit for free (RT-F044 quantities, costs and f+4 undecoded)."
   ],
@@ -1062,6 +1062,132 @@
       ],
       "startsOn": [],
       "source": "ITM/Rogue_mp.itm row 175 (id 1085) f[8]=5500, f[20]=5, f[5]=\"5|10|1|4|8|15\""
+    },
+    {
+      "id": "1026",
+      "name": "Plasma Bomb",
+      "price": 5000,
+      "heldCategory": 6,
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 7 (id 1026) f[8]=5000, f[20]=6, f[5]=\"!%1\""
+    },
+    {
+      "id": "1033",
+      "name": "Meson Bomb",
+      "price": 6000,
+      "heldCategory": 6,
+      "hulls": [
+        "2012",
+        "2003",
+        "2008"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 11 (id 1033) f[8]=6000, f[20]=6, f[5]=\"(3|16|9)!%1\""
+    },
+    {
+      "id": "1042",
+      "name": "Moltor Bomb",
+      "price": 5500,
+      "heldCategory": 6,
+      "hulls": [
+        "2005",
+        "2006",
+        "2008",
+        "2009"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 14 (id 1042) f[8]=5500, f[20]=6, f[5]=\"(5|6|9|10)!%1\""
+    },
+    {
+      "id": "1000",
+      "name": "Tachyon Bomb",
+      "price": 6000,
+      "heldCategory": 6,
+      "hulls": [
+        "2011",
+        "2012",
+        "2001",
+        "2003",
+        "2008"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 17 (id 1000) f[8]=6000, f[20]=6, f[5]=\"(9|3|16|1|15)!%1\""
+    },
+    {
+      "id": "1075",
+      "name": "Tetron Bomb",
+      "price": 7500,
+      "heldCategory": 6,
+      "hulls": [
+        "2012",
+        "2003",
+        "2008"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 60 (id 1075) f[8]=7500, f[20]=6, f[5]=\"(3|9|16)&!%1\""
+    },
+    {
+      "id": "1015",
+      "name": "Mega Moltor Bomb",
+      "price": 7500,
+      "heldCategory": 6,
+      "hulls": [
+        "2008"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 75 (id 1015) f[8]=7500, f[20]=6, f[5]=\"9\""
+    },
+    {
+      "id": "1074",
+      "name": "Blackout Bomb",
+      "price": 8500,
+      "heldCategory": 6,
+      "hulls": [
+        "2002",
+        "2010",
+        "2006",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 155 (id 1074) f[8]=8500, f[20]=6, f[5]=\"(6|11|2)&!%1\""
+    },
+    {
+      "id": "1081",
+      "name": "Fusion Bomb",
+      "price": 6500,
+      "heldCategory": 6,
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 163 (id 1081) f[8]=6500, f[20]=6, f[5]=\"!%1\""
     }
   ],
   "ships": [

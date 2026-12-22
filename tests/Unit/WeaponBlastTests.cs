@@ -1,5 +1,6 @@
 using RogueTrader.GameData;
 using RogueTrader.Simulation;
+using RogueTrader.Simulation.Replay;
 
 namespace RogueTrader.UnitTests;
 
@@ -8,6 +9,8 @@ public sealed class WeaponBlastTests
 {
     private static readonly WeaponDefinition Meson = Load("original_meson_cannon.json");
     private static readonly WeaponDefinition Torch = Load("original_fusion_torch.json");
+
+    private static readonly WeaponDefinition Bomb = Load("original_plasma_bomb.json");
 
     private static WeaponDefinition Load(string file) =>
         GameCatalog.WeaponFromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "weapons", file)));
@@ -100,6 +103,66 @@ public sealed class WeaponBlastTests
         for (var i = 0; i < 20; i++) world.Tick(new ShipInput(0, 0, true));
         Assert.Equal(new[] { "plasma_cannon", "1084" }, world.Projectiles.Select(p => p.WeaponId));
         Assert.True(world.Player.Energy < before);
+    }
+
+    [Fact]
+    public void ABlastWithNoTargetFilterHurtsTheFiringShip_AndAnEnemiesOnlyOneDoesNot()
+    {
+        // The rock's face is 40 px away and the ship's radius is 14, so the shot stops at x = 37, 23 px from the ship's edge.
+        WorldSimulation Fire(WeaponDefinition weapon) => FireOnce(weapon, new SectorDefinition { Asteroids = [new AsteroidDefinition { Id = "rock", X = 60, Y = 0, Radius = 20 }] });
+        var expected = 7 - 4 * 23f / 60;
+        var world = Fire(Meson);
+        // This fixture hull has a separate shield, which takes the whole drain before any hull is lost.
+        Assert.True(world.Player.Shield < world.Player.Definition.Defense.MaximumShield);
+        Assert.Equal(WorldSimulation.PlayerShipId, world.Player.LastDamagedByShipId);
+        Assert.Equal(world.Player.Definition.Defense.MaximumHull - expected, world.Player.Hull, 0.2f);
+        Assert.Empty(world.Kills);
+        var spared = Fire(Meson with { Blast = Meson.Blast! with { HurtsOwner = false } });
+        Assert.Equal(spared.Player.Definition.Defense.MaximumHull, spared.Player.Hull);
+        Assert.Equal(spared.Player.Definition.Defense.MaximumShield, spared.Player.Shield);
+        Assert.False(Torch.Blast!.HurtsOwner); // damageMode 2
+        Assert.True(Meson.Blast.HurtsOwner && Bomb.Blast!.HurtsOwner);
+    }
+
+    [Fact]
+    public void ThePlayersOwnDestructionByTheirBombIsNoKill()
+    {
+        var ship = new ShipDefinition { Defense = new ShipDefense { MaximumHull = 5, MaximumShield = 0 }, Reactor = new ShipReactor { MaximumEnergy = 1000 } };
+        var world = new WorldSimulation(TestWorld.Catalog(ship, sector: new SectorDefinition
+        {
+            PlayerSpawn = new SpawnDefinition { Heading = 0 }, Asteroids = [new AsteroidDefinition { Id = "rock", X = 60, Y = 0, Radius = 20 }],
+        }));
+        world.ApplyPlayerBomb(Bomb);
+        world.Tick(new ShipInput(0, 0, false, Bomb: true));
+        TestWorld.Tick(world, 30);
+        Assert.True(world.Player.IsDestroyed);
+        Assert.Equal(0, world.DestroyedTargets);
+        Assert.Empty(world.Kills);
+    }
+
+    [Fact]
+    public void TheBombFiresOnItsOwnKeyAndDelay_BesideTheGun()
+    {
+        var world = new WorldSimulation(TestWorld.Catalog(new ShipDefinition { Reactor = new ShipReactor { MaximumEnergy = 5000, EnergyRegenerationPerSecond = 0 } }));
+        world.Tick(new ShipInput(0, 0, false, Bomb: true));
+        Assert.Empty(world.Projectiles); // no projector fitted
+        world.ApplyPlayerBomb(Bomb);
+        for (var i = 0; i < 90; i++) world.Tick(new ShipInput(0, 0, true, Bomb: true));
+        Assert.Equal(1, world.Projectiles.Count(p => p.WeaponId == Bomb.Id)); // one every 1.5 s
+        Assert.Equal(8, world.Projectiles.Count(p => p.WeaponId == "plasma_cannon")); // one every 0.2 s
+        world.Tick(new ShipInput(0, 0, false, Bomb: true));
+        Assert.Equal(2, world.Projectiles.Count(p => p.WeaponId == Bomb.Id));
+        Assert.Equal(5000 - 2 * 350 - 8 * 6, world.Player.Energy);
+        world.ApplyPlayerBomb(null);
+        TestWorld.Tick(world, 100, new ShipInput(0, 0, false, Bomb: true));
+        Assert.Equal(10, world.ShotsFired);
+    }
+
+    [Fact]
+    public void ARecordingKeepsTheBombKey()
+    {
+        ShipInput[] inputs = [new(1, 0, true, Bomb: true), new(0, -1, false, Hyper: true), new(0, 0, false, true, true, true)];
+        Assert.Equal(inputs, SimulationRecording.FromBytes(new SimulationRecording(60, inputs, [], 0).ToBytes()).Inputs);
     }
 
     [Fact]

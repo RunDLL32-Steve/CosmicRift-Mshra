@@ -110,12 +110,12 @@ public sealed record StationUpgrade(string Id, string Name, long Price)
 }
 
 /// <summary>
-/// A gun a home store sells for the ship's one gun slot (RT-F033). Name, price, held category and hull rules are original. An owned
-/// gun is kept in the profile's upgrade set, like every other fitted item; <see cref="WeaponFitting"/> says which one a hull flies.
+/// A gun or bomb projector a home store sells for the ship's one slot of its kind (RT-F033). Name, price, held category and hull rules are original. An owned
+/// weapon is kept in the profile's upgrade set, like every other fitted item; <see cref="WeaponFitting"/> says which one a hull flies.
 /// </summary>
 public sealed record StationWeapon(string Id, string Name, long Price)
 {
-    /// <summary>Raw ITM f[20]; 5 is the gun slot, which holds one gun.</summary>
+    /// <summary>Raw ITM f[20]; 5 is the gun slot and 6 the bomb slot; each holds one weapon.</summary>
     public int HeldCategory { get; init; }
     /// <summary>The hulls that can carry it (ITM f[5] skill logic).</summary>
     public IReadOnlyList<string> Hulls { get; init; } = [];
@@ -144,7 +144,7 @@ public sealed class StationDefinition
     public IReadOnlyList<StationTrade> Trades { get; init; } = [];
     public IReadOnlyList<StationRepair> Repairs { get; init; } = [];
     public IReadOnlyList<StationUpgrade> Upgrades { get; init; } = [];
-    /// <summary>Guns sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
+    /// <summary>Guns and bomb projectors sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
     public IReadOnlyList<StationWeapon> Weapons { get; init; } = [];
     /// <summary>Hulls sold here; null (absent from the JSON) sells none.</summary>
     public IReadOnlyList<StationShip>? Ships { get; init; }

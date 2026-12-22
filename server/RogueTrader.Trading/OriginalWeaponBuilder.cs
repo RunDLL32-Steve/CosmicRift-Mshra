@@ -93,6 +93,8 @@ public static class OriginalWeaponBuilder
 
     /// <summary>ITM f[20] and CFG [HeldCategory] Limit5=1: the one gun slot (NWS row 33, "one weapon type per slot").</summary>
     public const int GunHeldCategory = 5;
+    /// <summary>ITM f[20] and CFG [HeldCategory] Limit6=1: the one bomb slot.</summary>
+    public const int BombHeldCategory = 6;
     private const int HeldCategoryField = 20;
     private const int SkillLogicField = 5;
 
@@ -101,28 +103,42 @@ public static class OriginalWeaponBuilder
     /// ship's own speed forward and live a positive time. That is five: Plasma, Meson, Bio and D-Cannon and the Fusion Torch. The
     /// ammunition guns need an ammunition slot first, and the meaning of the beams' inheritedSpeed -550 is open.
     /// </summary>
-    public static IReadOnlyList<OriginalItem> StoreGuns(OriginalItemCatalog items)
+    public static IReadOnlyList<OriginalItem> StoreGuns(OriginalItemCatalog items) => Sold(items, GunHeldCategory).ToList();
+
+    private static IEnumerable<OriginalItem> Sold(OriginalItemCatalog items, int heldCategory)
     {
         ArgumentNullException.ThrowIfNull(items);
         return items.Items.Where(i => OriginalProjectile.TryOf(i, out var p) && i.Buy.Value > 0
-            && i.Record.Int(HeldCategoryField).Value == GunHeldCategory
+            && i.Record.Int(HeldCategoryField).Value == heldCategory
             && i.Record.Int(WeaponChainFields.AmmoItem).Value == 0
-            && p!.InheritedSpeed.Value >= 0 && p.AliveTime.Value > 0).ToList();
+            && p!.InheritedSpeed.Value >= 0 && p.AliveTime.Value > 0);
     }
+
+    /// <summary>
+    /// The bomb projectors a store sells, in ITM order: projectile rows of the bomb slot with the same known rules as the guns, and
+    /// no wall bounces, child projectile or stopped recharge, fire or thrust. That leaves out the Reflex, BioShrapnel and BioPulse
+    /// Bombs, the Disruptor Projector, the Disabler and the X-Laser.
+    /// </summary>
+    public static IReadOnlyList<OriginalItem> StoreBombs(OriginalItemCatalog items) =>
+        Sold(items, BombHeldCategory).Where(i =>
+        {
+            var p = OriginalProjectile.Of(i);
+            return p.BounceCount.Value == 0 && p.ExplodeItem.Value == 0 && p.AntiRecharge.Value == 0 && p.AntiFire.Value == 0 && p.AntiThrust.Value == 0;
+        }).ToList();
 
     /// <summary>Every weapon with a derived definition file: the starting weapons, then the other store guns.</summary>
     public static IReadOnlyList<OriginalItem> AllWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items) =>
-        StartingWeapons(hulls, items).Concat(StoreGuns(items)).DistinctBy(i => i.Id).ToList();
+        StartingWeapons(hulls, items).Concat(StoreGuns(items)).Concat(StoreBombs(items)).DistinctBy(i => i.Id).ToList();
 
     /// <summary>
-    /// The store rows of <see cref="StoreGuns"/>. A plain number in the row's skill logic is an RPG hull licence, so it names the
+    /// The store rows of <see cref="StoreGuns"/>, then of <see cref="StoreBombs"/>. A plain number in the row's skill logic is an RPG hull licence, so it names the
     /// hull with that skill id; <c>%1</c> is "the flown vehicle's class is 1" (the emulator's <c>Assets.Skills.cs</c>), and every
     /// hull is class 0 (VEH f[8]).
     /// </summary>
     public static IReadOnlyList<StationWeapon> StationWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items)
     {
         ArgumentNullException.ThrowIfNull(hulls);
-        return StoreGuns(items).Select(item =>
+        return StoreGuns(items).Concat(StoreBombs(items)).Select(item =>
         {
             var raw = item.Record.Value(SkillLogicField);
             var logic = OriginalSkillLogic.Parse(raw);
@@ -135,10 +151,10 @@ public static class OriginalWeaponBuilder
             if (ids.Contains(asp) && !starts.Contains(asp)) ids.Add(OriginalShipBuilder.LegacyStarterHullId);
             return new StationWeapon(WeaponId(item), item.Name, item.Buy.Value)
             {
-                HeldCategory = GunHeldCategory,
+                HeldCategory = item.Record.Int(HeldCategoryField).Value,
                 Hulls = ids,
                 StartsOn = starts,
-                Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}) f[8]={item.Buy.Value}, f[20]={GunHeldCategory}, f[5]=\"{raw}\"",
+                Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}) f[8]={item.Buy.Value}, f[20]={item.Record.Int(HeldCategoryField).Value}, f[5]=\"{raw}\"",
             };
         }).ToList();
     }
@@ -153,8 +169,12 @@ public static class OriginalWeaponBuilder
     public static WeaponDefinition Definition(OriginalItem item, OriginalHullCatalog hulls, OriginalItemCatalog items) =>
         Weapon(item, blast: StartingWeapons(hulls, items).All(s => s.Id != item.Id));
 
-    private static WeaponBlast BlastOf(RawRecord r, int hullField) => new()
+    /// <summary>ITM f[116] damageMode 0: the emulator's <c>applyExplosionDamage</c> filters no one out; 2 spares the shooter's team.</summary>
+    private const int EveryoneDamageMode = 0;
+
+    private static WeaponBlast BlastOf(RawRecord r, int hullField, int damageMode) => new()
     {
+        HurtsOwner = damageMode == EveryoneDamageMode,
         HullRadius = r.Int(hullField - ItmDamageFields.RadiusBeforeInner).Value,
         HullOuter = OriginalEnergyScale.ItemEnergy(r.Int(hullField + ItmDamageFields.OuterAfterInner).Value),
         DrainRadius = r.Int(ItmDamageFields.EnergyDamageInner - ItmDamageFields.RadiusBeforeInner).Value,
@@ -188,7 +208,7 @@ public static class OriginalWeaponBuilder
             EnergyCost = OriginalEnergyScale.ItemEnergy(energyCost),
             LifetimeSeconds = OriginalShipPhysics.LifetimeSeconds(projectile),
             InheritsShipVelocity = Fixture.InheritsShipVelocity,
-            Blast = blast ? BlastOf(r, hullField) : null,
+            Blast = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
                 + $"f[{ItmDamageFields.EnergyCostTerrain0}] energy cost {energyCost}, f[{ItmProjectileFields.FireDelay}] fireDelay {projectile.FireDelay.Value} (10 ms units), "
                 + $"f[{ItmDamageFields.EnergyDamageInner}] drain {drain}, f[{hullField}] {DamageTypeOf(hullField)} hull damage {hullRaw}; energy amounts in thousandths (OriginalEnergyScale); "
@@ -207,11 +227,16 @@ public static class OriginalWeaponBuilder
             $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
             $"Inherits the ship's whole velocity (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille, unvalidated).",
             blast
-                ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). The firing ship is never hurt (NEW)."
+                ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). "
+                    + (projectile.DamageMode.Value == EveryoneDamageMode
+                        ? $"f[{ItmProjectileFields.DamageMode}] damageMode 0 has no target filter, so the blast hurts the firing ship too."
+                        : $"f[{ItmProjectileFields.DamageMode}] damageMode {projectile.DamageMode.Value} spares the firing ship.")
                 : "Drain and hull damage use the inner value at the point of impact (the radius and outer value are not applied).",
         ];
         if (blast && projectile.BounceCount.Value != 0)
             notes.Add($"The shot explodes on the first wall (f[{ItmProjectileFields.BounceCount}] bounceCount={projectile.BounceCount.Value} is not applied).");
+        if (projectile.AntiRotate.Value != 0)
+            notes.Add($"The {projectile.AntiRotate.Value * 10} ms stop to the struck ship's turning (f[{ItmProjectileFields.AntiRotate}]) is not applied: no ship it can hit steers yet.");
         return notes;
     }
 

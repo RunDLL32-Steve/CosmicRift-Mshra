@@ -76,6 +76,38 @@
       "definition": "original_fusion_torch.json"
     },
     {
+      "weaponId": "1026",
+      "definition": "original_plasma_bomb.json"
+    },
+    {
+      "weaponId": "1033",
+      "definition": "original_meson_bomb.json"
+    },
+    {
+      "weaponId": "1042",
+      "definition": "original_moltor_bomb.json"
+    },
+    {
+      "weaponId": "1000",
+      "definition": "original_tachyon_bomb.json"
+    },
+    {
+      "weaponId": "1075",
+      "definition": "original_tetron_bomb.json"
+    },
+    {
+      "weaponId": "1015",
+      "definition": "original_mega_moltor_bomb.json"
+    },
+    {
+      "weaponId": "1074",
+      "definition": "original_blackout_bomb.json"
+    },
+    {
+      "weaponId": "1081",
+      "definition": "original_fusion_bomb.json"
+    },
+    {
       "weaponId": "plasma_cannon",
       "definition": "plasma_cannon.json"
     }

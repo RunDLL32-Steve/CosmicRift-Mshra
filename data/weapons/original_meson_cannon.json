@@ -15,14 +15,15 @@
     "hullRadius": 60,
     "hullOuter": 3,
     "drainRadius": 60,
-    "drainOuter": 0
+    "drainOuter": 0,
+    "hurtsOwner": true
   },
   "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 12 (id 1084, 'Cannon'): f[36] energy cost 150000, f[54] fireDelay 30 (10 ms units), f[172] drain 350000, f[160] Energy hull damage 7000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 750 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
   "newValues": [
     "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
     "Projectile radius 3 (f[108] proximityRadius=30; meaning open).",
     "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
-    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). The firing ship is never hurt (NEW).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
     "The shot explodes on the first wall (f[104] bounceCount=1 is not applied)."
   ]
 }

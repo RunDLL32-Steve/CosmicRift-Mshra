@@ -96,8 +96,8 @@ public sealed partial class WorldSimulation
             // A terrain's EnergyRate adds to the hull's recharge: Rogue's safe zones drain 200 energy a second (RT-F065).
             var terrainRate = Map?.RuleAt(Player.Position).EnergyPerSecond ?? 0;
             Player.Energy = Math.Clamp(Player.Energy + (recharge + terrainRate) * TickDuration, 0, Player.Definition.Reactor.MaximumEnergy);
-            if (input.Fire)
-                TryFire();
+            if (input.Fire && TryFire(Player.Weapon, Player.NextFireTick) is { } nextShot) Player.NextFireTick = nextShot;
+            if (input.Bomb && Player.Bomb is { } bomb && TryFire(bomb, Player.NextBombTick) is { } nextBomb) Player.NextBombTick = nextBomb;
         }
         MoveProjectiles();
     }
@@ -174,6 +174,9 @@ public sealed partial class WorldSimulation
         ArgumentNullException.ThrowIfNull(weapon);
         Player.Weapon = weapon;
     }
+
+    /// <summary>Fits a bomb projector to the player's ship in place, or takes it off (null).</summary>
+    public void ApplyPlayerBomb(WeaponDefinition? bomb) => Player.Bomb = bomb;
 
     // NEW practice-range rule: the whole group comes back together, at its configured positions, as the next wave.
     private void RespawnTargets()
@@ -309,25 +312,25 @@ public sealed partial class WorldSimulation
         }
     }
 
-    private void TryFire()
+    /// <summary>Fires <paramref name="weapon"/> and returns the first tick it may fire again; null when it does not fire.</summary>
+    private long? TryFire(WeaponDefinition weapon, long readyTick)
     {
-        var weapon = Player.Weapon;
-        if (TickNumber < Player.NextFireTick || Player.Energy < weapon.EnergyCost)
-            return;
+        if (TickNumber < readyTick || Player.Energy < weapon.EnergyCost)
+            return null;
         if (IsSafe(Player))
         {
             ShotsRefusedInSafeZone++;
-            return;
+            return null;
         }
         Player.Energy -= weapon.EnergyCost;
-        Player.NextFireTick = TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
         var direction = Direction(Player.Heading);
         var position = Player.Position + direction * (Player.Radius + weapon.ProjectileRadius + 1);
         var velocity = direction * weapon.MuzzleVelocity;
         if (weapon.InheritsShipVelocity)
             velocity += Player.Velocity;
-        _projectiles.Add(new ProjectileState(++_nextProjectileId, Player, position, velocity));
+        _projectiles.Add(new ProjectileState(++_nextProjectileId, Player, weapon, position, velocity));
         ShotsFired++;
+        return TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
     }
 
     private void MoveProjectiles()
@@ -379,14 +382,15 @@ public sealed partial class WorldSimulation
 
     /// <summary>
     /// The blast of a shot that hit something, on every ship it did not strike. The falloff is the emulator's; like it, walls do
-    /// not shield a ship. The firing ship is never hurt, and neither is a ship in a safe zone. A shot whose lifetime runs out
+    /// not shield a ship, and a weapon with no target filter hurts the ship that fired it too. A ship in a safe zone is never hurt. A shot whose lifetime runs out
     /// vanishes without a blast (NWS row 421: the Fusion Torch "no longer explodes at the end of it's lifetime").
     /// </summary>
     private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck)
     {
-        foreach (var target in Targets)
+        foreach (var target in Targets.Append(Player))
         {
-            if (ReferenceEquals(target, struck) || target.IsDestroyed || target.Id == projectile.OwnerShipId || IsSafe(target)) continue;
+            if (ReferenceEquals(target, struck) || target.IsDestroyed || IsSafe(target)) continue;
+            if (target.Id == projectile.OwnerShipId && !blast.HurtsOwner) continue;
             var distance = MathF.Max(0, Vector2.Distance(projectile.Position, target.Position) - target.Radius);
             if (distance > blast.Reach) continue;
             var damage = WeaponBlast.At(distance, blast.HullRadius, projectile.Damage, blast.HullOuter);
@@ -419,6 +423,7 @@ public sealed partial class WorldSimulation
         if (target.IsDestroyed)
         {
             target.DestroyedByShipId = projectile.OwnerShipId;
+            if (ReferenceEquals(target, Player)) return; // the player's own loss is no target kill
             DestroyedTargets++;
             _kills.Add(new TargetKill(target.Id, projectile.OwnerShipId, TickNumber, TargetWave));
             if (TargetRespawnDelayTicks > 0 && Targets.All(t => t.IsDestroyed)) TargetRespawnTick = TickNumber + TargetRespawnDelayTicks;

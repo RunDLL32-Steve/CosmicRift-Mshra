@@ -11,6 +11,7 @@ namespace RogueTrader.UnitTests.Trading;
 public sealed class WeaponStoreTests
 {
     private const string Plasma = "1004", Bio = "1036", DCannon = "1041", Meson = "1084", Torch = "1085";
+    private const string PlasmaBomb = "1026", MesonBomb = "1033", FusionBomb = "1081", BlackoutBomb = "1074";
     private const string Asp = "2002", Excelsior = "2011", Skithist = "2001", RakKir = "2005", Legacy = "starter_interceptor";
 
     private static string Data(params string[] path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "data", .. path]));
@@ -21,8 +22,14 @@ public sealed class WeaponStoreTests
     {
         var station = Station();
         Assert.Equal(new[] { (Plasma, "Plasma Cannon", 2000L), (Meson, "Meson Cannon", 9000L), (Bio, "Bio Cannon", 2000L), (DCannon, "D-Cannon", 5000L), (Torch, "Fusion Torch", 5500L) },
-            station.Weapons.Select(w => (w.Id, w.Name, w.Price)));
-        Assert.All(station.Weapons, w => Assert.Equal(5, w.HeldCategory));
+            station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot).Select(w => (w.Id, w.Name, w.Price)));
+        Assert.Equal(new[]
+            {
+                (PlasmaBomb, "Plasma Bomb", 5000L), (MesonBomb, "Meson Bomb", 6000L), ("1042", "Moltor Bomb", 5500L), ("1000", "Tachyon Bomb", 6000L),
+                ("1075", "Tetron Bomb", 7500L), ("1015", "Mega Moltor Bomb", 7500L), (BlackoutBomb, "Blackout Bomb", 8500L), (FusionBomb, "Fusion Bomb", 6500L),
+            },
+            station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot).Select(w => (w.Id, w.Name, w.Price)));
+        Assert.Equal(13, station.Weapons.Count);
         var roster = ShipRoster.FromJson(Data("ships", "roster.json"));
         foreach (var weapon in station.Weapons)
             Assert.Equal(weapon.Id, GameCatalog.WeaponFromJson(Data("weapons", roster.Weapons.Single(w => w.WeaponId == weapon.Id).Definition)).Id);
@@ -37,6 +44,9 @@ public sealed class WeaponStoreTests
         // Mass drivers and the Moltor Cannon need ammunition; the beams' inheritedSpeed is -550.
         var names = OriginalWeaponBuilder.StoreGuns(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
         Assert.Equal(new[] { "Plasma Cannon", "Meson Cannon", "Bio Cannon", "D-Cannon", "Fusion Torch" }, names);
+        // Reflex bounces, BioShrapnel splits, and BioPulse, the Disruptor and the Disabler stop a ship's systems.
+        var bombs = OriginalWeaponBuilder.StoreBombs(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
+        Assert.Equal(new[] { "Plasma Bomb", "Meson Bomb", "Moltor Bomb", "Tachyon Bomb", "Tetron Bomb", "Mega Moltor Bomb", "Blackout Bomb", "Fusion Bomb" }, bombs);
     }
 
     [Theory]
@@ -53,7 +63,16 @@ public sealed class WeaponStoreTests
     [InlineData(Legacy, "", null)]
     [InlineData(Legacy, Meson, Meson)]
     public void TheHighestPricedGunTheHullCanCarryIsFitted(string hull, string owned, string? expected) =>
-        Assert.Equal(expected, WeaponFitting.Fitted(Station(), hull, owned.Split(',', StringSplitOptions.RemoveEmptyEntries))?.Id);
+        Assert.Equal(expected, WeaponFitting.Fitted(Station(), hull, owned.Split(',', StringSplitOptions.RemoveEmptyEntries), WeaponFitting.GunSlot)?.Id);
+
+    [Theory]
+    [InlineData(Asp, "", null)]                  // no hull starts with a bomb
+    [InlineData(Asp, Meson, null)]               // a gun never fills the bomb slot
+    [InlineData(Asp, PlasmaBomb + "," + Meson, PlasmaBomb)]
+    [InlineData(Asp, PlasmaBomb + "," + BlackoutBomb, BlackoutBomb)]
+    [InlineData(RakKir, FusionBomb + "," + BlackoutBomb, FusionBomb)] // the Blackout Bomb leaves the Rak'Kir out
+    public void TheBombSlotIsSeparateFromTheGunSlot(string hull, string owned, string? expected) =>
+        Assert.Equal(expected, WeaponFitting.Fitted(Station(), hull, owned.Split(',', StringSplitOptions.RemoveEmptyEntries), WeaponFitting.BombSlot)?.Id);
 
     [Fact]
     public async Task BuyingAGun_ChargesOnceFitsItAndSurvivesAReload()
@@ -63,9 +82,9 @@ public sealed class WeaponStoreTests
         using (var repo = FileProfileRepository.Open(dir.Path, new PersistenceOptions(), ProfileSchemaMigrations.BuiltIn))
         {
             var session = await OpenAsync(repo, station, Excelsior, 20_000);
-            Assert.Equal(Plasma, session.FittedWeapon!.Id);
+            Assert.Equal(Plasma, session.FittedWeapon(WeaponFitting.GunSlot)!.Id);
             Assert.Equal(TransactionStatus.Applied, (await session.BuyUpgradeAsync(Torch, station.X, station.Y)).Status);
-            Assert.Equal(Torch, session.FittedWeapon!.Id);
+            Assert.Equal(Torch, session.FittedWeapon(WeaponFitting.GunSlot)!.Id);
             Assert.Equal(TransactionStatus.Applied, (await session.BuyUpgradeAsync(Meson, station.X, station.Y)).Status);
             Assert.Equal(20_000 - 5500 - 9000, session.Profile!.Wallet);
             Assert.Equal(RejectionReason.UpgradeAlreadyOwned, (await session.BuyUpgradeAsync(Meson, station.X, station.Y)).Reason);
@@ -75,7 +94,7 @@ public sealed class WeaponStoreTests
         {
             var session = new StationProfileSession(repo, station, Excelsior, TestCargo.Capacity);
             Assert.True((await session.OpenOrCreateAsync("gunner")).Succeeded);
-            Assert.Equal(Meson, session.FittedWeapon!.Id);
+            Assert.Equal(Meson, session.FittedWeapon(WeaponFitting.GunSlot)!.Id);
         }
     }
 

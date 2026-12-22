@@ -573,8 +573,11 @@ public partial class GameClient : Node2D
         var catalog = new GameCatalog(
             UpgradeEffects.Apply(_catalog.Ship, _stationDefinition, _session?.Profile?.Upgrades ?? Enumerable.Empty<string>()),
             _catalog.Weapon, _catalog.Sector);
-        return _session?.FittedWeapon is { } gun && gun.Id != catalog.Weapon.Id ? catalog.WithWeapon(_weapons[gun.Id]) : catalog;
+        return _session?.FittedWeapon(WeaponFitting.GunSlot) is { } gun && gun.Id != catalog.Weapon.Id ? catalog.WithWeapon(_weapons[gun.Id]) : catalog;
     }
+
+    /// <summary>The bomb projector the profile has fitted to this hull, or null.</summary>
+    private WeaponDefinition? FittedBomb() => _session?.FittedWeapon(WeaponFitting.BombSlot) is { } bomb ? _weapons[bomb.Id] : null;
 
     /// <summary>Tells the player when cargo collected in a sector could not be saved before that sector instance ended.</summary>
     private void WarnLostPickups(IReadOnlyList<CargoPickup> lost, string why)
@@ -676,6 +679,7 @@ public partial class GameClient : Node2D
         // The hold is the saved inventory plus the pickups still owed to the profile.
         var hold = _pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()), _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId));
         var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map) { PilotId = LocalProfileId, PilotOrigin = LocalInstallOrigin };
+        world.ApplyPlayerBomb(FittedBomb());
         if (sector is not null && !world.RestoreSector(sector))
             Notice("The saved sector belongs to another sector and was not used.", warning: true);
         // Real time keeps running toward a pending target respawn while nobody is in the sector (owner rule, Nov 1 2026).
@@ -699,6 +703,7 @@ public partial class GameClient : Node2D
         _playCatalog = EffectiveCatalog();
         _world.ApplyPlayerDefinition(_playCatalog.Ship);
         _world.ApplyPlayerWeapon(_playCatalog.Weapon);
+        _world.ApplyPlayerBomb(FittedBomb());
     }
 
     /// <summary>The saved sector, or null (with a notice when it was unreadable) when the sector must start afresh.</summary>
@@ -1095,8 +1100,8 @@ public partial class GameClient : Node2D
     private string? BlockedUpgradeText(string upgradeId) => _session?.UpgradeRefusal(upgradeId) switch
     {
         RejectionReason.UpgradeHasNoEffect => "no effect yet",
-        RejectionReason.UpgradeSlotHeld => $"slot held by {(_stationDefinition.Weapons.Any(w => w.Id == upgradeId)
-            ? _session!.FittedWeapon?.Name : _session!.SlotHolder(upgradeId)?.Name) ?? "an installed upgrade"}",
+        RejectionReason.UpgradeSlotHeld => $"slot held by {(_stationDefinition.Weapons.FirstOrDefault(w => w.Id == upgradeId) is { } weapon
+            ? _session!.FittedWeapon(weapon.HeldCategory)?.Name : _session!.SlotHolder(upgradeId)?.Name) ?? "an installed upgrade"}",
         RejectionReason.WeaponNotForHull => $"not for the {_catalog.Ship.Name}",
         _ => null,
     };
@@ -1111,7 +1116,7 @@ public partial class GameClient : Node2D
         RejectionReason.NotForSale => "not traded here.",
         RejectionReason.UpgradeHasNoEffect => "this upgrade has no effect yet; nothing was charged.",
         RejectionReason.UpgradeSlotHeld => "an installed upgrade already holds that slot; nothing was charged.",
-        RejectionReason.WeaponNotForHull => "the ship you are flying cannot carry that gun; nothing was charged.",
+        RejectionReason.WeaponNotForHull => "the ship you are flying cannot carry that weapon; nothing was charged.",
         RejectionReason.ShipAlreadyOwned => "you already own that hull.",
         RejectionReason.ShipRequirementNotMet => "you need a hull of the same race first.",
         RejectionReason.NothingToRepair => "the hull is already at maximum (or the ship is destroyed); nothing was charged.",
@@ -1128,7 +1133,7 @@ public partial class GameClient : Node2D
             $"{_profileStatus}\nSave folder: {_profileRoot}");
         if (rebuildStation && _stationVisible && profile is not null)
             _stationScreen.Refresh(profile, _world.Cargo.TotalWeight, _world.Cargo.Capacity, _world.Player.Hull, _playCatalog.Ship.Defense.MaximumHull,
-                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey, _playCatalog.Weapon.Id, id => _weapons[id]);
+                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey, [_playCatalog.Weapon.Id, _world.Player.Bomb?.Id ?? ""], id => _weapons[id]);
     }
 
     /// <summary>The local services do file I/O without capturing a context, so blocking here cannot deadlock the main thread.</summary>

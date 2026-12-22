@@ -1,11 +1,11 @@
 # Changelog
 
-## Home stores sell original guns — December 22, 2026
+## Home stores sell original guns and energy bombs — December 22, 2026
 
--   Every home store has a Weapons page with five original guns at their original prices: Plasma Cannon 2,000, Bio Cannon 2,000, D-Cannon 5,000, Fusion Torch 5,500 and Meson Cannon 9,000 (`ITM/Rogue_mp.itm` rows 1, 50, 55, 175 and 12). Until now every ship could only fire the cannon it started with.
--   A ship has one gun slot. The original hull rules decide who can carry what: any hull takes the Meson Cannon, six take the Fusion Torch, and the Bio and D-Cannon stay with their races. NEW: the highest-priced gun you own that the ship can carry is fitted, guns are kept when the ship is destroyed, and a gun that would not be fitted is refused without charge.
--   Meson Cannon and Fusion Torch shots explode where they hit and hurt ships close by, with less damage farther out (radius 60 and 16, falloff RECONSTRUCTED from the emulator). The ship that fired is never hurt.
--   Not sold yet: guns that need ammunition, and the beam weapons, whose negative inherited speed is undecoded. No parity box is ticked.
+-   Every home store has a Weapons page with 13 original weapons at their original prices. Until now every ship could only fire the cannon it started with. Guns: Plasma Cannon 2,000, Bio Cannon 2,000, D-Cannon 5,000, Fusion Torch 5,500 and Meson Cannon 9,000. Bombs: Plasma 5,000, Moltor 5,500, Meson and Tachyon 6,000, Fusion 6,500, Tetron and Mega Moltor 7,500 and Blackout 8,500.
+-   A ship has one gun slot and one bomb slot, and the original hull rules decide who can carry what. Space fires the gun and B fires the bomb (NEW key, rebindable). NEW: in each slot the highest-priced weapon you own that the ship can carry is fitted, weapons are kept when the ship is destroyed, and one that would not be fitted is refused without charge.
+-   Meson Cannon, Fusion Torch and bomb shots explode where they hit and hurt ships close by, with less damage farther out (radius 16 to 150, falloff RECONSTRUCTED from the emulator). The blast of a bomb or a Meson Cannon also hurts your own ship if you are too close.
+-   Not sold yet: weapons that need ammunition, bounce, split or stop a ship's systems, and the beam weapons, whose negative inherited speed is undecoded. No parity box is ticked.
 
 ## The hangar keeps working after a failed save — November 16, 2026
 

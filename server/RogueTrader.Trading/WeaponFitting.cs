@@ -1,21 +1,26 @@
 namespace RogueTrader.Trading;
 
 /// <summary>
-/// Which gun a hull flies (RT-F033: one gun slot, CFG [HeldCategory] Limit5=1). A pilot owns guns the way they own upgrades, and the
-/// NEW rule is the same one: the highest-priced gun the pilot owns and the hull can carry is fitted, and the gun the hull comes with
+/// Which weapon a hull flies in its gun slot and its bomb slot (RT-F033: CFG [HeldCategory] Limit5=1 and Limit6=1). A pilot owns weapons the way they own upgrades, and the
+/// NEW rule is the same one: in each slot the highest-priced weapon the pilot owns and the hull can carry is fitted, and the gun the hull comes with
 /// counts as owned. On a tie the hull's own gun stays.
 /// </summary>
 public static class WeaponFitting
 {
-    /// <summary>The fitted gun, or null when the hull flies a starting gun no store sells (the legacy Interceptor's).</summary>
-    public static StationWeapon? Fitted(StationDefinition station, string hullId, IEnumerable<string> owned)
+    public const int GunSlot = 5, BombSlot = 6;
+
+    /// <summary>
+    /// The weapon in <paramref name="slot"/>; null when the slot is empty or holds a starting gun no store sells (the legacy
+    /// Interceptor's).
+    /// </summary>
+    public static StationWeapon? Fitted(StationDefinition station, string hullId, IEnumerable<string> owned, int slot)
     {
         ArgumentNullException.ThrowIfNull(station);
         ArgumentNullException.ThrowIfNull(hullId);
         ArgumentNullException.ThrowIfNull(owned);
         var set = owned.ToHashSet(StringComparer.Ordinal);
         return station.Weapons
-            .Where(w => w.Hulls.Contains(hullId) && (set.Contains(w.Id) || w.StartsOn.Contains(hullId)))
+            .Where(w => w.HeldCategory == slot && w.Hulls.Contains(hullId) && (set.Contains(w.Id) || w.StartsOn.Contains(hullId)))
             .OrderByDescending(w => w.Price).ThenByDescending(w => w.StartsOn.Contains(hullId)).ThenBy(w => w.Id, StringComparer.Ordinal)
             .FirstOrDefault();
     }

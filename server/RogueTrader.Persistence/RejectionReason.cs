@@ -23,6 +23,6 @@ public enum RejectionReason
     ShipNotActive,
     /// <summary>The hull can only be bought by a player who already owns one of the hulls it requires (original same-race rule).</summary>
     ShipRequirementNotMet,
-    /// <summary>Refused by the station session: the ship being flown cannot carry that gun (original skill logic).</summary>
+    /// <summary>Refused by the station session: the ship being flown cannot carry that weapon (original skill logic).</summary>
     WeaponNotForHull,
 }

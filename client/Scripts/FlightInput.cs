@@ -14,6 +14,7 @@ public static class FlightInput
         new("flight_left", "Rotate left", [Key.A, Key.Left]),
         new("flight_right", "Rotate right", [Key.D, Key.Right]),
         new("flight_fire", "Primary weapon", [Key.Space]),
+        new("flight_bomb", "Fire bomb", [Key.B]), // NEW key: no original binding for the bomb slot is known
         // Original Shift+thrust "hyper thrust" (RT archived keys.txt names the action; Shift is the generic Infantry modifier).
         new("flight_hyper", "Boost (hold with thrust)", [Key.Shift]),
         new("flight_pause", "Pause / controls", [Key.Escape]),
@@ -45,7 +46,8 @@ public static class FlightInput
         Input.GetAxis("flight_reverse", "flight_forward"),
         Input.GetAxis("flight_left", "flight_right"),
         Input.IsActionPressed("flight_fire"),
-        Hyper: Input.IsActionPressed("flight_hyper"));
+        Hyper: Input.IsActionPressed("flight_hyper"),
+        Bomb: Input.IsActionPressed("flight_bomb"));
 
     /// <summary>True when <paramref name="key"/> is bound to any action in <see cref="Bindings"/>.</summary>
     public static bool IsBound(Key key) => Bindings.Any(binding =>

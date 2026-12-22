@@ -12,8 +12,12 @@ public readonly record struct StateCheckpoint(long Tick, ulong Hash);
 /// </summary>
 public sealed class SimulationRecording
 {
-    /// <summary>Version 3 adds the Shift boost as bit 1 of the input flag byte. Version 2 recordings (mine flag 0 or 1) still read.</summary>
-    public const int FormatVersion = 3;
+    /// <summary>
+    /// Version 5 adds firing a bomb as bit 3 of the input flag byte; version 3 added the Shift boost as bit 1. Version 2 (mine flag
+    /// 0 or 1) and version 3 recordings still read. Version 4 and bit 2 are reserved for laying space mines (PR #139).
+    /// </summary>
+    public const int FormatVersion = 5;
+    private const int BoostFormatVersion = 3;
     private const int PreviousFormatVersion = 2;
     // NEW/provisional: default digest cadence of once per simulated second; no original value exists.
     public const int DefaultCheckpointInterval = WorldSimulation.TickRate;
@@ -55,8 +59,8 @@ public sealed class SimulationRecording
                 writer.Write(input.Thrust);
                 writer.Write(input.Turn);
                 writer.Write(input.Fire ? (byte)1 : (byte)0);
-                // Flag byte: bit 0 mine, bit 1 Shift boost (version 3).
-                writer.Write((byte)((input.Mine ? 1 : 0) | (input.Hyper ? 2 : 0)));
+                // Flag byte: bit 0 mine, bit 1 Shift boost (version 3), bit 3 bomb (version 5).
+                writer.Write((byte)((input.Mine ? 1 : 0) | (input.Hyper ? 2 : 0) | (input.Bomb ? 8 : 0)));
             }
             writer.Write(Checkpoints.Count);
             foreach (var checkpoint in Checkpoints)
@@ -69,7 +73,7 @@ public sealed class SimulationRecording
         return stream.ToArray();
     }
 
-    /// <exception cref="InvalidDataException">The bytes are truncated, oversized or not a version-2 or version-3 recording.</exception>
+    /// <exception cref="InvalidDataException">The bytes are truncated, oversized or not a version-2, version-3 or version-5 recording.</exception>
     public static SimulationRecording FromBytes(ReadOnlySpan<byte> bytes)
     {
         using var stream = new MemoryStream(bytes.ToArray(), writable: false);
@@ -79,9 +83,9 @@ public sealed class SimulationRecording
             if (!reader.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic))
                 throw new InvalidDataException("Not a simulation recording.");
             var version = reader.ReadUInt16();
-            if (version is not (FormatVersion or PreviousFormatVersion))
+            if (version is not (FormatVersion or BoostFormatVersion or PreviousFormatVersion))
                 throw new InvalidDataException("Unsupported recording version.");
-            var maxFlags = version == FormatVersion ? 3 : 1;
+            var knownFlags = version switch { FormatVersion => 11, BoostFormatVersion => 3, _ => 1 };
             if (reader.ReadUInt16() != WorldSimulation.TickRate)
                 throw new InvalidDataException("Recording tick rate differs from the simulation tick rate.");
             var interval = reader.ReadInt32();
@@ -98,8 +102,8 @@ public sealed class SimulationRecording
                 if (fire > 1)
                     throw new InvalidDataException("Invalid fire flag.");
                 var mine = reader.ReadByte();
-                if (mine > maxFlags) throw new InvalidDataException("Invalid mine flag.");
-                inputs[index] = new ShipInput(thrust, turn, fire == 1, (mine & 1) != 0, (mine & 2) != 0);
+                if ((mine & ~knownFlags) != 0) throw new InvalidDataException("Invalid mine flag.");
+                inputs[index] = new ShipInput(thrust, turn, fire == 1, (mine & 1) != 0, (mine & 2) != 0, (mine & 8) != 0);
             }
             var checkpointCount = reader.ReadInt32();
             RequireRemaining(stream, checkpointCount, CheckpointBytes);

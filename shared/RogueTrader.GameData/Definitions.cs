@@ -219,6 +219,8 @@ public sealed record WeaponBlast
     public float DrainRadius { get; init; }
     /// <summary>Shield drain at <see cref="DrainRadius"/>.</summary>
     public float DrainOuter { get; init; }
+    /// <summary>Whether the blast also hurts the ship that fired (ITM damageMode 0, no target filter); mode 2 is enemies only.</summary>
+    public bool HurtsOwner { get; init; }
 
     /// <summary>The farthest distance from a ship's edge at which the blast does anything.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public float Reach => MathF.Max(HullRadius, DrainRadius);

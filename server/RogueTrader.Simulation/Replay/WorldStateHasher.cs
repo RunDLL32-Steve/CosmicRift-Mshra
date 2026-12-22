@@ -92,6 +92,7 @@ public static class WorldStateHasher
         hash = Add(hash, ship.Shield);
         hash = Add(hash, ship.Energy);
         hash = Add(hash, ship.NextFireTick);
+        if (ship.NextBombTick != 0) hash = Add(hash, ship.NextBombTick); // digests of worlds without bombs are unchanged
         hash = Add(hash, ship.LastDamagedByShipId);
         hash = Add(hash, ship.DestroyedByShipId);
         return Add(hash, ship.LastDamageWeaponId);

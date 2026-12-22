@@ -8,6 +8,8 @@ public sealed class ShipState
     public string Id { get; }
     public ShipDefinition Definition { get; internal set; }
     public WeaponDefinition Weapon { get; internal set; }
+    /// <summary>The bomb projector in the ship's bomb slot; null when it carries none.</summary>
+    public WeaponDefinition? Bomb { get; internal set; }
     public Vector2 Position { get; internal set; }
     public Vector2 Velocity { get; internal set; }
     public float Heading { get; internal set; }
@@ -27,6 +29,8 @@ public sealed class ShipState
     public string? DestroyedByShipId { get; internal set; }
     public string? LastDamageWeaponId { get; internal set; }
     internal long NextFireTick { get; set; }
+    /// <summary>The bomb projector waits out its own delay, apart from the gun's.</summary>
+    internal long NextBombTick { get; set; }
 
     /// <summary>Back to full hull, shield and energy with no damage history (target group respawn).</summary>
     internal void Revive(Vector2 position, float heading)
@@ -92,19 +96,19 @@ public sealed class ProjectileState
     public int AgeTicks { get; internal set; }
     public int LifetimeTicks { get; }
 
-    internal ProjectileState(long id, ShipState owner, Vector2 position, Vector2 velocity)
+    internal ProjectileState(long id, ShipState owner, WeaponDefinition weapon, Vector2 position, Vector2 velocity)
     {
         Id = id;
         OwnerShipId = owner.Id;
-        WeaponId = owner.Weapon.Id;
+        WeaponId = weapon.Id;
         Position = position;
         Velocity = velocity;
-        Radius = owner.Weapon.ProjectileRadius;
-        Damage = owner.Weapon.Damage;
-        ShieldDrain = owner.Weapon.ShieldDrain;
-        DamageType = owner.Weapon.DamageType;
-        Blast = owner.Weapon.Blast;
-        LifetimeTicks = Math.Max(1, (int)MathF.Ceiling(owner.Weapon.LifetimeSeconds * WorldSimulation.TickRate));
+        Radius = weapon.ProjectileRadius;
+        Damage = weapon.Damage;
+        ShieldDrain = weapon.ShieldDrain;
+        DamageType = weapon.DamageType;
+        Blast = weapon.Blast;
+        LifetimeTicks = Math.Max(1, (int)MathF.Ceiling(weapon.LifetimeSeconds * WorldSimulation.TickRate));
     }
 }
 

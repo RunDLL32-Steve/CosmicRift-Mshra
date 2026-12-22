@@ -148,11 +148,11 @@ public partial class StationScreen : CanvasLayer
     /// <summary>Rebuilds every row from the authoritative profile, the ship's hull and the active upgrade set.</summary>
     /// <param name="blockedUpgrade">Why an unowned upgrade cannot become active (null when it can); such rows are disabled.</param>
     /// <param name="canFly">Whether this build can fly a hull (the Hangar disables the others).</param>
-    /// <param name="fittedWeapon">The id of the gun the ship flies with.</param>
-    /// <param name="weapon">The definition of a gun the stores sell.</param>
+    /// <param name="fittedWeapons">The ids of the gun and the bomb projector the ship flies with.</param>
+    /// <param name="weapon">The definition of a weapon the stores sell.</param>
     public void Refresh(PlayerProfile profile, long cargoWeight, long cargoCapacity, float hull, float maximumHull, IReadOnlySet<string> activeUpgrades,
         Func<string, string?> blockedUpgrade, Func<string, bool> canFly,
-        string fittedWeapon, Func<string, WeaponDefinition> weapon)
+        IReadOnlyCollection<string> fittedWeapons, Func<string, WeaponDefinition> weapon)
     {
         _credits.Text = $"CREDITS  {profile.Wallet:N0}";
         _cargo.Text = $"CARGO  {cargoWeight:N0} / {cargoCapacity:N0}";
@@ -224,11 +224,15 @@ public partial class StationScreen : CanvasLayer
         }
 
         Clear(_weapons);
-        _weapons.AddChild(FlightHud.Label("Original guns and prices. A ship has one gun slot: the highest-priced gun you own that the ship can carry is fitted.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one gun slot and one bomb slot: the highest-priced one you own that fits is used.", 12, FlightHud.Muted));
+        var slot = 0;
         foreach (var gun in _station.Weapons)
         {
+            if (gun.HeldCategory != slot)
+                _weapons.AddChild(FlightHud.Label(gun.HeldCategory == WeaponFitting.BombSlot ? $"BOMBS  /  {FlightInput.Display("flight_bomb")} TO FIRE" : "GUNS", 11, FlightHud.Teal));
+            slot = gun.HeldCategory;
             var stats = weapon(gun.Id);
-            var fitted = gun.Id == fittedWeapon;
+            var fitted = fittedWeapons.Contains(gun.Id);
             var owned = profile.Upgrades.Contains(gun.Id);
             var blocked = owned || fitted ? null : blockedUpgrade(gun.Id);
             var button = ActionButton(fitted ? "FITTED" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
@@ -236,9 +240,9 @@ public partial class StationScreen : CanvasLayer
             button.TooltipText = blocked ?? "";
             var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s", 250);
             summary.TooltipText = $"{stats.DamageType} hull damage. Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
-                + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge." : "");
+                + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
             summary.MouseFilter = Control.MouseFilterEnum.Pass;
-            _weapons.AddChild(Row(Cell(gun.Name, 130), Cell($"{gun.Price:N0} cr", 80), summary, button));
+            _weapons.AddChild(Row(Cell(gun.Name, 140), Cell($"{gun.Price:N0} cr", 80), summary, button));
             if (blocked is not null) _weapons.AddChild(FlightHud.Label($"    {blocked}", 11, FlightHud.Muted));
         }
 
