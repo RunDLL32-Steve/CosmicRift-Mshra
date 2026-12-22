@@ -121,6 +121,33 @@ public sealed class SectorPersistenceTests
         Assert.Equal(flying.CaptureSector().MineralRandomState, docked.CaptureSector().MineralRandomState);
     }
 
+    [Theory]
+    [InlineData(18_000)]
+    [InlineData(100_000)]
+    public void ThreeHoursAway_GiveTheSameMinerals_HoweverTheyAreSplit(int part)
+    {
+        // Review of #136 and #146: the shipped field on the shipped map, 3 hours in one call and in many.
+        const int away = 3 * 60 * 60 * WorldSimulation.TickRate;
+        WorldSimulation Shipped()
+        {
+            var world = new WorldSimulation(TestWorld.RogueCatalog(), LoadStation().CreateCargoCatalog(TestCargo.Capacity),
+                minerals: LoadMinerals(), map: TestWorld.RogueMap);
+            world.Tick(default);
+            return world;
+        }
+        var whole = Shipped();
+        var split = Shipped();
+        whole.ElapseWithoutTicking(away);
+        for (var left = away; left > 0; left -= part) split.ElapseWithoutTicking(Math.Min(part, left));
+
+        var expected = whole.CaptureSector();
+        var actual = split.CaptureSector();
+        Assert.NotEmpty(expected.Piles);
+        Assert.Equal(expected.Piles, actual.Piles);
+        Assert.Equal(expected.MineralSpawns, actual.MineralSpawns);
+        Assert.Equal(expected.MineralRandomState, actual.MineralRandomState);
+    }
+
     [Fact]
     public void ALongAbsence_RefillsEachSpawnOnlyToItsLimit()
     {

@@ -65,6 +65,9 @@ public partial class WorldView : Node2D
     private static readonly Color EnemySatellite = new("ff4a3d");
     /// <summary>NEW colour of the Null structures (RT-F059), which belong to no team.</summary>
     private static readonly Color NullStructure = new("c15bff");
+    private static readonly Color MoldColor = new("9be24f");
+    /// <summary>VEH ids of the Solar Mold and the Mold Spore.</summary>
+    private const string SolarMoldId = "409", MoldSporeId = "414";
     private static readonly Color MineColor = new("ff6f91");
     private int _detonationsSeen;
 
@@ -381,6 +384,11 @@ public partial class WorldView : Node2D
     private void DrawSatellite(DefenseSatelliteState satellite, DefenseSatelliteDefinition definition)
     {
         var position = ToGodot(satellite.Position);
+        if (definition.VehicleId is SolarMoldId or MoldSporeId)
+        {
+            DrawMold(satellite, definition, position);
+            return;
+        }
         var friendly = !satellite.HostileToAll && _world!.PlayerTeam is { } team && team == satellite.Team;
         var color = satellite.HostileToAll ? NullStructure : friendly ? FriendlySatellite : EnemySatellite;
         var radius = definition.Radius;
@@ -398,7 +406,30 @@ public partial class WorldView : Node2D
         DrawLine(position, position + aim * radius * 0.55f, new Color("c9d6df"), 3, true);
         DrawCircle(position, radius * 0.22f, new Color("4d5c68"));
         DrawCircle(position, radius * 0.1f, color);
-        var health = Mathf.Clamp(satellite.Hull / definition.MaximumHull, 0, 1);
+        DrawHullBar(satellite, position, radius, color);
+    }
+
+    /// <summary>NEW marker for the Solar Mold and its spores (their original SpaceMold sprites are not staged yet): a green growth with lobes.</summary>
+    private void DrawMold(DefenseSatelliteState mold, DefenseSatelliteDefinition definition, Vector2 position)
+    {
+        var radius = definition.Radius;
+        var lobes = definition.VehicleId == SolarMoldId ? 9 : 5;
+        DrawCircle(position, radius, new Color(MoldColor, 0.08f));
+        for (var i = 0; i < lobes; i++)
+        {
+            var sway = 0.06f * Mathf.Sin((float)(_elapsedMilliseconds / 1000) + i * 1.7f);
+            var lobe = position + Vector2.FromAngle(i * Mathf.Tau / lobes + mold.Heading) * radius * (0.62f + sway);
+            DrawCircle(lobe, radius * 0.32f, new Color(MoldColor.Darkened(0.45f), 0.9f));
+            DrawCircle(lobe, radius * 0.14f, new Color(MoldColor, 0.8f));
+        }
+        DrawCircle(position, radius * 0.5f, MoldColor.Darkened(0.6f));
+        DrawCircle(position, radius * 0.22f, MoldColor);
+        DrawHullBar(mold, position, radius, MoldColor);
+    }
+
+    private void DrawHullBar(DefenseSatelliteState satellite, Vector2 position, float radius, Color color)
+    {
+        var health = Mathf.Clamp(satellite.Hull / satellite.Kind.MaximumHull, 0, 1);
         var bar = new Rect2(position + new Vector2(-radius * 0.6f, radius + 6), new Vector2(radius * 1.2f, 4));
         DrawRect(bar, new Color(0, 0, 0, 0.5f));
         DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * health, bar.Size.Y)), new Color(color, 0.85f));

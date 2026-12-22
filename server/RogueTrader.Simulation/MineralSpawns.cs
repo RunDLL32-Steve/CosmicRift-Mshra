@@ -31,10 +31,11 @@ namespace RogueTrader.Simulation;
 /// <param name="MaxPlayerDistance">An event fails unless a player is within this distance of the spawn centre (f[17]; 0 = no check).</param>
 /// <param name="ExpireTicks">A drop vanishes this long after it lands (terrain PrizeExpire; 0 = never).</param>
 /// <param name="Probability">f[13]: 0 means the spawn runs only its initial events.</param>
+/// <param name="RelativeId">f[24]: the id by which other spawners find these drops (<see cref="DefenseSatelliteSpawnDefinition.RelativeId"/>); 0 = none.</param>
 public sealed record MineralSpawnDefinition(string Id, string ItemId, int Quantity, float X, float Y, float Width, float Height,
     int AttemptTicks, int SucceedTicks, float PileRadius, int InitialCount = 1, int MaxInArea = -1, int MaxInLevel = -1,
     float ClumpRadius = 0, int ClumpQuantity = 1, int MinPlayers = 0, int MaxPlayers = int.MaxValue, float MinPlayerDistance = 0,
-    float MaxPlayerDistance = 0, long ExpireTicks = 0, int Probability = 1);
+    float MaxPlayerDistance = 0, long ExpireTicks = 0, int Probability = 1, int RelativeId = 0);
 
 /// <summary>
 /// Mineral spawn areas for one sector, plus the seed of their placement. Omitted from the world, no minerals appear. On its
@@ -165,7 +166,13 @@ public sealed partial class WorldSimulation
     private void RunMineralEvents(long now, long first)
     {
         // Expiry runs even without mineral spawns: a destroyed ship's spilled cargo expires too (CargoDrops).
-        _collectibles.RemoveAll(p => p.ExpiresAt is { } at && at <= now);
+        _collectibles.RemoveAll(p =>
+        {
+            if (p.ExpiresAt is not { } at || at > now) return false;
+            // A spawn never reuses a number, so an expired drop's id can be forgotten; a long absence would otherwise keep them all.
+            if (p.Id.StartsWith(MineralPilePrefix, StringComparison.Ordinal)) _collectibleIds.Remove(p.Id);
+            return true;
+        });
         if (_mineralSpawns.Length == 0) return;
         foreach (var spawn in _mineralSpawns)
             if (spawn.NextAttemptTick == 0 ? now >= first : now >= spawn.NextAttemptTick)
@@ -175,9 +182,7 @@ public sealed partial class WorldSimulation
     /// <summary>
     /// Lets mineral spawns and drop expiry run through <paramref name="ticks"/> of time in which the world did not tick: every
     /// expiry and attempt that falls due happens at its own tick, in the order ticking would run them, so the result is the
-    /// same as flying for that time (the player stays where they are). A gap longer than <see cref="LongGapTicks"/> is caught up
-    /// as its last part only: every drop placed before that would have expired by its end, so only the field's timing state
-    /// carries over. That shortcut needs every spawn to expire its drops; without expiry the whole gap is run.
+    /// same as flying for that time (the player stays where they are) and does not depend on how a gap is split into calls.
     /// </summary>
     private void ElapseMineralSpawns(long ticks)
     {
@@ -189,15 +194,6 @@ public sealed partial class WorldSimulation
         var start = MineralClock;
         var end = checked(start + ticks);
         var first = start + 1; // a spawn still waiting for its initial events runs them on the first tick that would have run
-        var longGap = LongGapTicks;
-        if (longGap > 0 && ticks > longGap)
-        {
-            var resume = end - longGap;
-            _collectibles.RemoveAll(p => p.ExpiresAt is { } at && at <= resume);
-            foreach (var spawn in _mineralSpawns)
-                if (spawn.NextAttemptTick != 0) spawn.NextAttemptTick = Math.Max(spawn.NextAttemptTick, resume);
-            first = Math.Max(first, resume);
-        }
         while (true)
         {
             var at = long.MaxValue;
@@ -210,12 +206,6 @@ public sealed partial class WorldSimulation
         }
         _mineralIdleTicks = checked(_mineralIdleTicks + ticks);
     }
-
-    /// <summary>Longest drop life plus twice the longest delay; 0 when some spawn never expires its drops.</summary>
-    private long LongGapTicks => _mineralSpawns.All(s => s.Definition.ExpireTicks > 0)
-        ? Math.Max(_mineralSpawns.Max(s => s.Definition.ExpireTicks), Map?.LongestPrizeExpireTicks ?? 0)
-            + 2L * _mineralSpawns.Max(s => Math.Max(s.Definition.AttemptTicks, s.Definition.SucceedTicks))
-        : 0;
 
     /// <summary>
     /// How long a drop landing at <paramref name="point"/> lasts. On a map it is the PrizeExpire of the terrain under the drop,
