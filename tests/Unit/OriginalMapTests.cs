@@ -37,6 +37,20 @@ public sealed class OriginalMapTests
         Assert.Equal(derived, File.ReadAllText(Committed("sectors", "rogue_map.json")).ReplaceLineEndings("\n"));
     }
 
+    /// <summary>
+    /// The warp part of the committed map against the pinned LIO and CFG. Needs no LFS content, so it also regenerates the warp rows
+    /// (RT_WRITE_DERIVED_MAP=1) where the LVL is only a pointer; the tiles are kept as committed.
+    /// </summary>
+    [RequiresOriginalAssetsFact]
+    public void CommittedMap_WarpRowsMatchPinnedLio()
+    {
+        var path = Committed("sectors", "rogue_map.json");
+        var cfg = OriginalCfg.LoadRogue(OriginalAssets.Root!);
+        var derived = SectorMapDocument.FromJson(File.ReadAllText(path)).WithWarpRows(cfg, OriginalWarpField.LoadRogue(OriginalAssets.Root!)).ToJson();
+        if (Environment.GetEnvironmentVariable("RT_WRITE_DERIVED_MAP") == "1") File.WriteAllText(path, derived);
+        Assert.Equal(derived, File.ReadAllText(path).ReplaceLineEndings("\n"));
+    }
+
     [RequiresOriginalLevelFact]
     public void CommittedMap_ReadsEveryTileAsTheG6GridDoes()
     {
