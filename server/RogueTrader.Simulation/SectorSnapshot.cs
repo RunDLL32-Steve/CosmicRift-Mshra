@@ -182,8 +182,8 @@ public sealed partial class WorldSimulation
         // Likewise for defense satellites: a snapshot saved before they existed leaves the spawners to place them fresh.
         if (snapshot.SatelliteSpawns is not null) RestoreSatellites(snapshot);
         RestoreHazardProjectiles(
-            (MeteorShowerPrefix, _shower?.Meteor, snapshot.MeteorsInFlight),
-            (DefenseSatellitePrefix, _satellite?.Cannon, snapshot.SatelliteShotsInFlight));
+            (MeteorShowerPrefix, _ => _shower?.Meteor, snapshot.MeteorsInFlight),
+            (DefenseSatellitePrefix, SatelliteCannonOf, snapshot.SatelliteShotsInFlight));
         return true;
     }
 
@@ -192,15 +192,17 @@ public sealed partial class WorldSimulation
             .Select(p => new HazardProjectileSnapshot(p.OwnerShipId, p.Position.X, p.Position.Y, p.Velocity.X, p.Velocity.Y, p.AgeTicks, p.Id)).ToArray();
 
     private void RestoreHazardProjectiles(
-        params (string OwnerPrefix, WeaponDefinition? Weapon, IReadOnlyList<HazardProjectileSnapshot>? Shots)[] hazards)
+        params (string OwnerPrefix, Func<string, WeaponDefinition?> WeaponOf, IReadOnlyList<HazardProjectileSnapshot>? Shots)[] hazards)
     {
         _projectiles.RemoveAll(p => hazards.Any(h => p.OwnerShipId.StartsWith(h.OwnerPrefix, StringComparison.Ordinal)));
         // A meteor and cannon shot can hit the same shield in one tick, so restore the common firing order across both lists.
-        var saved = hazards.Where(h => h.Weapon is not null)
-            .SelectMany(h => (h.Shots ?? []).Select(shot => (h.OwnerPrefix, Weapon: h.Weapon!, Shot: shot)))
+        var saved = hazards
+            .SelectMany(h => (h.Shots ?? []).Select(shot => (h.OwnerPrefix, Weapon: shot is null ? null : h.WeaponOf(shot.OwnerId ?? ""), Shot: shot)))
+            .Where(entry => entry.Weapon is not null)
             .OrderBy(entry => entry.Shot?.Order ?? 0);
-        foreach (var (ownerPrefix, weapon, shot) in saved)
+        foreach (var (ownerPrefix, weaponOrNull, shot) in saved)
         {
+            var weapon = weaponOrNull!;
             var lifetime = Math.Max(1, (int)MathF.Ceiling(weapon.LifetimeSeconds * TickRate));
             if (shot is null || string.IsNullOrEmpty(shot.OwnerId) || !shot.OwnerId.StartsWith(ownerPrefix, StringComparison.Ordinal)
                 || !float.IsFinite(shot.X) || !float.IsFinite(shot.Y) || !float.IsFinite(shot.VelocityX) || !float.IsFinite(shot.VelocityY)
