@@ -981,6 +981,7 @@ public partial class GameClient : Node2D
             _shipPicker.SetStatus("That hull cannot be flown yet.", error: true);
             return;
         }
+        var wasSpectator = _world.PlayerIsSpectator; // read before a different ship rebuilds the world (review R1-1)
         if (hullId != _session.Profile.ShipHullId)
         {
             if (SaveShip() is { } unsaved) // the ship left behind is parked exactly as it is now, or not at all
@@ -1004,10 +1005,12 @@ public partial class GameClient : Node2D
         // ship pick and is repaired at the station's Full Repair for 500 credits (Steve, Nov 4 2026). A ship never flown (new or
         // just bought) and a ship respawned after destruction have no saved condition, so they start at full hull.
         // Choosing a ship is how a spectator enters again (CFG ExitSpectatorMessage: "You must choose a ship before you can enter.
-        // Press f11."): the emulator's unspec re-enters the arena, so the ship comes back at the team spawn, still damaged.
+        // Press f11."): the emulator's unspec re-enters the arena, so the ship comes back at the team spawn, still damaged. That
+        // holds for whichever ship was chosen: another one leaves the place it was parked and keeps its own hull.
         var entry = _catalog.Sector.PlayerSpawn;
         var entryPosition = new System.Numerics.Vector2(entry.X, entry.Y);
-        var returned = _world.ReturnFromSpectator(entryPosition, entry.Heading);
+        var returned = _world.ReturnFromSpectator(entryPosition, entry.Heading)
+            || (wasSpectator && _world.RestorePlayer(entryPosition, entry.Heading, _world.Player.Hull));
         if (returned) _spectatorShown = false;
         SaveShip();
         _shipPickerVisible = false;

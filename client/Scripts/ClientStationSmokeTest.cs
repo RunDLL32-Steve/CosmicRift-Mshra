@@ -449,7 +449,36 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             await nextPhysicsFrame();
             Require(hud.CreditsText == $"CREDITS  {reopened.Wallet:N0}", "The HUD must show the reopened wallet.");
             GD.Print($"STATION SMOKE PASS: reload and reopen restored revision {reopened.Revision}, wallet {reopened.Wallet}, hull {ship.Hull:0} at ({ship.X:0}, {ship.Y:0}), {reopened.Upgrades.Count} upgrade(s)");
-            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post instant wreckage trade and timed refined-ore trade, Repair Dock timed original repair and guard, the 60-second dock rule's warning, spectator mode and return at the team spawn, Cold Harbor store and hangar for the first pilot's team, upgrade effect, inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen verified.");
+
+            // Review R1-1 of #140: a spectator who enters again in a different owned ship also starts at the team spawn, not where
+            // that ship was parked, and keeps the hull damage it was parked with.
+            session = client.Session!;
+            for (var n = 0; session.Profile!.Wallet < sameRace.Price; n++)
+                await session.GrantKillRewardAsync("smoke-second-hull", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, n));
+            Require((await session.BuyShipAsync(sameRace.HullId, station.X, station.Y)).Status == TransactionStatus.Applied, $"The smoke pilot must be able to buy the {sameRace.HullId}.");
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.Picker.Press(sameRace.HullId) && client.ActiveHullId == sameRace.HullId, "The picker must fly the second owned ship.");
+            var parkedAt = open;
+            var parkedHull = readWorld().Player.Definition.Defense.MaximumHull - 7;
+            readWorld().RestorePlayer(parkedAt, 0, parkedHull);
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.Picker.Press(active) && client.ActiveHullId == active, "The picker must fly the first ship again and park the second.");
+            Teleport(new System.Numerics.Vector2(repairDock.X, repairDock.Y));
+            readWorld().ElapseWithoutTicking(61 * WorldSimulation.TickRate);
+            await nextPhysicsFrame();
+            Require(readWorld().PlayerIsSpectator && client.ShipPickerVisible, "Past 60 s still at the Repair Dock the pilot must be in spectator mode again.");
+            Require(client.Picker.Press(sameRace.HullId) && client.ActiveHullId == sameRace.HullId && !readWorld().PlayerIsSpectator && !client.ShipPickerVisible,
+                "A spectator must be able to enter again in the other owned ship.");
+            Require(System.Numerics.Vector2.Distance(readWorld().Player.Position, new System.Numerics.Vector2(teamSpawn.X, teamSpawn.Y)) < 0.01f
+                && readWorld().Player.Velocity == System.Numerics.Vector2.Zero && readWorld().PlayerStillTicks == 0
+                && Math.Abs(readWorld().Player.Hull - parkedHull) < 0.01f,
+                $"The other ship must enter at the team spawn at rest with its own hull damage, got {readWorld().Player.Position} hull {readWorld().Player.Hull} (parked at {parkedAt}, hull {parkedHull}).");
+            Require(session.Profile!.Ship is { } entered && Math.Abs(entered.X - teamSpawn.X) < 0.01f && Math.Abs(entered.Y - teamSpawn.Y) < 0.01f,
+                "The entry at the team spawn must be saved.");
+            GD.Print("STATION SMOKE PASS: a spectator who chose another owned ship entered at the team spawn, not where it was parked, with its hull damage kept");
+            GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post instant wreckage trade and timed refined-ore trade, Repair Dock timed original repair and guard, the 60-second dock rule's warning, spectator mode and return at the team spawn in the same or another owned ship, Cold Harbor store and hangar for the first pilot's team, upgrade effect, inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen verified.");
             return true;
         }
         catch (Exception exception)
