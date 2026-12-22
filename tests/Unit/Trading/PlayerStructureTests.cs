@@ -9,12 +9,12 @@ using RogueTrader.UnitTests.Persistence;
 namespace RogueTrader.UnitTests.Trading;
 
 /// <summary>
-/// RT-F055 Rogue Trader Outpost and RT-F056 GunSat / BeamSat built from kits, over the shipped derived data. The placement order and
+/// RT-F055 Rogue Trader Outpost and the RT-F056 structures it makes kits for (Micro Refinery, GunSat, BeamSat, Micro Repair Dock), over the shipped derived data. The placement order and
 /// limits are the emulator's <c>handlePlayerMakeVehicle</c>, the products its <c>produceRequest</c>. Positions and wallets are NEW fixtures.
 /// </summary>
 public sealed class PlayerStructureTests
 {
-    private const string Pilot = "rt-f055-pilot", PostKit = "45", GunSatKit = "47", BeamSatKit = "48", Alloy = "2020";
+    private const string Pilot = "rt-f055-pilot", PostKit = "45", GunSatKit = "47", BeamSatKit = "48", RefineryKit = "46", RepairKit = "49", Alloy = "2020";
 
     private static StationDefinition Station() =>
         StationDefinition.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "stations", "trading_outpost.json")));
@@ -45,14 +45,15 @@ public sealed class PlayerStructureTests
     public void TheKitsKeepTheirOriginalPricesHullsAndLimits()
     {
         var station = Station();
-        Assert.Equal(new[] { (PostKit, "Trading Post", 5000L, 5000L, 0L), (GunSatKit, "GunSat", 0L, 0L, 500_000L), (BeamSatKit, "BeamSat", 0L, 0L, 500_000L) },
+        Assert.Equal(new[] { (PostKit, "Trading Post", 5000L, 5000L, 0L), (RefineryKit, "Micro Refinery", 0L, 0L, 2_000_000L),
+                (GunSatKit, "GunSat", 0L, 0L, 500_000L), (BeamSatKit, "BeamSat", 0L, 0L, 500_000L), (RepairKit, "Micro Repair Dock", 0L, 0L, 2_000_000L) },
             station.Structures.Select(s => (s.Id, s.Name, s.Buy, s.Sell, s.UnitWeight)));
-        Assert.Equal(new[] { ("413", 500f, "1038"), ("410", 50f, "1038"), ("411", 75f, "1083") },
-            station.PlayerStructures.Select(s => (s.Kind.VehicleId, s.Kind.MaximumHull, s.Kind.Cannon!.Id)));
-        Assert.Equal(new[] { (1, 1, -1), (8, 4, 8), (8, 4, -1) }, station.PlayerStructures.Select(s => (s.MaxOfKindPerTeam, s.MaxOfKindNearby, s.MaxNearby)));
+        Assert.Equal(new[] { ("413", 500f, "1038"), ("412", 250f, null), ("410", 50f, "1038"), ("411", 75f, "1083"), ("408", 250f, null) },
+            station.PlayerStructures.Select(s => (s.Kind.VehicleId, s.Kind.MaximumHull, s.Kind.Cannon?.Id)));
+        Assert.Equal(new[] { (1, 1, -1), (2, 2, -1), (8, 4, 8), (8, 4, -1), (1, 1, -1) }, station.PlayerStructures.Select(s => (s.MaxOfKindPerTeam, s.MaxOfKindNearby, s.MaxNearby)));
         Assert.All(station.PlayerStructures, s => Assert.Equal((3500f, 0.5f, -1, -1), (s.NearbyRadius, s.UseDelaySeconds, s.MaxOfKindPerPilot, s.MaxPerTeam)));
         var post = station.Structures[0];
-        Assert.Equal(new[] { ("47", 10, 200L), ("48", 20, 400L) }, post.Products.Select(p => (p.OutputItemId, p.InputQuantity, p.Cost)));
+        Assert.Equal(new[] { (GunSatKit, 10, 200L), (BeamSatKit, 20, 400L), (RefineryKit, 20, 500L), (RepairKit, 20, 500L) }, post.Products.Select(p => (p.OutputItemId, p.InputQuantity, p.Cost)));
         Assert.All(post.Products, p => Assert.Equal((Alloy, 1), (p.InputItemId, p.OutputQuantity)));
         Assert.Equal(station.Trades.Select(t => (t.InputItemId, t.CreditsPerUnit)), post.Trades.Select(t => (t.InputItemId, t.CreditsPerUnit)));
         Assert.All(post.Trades, t => Assert.Equal(TimeSpan.Zero, t.Duration));
@@ -153,11 +154,18 @@ public sealed class PlayerStructureTests
         Assert.Empty(without.BuiltStructures);
     }
 
-    private static async Task<StationProfileSession> OpenAsync()
+    private sealed class ManualClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 22, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan by) => _now += by;
+    }
+
+    private static async Task<StationProfileSession> OpenAsync(TimeProvider? time = null)
     {
         var repo = new InMemoryProfileRepository();
         Assert.Equal(ProfileSaveStatus.Saved, (await repo.CreateAsync(PlayerProfile.CreateNew(Pilot, 10_000, "2002"))).Status);
-        var session = new StationProfileSession(repo, Station(), "2002", TestCargo.Capacity);
+        var session = new StationProfileSession(repo, Station(), "2002", TestCargo.Capacity, time: time);
         Assert.True((await session.OpenOrCreateAsync(Pilot)).Succeeded);
         return session;
     }
@@ -232,5 +240,62 @@ public sealed class PlayerStructureTests
         Assert.Null(session.DockedAt(9000, 9000));
         Assert.Equal(RejectionReason.StationAccessDenied, session.OrderTrade("trade_alloy", 9000, 9000));
         Assert.Equal(20, session.Profile.Inventory[Alloy]);
+    }
+
+    [Fact]
+    public async Task AMicroRefineryRefinesLikeTheOriginalRefineries()
+    {
+        var time = new ManualClock();
+        var session = await OpenAsync(time);
+        var world = World(new() { [RefineryKit] = 1 });
+        Assert.True(BuildAt(world, RefineryKit, 9000, 9000).Succeeded);
+        session.BuiltSites = session.Station.BuiltSites(world.BuiltStructures);
+        await GrantAsync(session, "2003", 4);
+        var recipe = session.Station.Refinery!.Recipes.Single(r => r.InputItemId == "2003");
+        Assert.Equal(RejectionReason.None, session.OrderRefine(recipe.Id, 9000, 9000));
+        Assert.Null(await session.DeliverRefinedAsync());
+        time.Advance(TimeSpan.FromSeconds(1.5));
+        Assert.Equal(TransactionStatus.Applied, (await session.DeliverRefinedAsync())!.Value.Result.Status);
+        Assert.Equal(4, session.Profile!.Inventory[recipe.OutputItemId]);
+        Assert.Equal(RejectionReason.StationAccessDenied, session.OrderTrade("trade_tellerium", 9000, 9000));
+    }
+
+    [Fact]
+    public async Task AMicroRepairDockRepairsForHalfThePrice_AndSellsNoFullRepair()
+    {
+        var time = new ManualClock();
+        var session = await OpenAsync(time);
+        var station = session.Station;
+        var world = World(new() { [RepairKit] = 1 });
+        Assert.True(BuildAt(world, RepairKit, 9000, 9000).Succeeded);
+        session.BuiltSites = station.BuiltSites(world.BuiltStructures);
+        var site = session.DockedAt(9000, 9000)!;
+        Assert.Equal(new[] { ("39", 5L), ("40", 10L), ("41", 50L) }, station.RepairsAt(site.StationId).Select(r => (r.Id, r.Price)));
+        Assert.All(station.RepairsAt(site.StationId), r => Assert.Equal(station.Repair(r.Id)!.Price, 2 * r.Price));
+
+        var full = station.Repairs.Single(r => r.RestoresFullHull);
+        Assert.Equal(RejectionReason.NotForSale, session.OrderRepair(full.Id, 9000, 9000, 10, 50));
+        var wallet = session.Profile!.Wallet;
+        Assert.Equal(RejectionReason.None, session.OrderRepair("40", 9000, 9000, 10, 50));
+        time.Advance(TimeSpan.FromSeconds(1.5));
+        Assert.Equal(TransactionStatus.Applied, (await session.DeliverRepairedAsync())!.Value.Result.Status);
+        Assert.Equal(wallet - 10, session.Profile.Wallet);
+        // The Repair Docks keep their own prices.
+        var dock = station.SitesOffering(SiteServices.Repair)[0];
+        Assert.Equal(RejectionReason.None, session.OrderRepair("40", dock.X, dock.Y, 10, 50));
+        time.Advance(TimeSpan.FromSeconds(1.5));
+        await session.DeliverRepairedAsync();
+        Assert.Equal(wallet - 30, session.Profile.Wallet);
+    }
+
+    [Fact]
+    public void AnUnarmedStructureNeverFires()
+    {
+        var world = World(new() { [RefineryKit] = 1 });
+        Assert.True(world.BuildStructure(RefineryKit).Succeeded);
+        world.PlayerTeam = 1;
+        TestWorld.Tick(world, 300);
+        Assert.Equal(0, world.SatelliteHits);
+        Assert.Empty(world.Projectiles);
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## The outpost builds a Micro Refinery and a Micro Repair Dock — December 22, 2026
+
+-   RT-F056: a Rogue Trader Outpost also builds the Micro Refinery and the Micro Repair Dock, each for 20 Alloy and 500 credits. Both have 250 hull, carry no gun and are placed with Home like the other kits. Each kit weighs 2,000,000, most of a small ship's hold.
+-   The Micro Refinery refines like the original refineries. The Micro Repair Dock sells the Repair Docks' three services for half their price (5, 10 and 50 credits); it does not sell the Full Repair.
+-   A team may have two Micro Refineries and one Micro Repair Dock.
+
 ## Pilots build a Rogue Trader Outpost and defense satellites — December 22, 2026
 
 -   RT-F055: home stores sell the Trading Post kit for its original 5,000 credits. Fly to where you want it and press Home, the key the original news file names, and a Rogue Trader Outpost with 500 hull stands there for your team. It buys refined ore, Alloy and Wreckage at the Trading Posts' prices, but at once, and it shoots at other teams.
@@ -7,7 +13,7 @@
 -   The original team limits apply: one outpost, eight GunSats and eight BeamSats, with at most four of a kind within 3,500 pixels. The satellites a team's station already has count too.
 -   Built structures are saved with the sector, with their team, builder and damage. A kit is taken from the profile once, after the sector that holds the structure is saved, so a relaunch neither loses the structure nor gives the kit back.
 -   While the sector map is open, Home still centres the map and builds nothing.
--   Still open: the outpost fires one of its cannon's two barrels (the offsets are undecoded), its kits for the Micro Refinery and Micro Repair Dock, stealing an outpost at 10% hull (RT-F058), and the original art.
+-   Still open: the outpost fires one of its cannon's two barrels (the offsets are undecoded), stealing an outpost at 10% hull (RT-F058), and the original art.
 
 ## Moltor and Bio Mines — December 22, 2026
 

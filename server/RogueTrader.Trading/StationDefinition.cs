@@ -221,6 +221,8 @@ public sealed record StationStructure(string Id, string Name, long UnitWeight, l
     public float DockRadius { get; init; }
     /// <summary>The recipes a trading structure buys goods for, with its own times.</summary>
     public IReadOnlyList<StationTrade> Trades { get; init; } = [];
+    /// <summary>The services of a repairing structure at its own prices. A refining one offers the refineries' recipes unchanged.</summary>
+    public IReadOnlyList<StationRepair> Repairs { get; init; } = [];
     public IReadOnlyList<StationProduct> Products { get; init; } = [];
     public string Source { get; init; } = "";
 
@@ -326,6 +328,9 @@ public sealed class StationDefinition
     /// <summary>The trade recipes a site offers: a built structure's own, otherwise the Trading Posts'.</summary>
     public IReadOnlyList<StationTrade> TradesAt(string? stationId) => StructureAt(stationId)?.Trades ?? Trades;
 
+    /// <summary>The repair services a site offers: a built structure's own, otherwise the Repair Docks'.</summary>
+    public IReadOnlyList<StationRepair> RepairsAt(string? stationId) => StructureAt(stationId)?.Repairs ?? Repairs;
+
     /// <summary>The mines a hull can lay, in ITM order.</summary>
     public IReadOnlyList<MineDefinition> MinesFor(string hullId) => Munitions.Where(m => m.Hulls.Contains(hullId)).Select(m => m.Mine).ToArray();
 
@@ -349,7 +354,10 @@ public sealed class StationDefinition
                 .Concat(Structures.Where(s => s.Buy > 0).Select(s => (s.Id, (long?)s.Buy, (long?)s.Sell))), stores)
             .WithShipPrices((Ships ?? []).Select(h => (h.HullId, h.Price)), stores)
             .WithShipRequirements((Ships ?? []).Where(h => h.RequiresOneOf is { Count: > 0 }).Select(h => (h.HullId, (IReadOnlyCollection<string>)h.RequiresOneOf!)), stores)
-            .WithRefineRecipes(Ids(SiteServices.Refine), Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
+            .WithRefineRecipes(Refinery is null ? [] : WithBuilt(SiteServices.Refine), Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
+        foreach (var dock in Structures.Where(s => s.Repairs.Count > 0))
+            table.WithRepairPrices(dock.Repairs.Select(r => (r.Id, r.Price)), [dock.SiteId])
+                .WithRepairRemovals(dock.Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), [dock.SiteId]);
         foreach (var structure in Structures)
             table.WithProducts(structure.SiteId, structure.Products.Select(p => (p.Id, new ProductOffer(p.InputItemId, p.InputQuantity, p.Cost, p.OutputItemId, p.OutputQuantity))));
         return table;
@@ -486,7 +494,12 @@ public sealed class StationDefinition
             // The trades differ from the Trading Posts' only in their time, so both sell through one price.
             if (kit.Trades.Any(t => Trade(t.Id) is not { } post || t with { Time = post.Time } != post))
                 throw new InvalidDataException($"Structure kit '{kit.Id}' has a trade the Trading Posts do not offer.");
-            if (kit.Service is null ? kit.Products.Count + kit.Trades.Count > 0 : Sites.Any(s => s.StationId == kit.SiteId))
+            if (kit.Repairs.Any(r => Repair(r.Id) is not { } same || r.Price < 0 || r.Time != same.Time || r.HullPoints != same.HullPoints || r.RemovesUpgrade != same.RemovesUpgrade))
+                throw new InvalidDataException($"Structure kit '{kit.Id}' has a repair the Repair Docks do not offer.");
+            if ((kit.Trades.Count > 0) != (kit.Service == SiteServices.Trade) || (kit.Repairs.Count > 0) != (kit.Service == SiteServices.Repair)
+                || kit.Service == SiteServices.Refine && Refinery is null)
+                throw new InvalidDataException($"Structure kit '{kit.Id}' must offer what its service '{kit.Service}' needs.");
+            if (kit.Service is null ? kit.Products.Count > 0 : Sites.Any(s => s.StationId == kit.SiteId))
                 throw new InvalidDataException($"Structure kit '{kit.Id}' needs a service and its own site id.");
             if (kit.Products.Any(p => p.Time != 0)) throw new InvalidDataException($"Structure kit '{kit.Id}' has a timed product, which is not implemented.");
             if (kit.Service is not null) _ = new StationSite(kit.SiteId, 0, 0, kit.DockRadius);

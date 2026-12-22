@@ -375,9 +375,9 @@ public sealed class StationProfileSession
         RequireProfile();
         var profile = Profile;
         if (profile is null) return RejectionReason.ProfileNotOpen;
-        var repair = Station.Repair(repairId);
-        if (repair is null) return RejectionReason.NotForSale;
+        if (Station.Repair(repairId) is null) return RejectionReason.NotForSale;
         if (DockedAt(shipX, shipY) is not { Service: SiteServices.Repair } site) return RejectionReason.StationAccessDenied;
+        if (Station.RepairsAt(site.StationId).FirstOrDefault(r => r.Id == repairId) is not { } repair) return RejectionReason.NotForSale;
         if (repair.RemovesUpgrade ? !repair.RemovesUpgrades!.Any(profile.Upgrades.Contains) : !float.IsFinite(hull) || hull <= 0 || hull >= maximumHull)
             return RejectionReason.NothingToRepair;
         if (profile.Wallet < repair.Price) return RejectionReason.InsufficientFunds;

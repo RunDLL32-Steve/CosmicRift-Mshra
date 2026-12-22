@@ -81,10 +81,11 @@ public static class OriginalStationBuilder
         var produceRadius = OriginalCfg.LoadRogue(assetsRoot).Section("Vehicle").Int(ComputerProduceRadiusKey);
         var (refinery, moreRefineries) = Refineries(veh, lio, items, map, produceRadius);
         var recipes = OriginalTradingPost.FromRecords(veh, items);
-        return Build(items, recipes, home ?? StationName(veh), refinery, OriginalRepairDock.FromRecords(veh, items),
+        var repairDock = OriginalRepairDock.FromRecords(veh, items);
+        return Build(items, recipes, home ?? StationName(veh), refinery, repairDock,
             OriginalShipBuilder.StationShips(hulls, items), [.. moreRefineries, .. Outposts(veh, lio, map, teams, produceRadius)],
             OriginalWeaponBuilder.StationWeapons(hulls, items), OriginalMineBuilder.StoreMines(hulls, items),
-            OriginalStructureBuilder.Build(assetsRoot, items, Trades(recipes), produceRadius));
+            OriginalStructureBuilder.Build(assetsRoot, items, Trades(recipes), refinery.Recipes, Repairs(repairDock), produceRadius));
     }
 
     /// <summary>
@@ -180,14 +181,7 @@ public static class OriginalStationBuilder
             Droppable = i.Droppable,
             MaxAllowed = i.MaxAllowed.Value,
         }).ToList();
-        var repairs = (repairDock ?? []).Select(r => new StationRepair(Key(r.ProductId.Value), r.Name, r.Cost.Value, r.HullPoints,
-                r.RemovesItemIds.Count > 0
-                    ? $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 15 UpgradeItem '{r.Product.Name}', removes {string.Join("/", r.RemovesItemIds)} for {r.ReplacementItemId}), Cost {r.Cost.Value}, Time {r.Time.Value}"
-                    : $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 1 MultiItem '{r.Product.Name}' f[33] Health {r.HullPoints}), Cost {r.Cost.Value}, Time {r.Time.Value}")
-            {
-                Time = r.Time.Value,
-                RemovesUpgrades = r.RemovesItemIds.Count > 0 ? r.RemovesItemIds.Select(Key).ToList() : null,
-            })
+        var repairs = Repairs(repairDock ?? [])
             // Steve (Nov 4 2026): the Full Repair costs 500 credits and fills the hull. NEW: the original dock does not sell it.
             .Concat(OriginalEffectAmountRow.All(items).Where(r => r.Item.Name == FullRepairName).Select(r => new StationRepair(Key(r.Item.Id), r.Item.Name,
                 FullRepairPrice, r.Amount.Value, $"ITM id {r.Item.Id} f[33]={r.Amount.Value}; NEW: not a VEH id 407 product, price {FullRepairPrice} set by Steve")
@@ -238,6 +232,16 @@ public static class OriginalStationBuilder
         OutputQuantity = r.OutputQuantity.Value,
         InputQuantity = r.InputQuantity.Value,
         Cost = r.Cost.Value,
+    }).ToList();
+
+    private static List<StationRepair> Repairs(IReadOnlyList<OriginalRepairService> services) => services.Select(r => new StationRepair(
+        Key(r.ProductId.Value), r.Name, r.Cost.Value, r.HullPoints,
+        r.RemovesItemIds.Count > 0
+            ? $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 15 UpgradeItem '{r.Product.Name}', removes {string.Join("/", r.RemovesItemIds)} for {r.ReplacementItemId}), Cost {r.Cost.Value}, Time {r.Time.Value}"
+            : $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 1 MultiItem '{r.Product.Name}' f[33] Health {r.HullPoints}), Cost {r.Cost.Value}, Time {r.Time.Value}")
+    {
+        Time = r.Time.Value,
+        RemovesUpgrades = r.RemovesItemIds.Count > 0 ? r.RemovesItemIds.Select(Key).ToList() : null,
     }).ToList();
 
     private static string? AbilityKindOf(int id) => id switch

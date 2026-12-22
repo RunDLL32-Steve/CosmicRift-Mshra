@@ -218,9 +218,9 @@ public partial class StationScreen : CanvasLayer
         var canRepair = hull > 0 && hull < maximumHull;
         var repairing = IsRepairing();
         _repairs.AddChild(FlightHud.Label(canRepair
-            ? "Original Repair Dock services: each takes 1.5 s, one at a time. Full Repair is Steve's addition."
+            ? "Original Repair Dock services: each takes 1.5 s, one at a time." + (_station.StructureAt(_siteId) is null ? " Full Repair is Steve's addition." : "")
             : hull <= 0 ? "The ship is destroyed; it respawns once the loss is saved." : "Hull is at maximum: nothing to repair.", 12, FlightHud.Muted));
-        foreach (var repair in _station.Repairs)
+        foreach (var repair in _station.RepairsAt(_siteId))
         {
             var armour = repair.RemovesUpgrade ? _station.RemovalOrder(repair).FirstOrDefault(profile.Upgrades.Contains) : null;
             var usable = repair.RemovesUpgrade ? armour is not null && hull > 0 : canRepair;
