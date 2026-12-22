@@ -716,11 +716,10 @@ public partial class GameClient : Node2D
         }
     }
 
-    /// <summary>Shows the sector message of each meteor shower that appeared since the last call (LIO f[23], "Meteor Shower Detected!").</summary>
+    /// <summary>Shows the sector message of each standing meteor shower that appeared since the last call (LIO f[23], "Meteor Shower Detected!").</summary>
     private void AnnounceMeteorShowers()
     {
-        for (; _showersSeen < _world.MeteorShowerEvents.Count; _showersSeen++)
-            if (_world.MeteorShowerEvents[_showersSeen].Announcement is { Length: > 0 } message) Notice(message, warning: true);
+        foreach (var message in _world.TakeMeteorShowerAnnouncements(ref _showersSeen)) Notice(message, warning: true);
     }
 
     /// <summary>Queues the pickups and kills the world recorded since the last call.</summary>

@@ -233,6 +233,57 @@ public sealed class MeteorShowerTests
         Assert.Equal(2, world.MeteorShowerEvents.Count);
     }
 
+    [Theory]
+    [InlineData(18_000)]
+    [InlineData(1_000)]
+    public void AnHourAway_GivesTheSameSector_HoweverItIsSplit(int part)
+    {
+        // Review R4-1: the shipped spawners on the shipped map, one hour (216,000 ticks) in one call and in many.
+        const int hour = 60 * 60 * WorldSimulation.TickRate;
+        WorldSimulation Shipped()
+        {
+            var world = new WorldSimulation(TestWorld.RogueCatalog(), map: TestWorld.RogueMap, meteors: LoadShowers());
+            Run(world, 1);
+            return world;
+        }
+        var whole = Shipped();
+        var split = Shipped();
+        whole.ElapseWithoutTicking(hour);
+        for (var passed = 0; passed < hour; passed += part) split.ElapseWithoutTicking(part);
+
+        var expected = whole.CaptureSector();
+        var actual = split.CaptureSector();
+        Assert.Equal(expected.MeteorSpawns, actual.MeteorSpawns);
+        Assert.Equal(expected.MeteorShowers, actual.MeteorShowers);
+        Assert.Equal(expected.MeteorRandomState, actual.MeteorRandomState);
+        // Every attempt ran: the 5-minute spawners placed more than once each in the hour.
+        Assert.All(expected.MeteorSpawns!, s => Assert.True(s.Placed >= 4, $"{s.Id} placed {s.Placed}"));
+    }
+
+    [Fact]
+    public void ShowersThatCameAndWentWhileAway_AreNotAnnounced()
+    {
+        var world = World(Catalog(Spawn(attempt: 600, succeed: 600), lifetimeTicks: 300));
+        var seen = 0;
+        // Paused tick by tick: the first shower appears on tick 1 and is gone by tick 301.
+        for (var i = 0; i < 400; i++) world.ElapseWithoutTicking(1);
+        Assert.Empty(world.MeteorShowers);
+        Run(world, 1);
+        Assert.Empty(world.TakeMeteorShowerAnnouncements(ref seen));
+
+        // The next shower to stand while flying is announced, once.
+        Run(world, 200);
+        Assert.Single(world.MeteorShowers);
+        Assert.Equal("Meteor Shower Detected!", Assert.Single(world.TakeMeteorShowerAnnouncements(ref seen)));
+        Assert.Empty(world.TakeMeteorShowerAnnouncements(ref seen));
+
+        // A long absence keeps only the events of showers still standing at its end.
+        var events = world.MeteorShowerEvents.Count;
+        world.ElapseWithoutTicking(600 * 50);
+        Assert.Equal(events + world.MeteorShowers.Count, world.MeteorShowerEvents.Count);
+        Assert.Equal(Enumerable.Range(0, world.MeteorShowerEvents.Count), world.MeteorShowerEvents.Select(e => e.Sequence));
+    }
+
     [Fact]
     public void ARestoredSector_KeepsItsShowersAndTimers()
     {

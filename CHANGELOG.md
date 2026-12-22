@@ -50,6 +50,7 @@
 -   NEW: a shower disappears after 5 seconds (VEH RemoveGlobalTimer 5 read as seconds; Steve's call pending). The meteor's hit radius uses the same provisional scale as the player's cannon. RandomizeAim is not applied. The client draws showers and meteors with NEW shapes until their original sprites are staged.
 -   Meteor showers skip pilots in safe zones under the testbed's reconstructed RT-F065 rules. Shots already in flight still cross a Repair Dock without damaging a pilot there. A restored shower keeps the remainder of its firing interval.
 -   Shower timers and standing showers are saved with the sector and keep running while docked, paused or closed, so a relaunch neither brings one early nor clears one. Older sector files load with fresh spawners.
+-   Fixed (review R4-1, R4-2): an hour away now gives the same showers, timers and random stream whether it passes in one step or many; before, a long gap skipped the attempts in between. A shower that came and went while you were docked, paused or away no longer shows its alert when you return.
 
 ## Safe zones at the docks, Repair Docks and Trading Posts — November 8, 2026
 

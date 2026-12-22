@@ -139,8 +139,22 @@ public sealed partial class WorldSimulation
 
     /// <summary>Meteor showers standing in the sector, in the order they appeared.</summary>
     public IReadOnlyList<MeteorShowerState> MeteorShowers => _showers;
-    /// <summary>Every shower that appeared in this world, in order (the client shows each announcement once).</summary>
+    /// <summary>Showers that appeared in this world, in order; ones that came and went within one stretch of time away are left out.</summary>
     public IReadOnlyList<MeteorShowerAppeared> MeteorShowerEvents => _showerEvents;
+    private bool IsStanding(string showerId) => _showers.Exists(s => s.Id == showerId);
+
+    /// <summary>
+    /// Sector messages of the showers that appeared since event <paramref name="seen"/>, which moves to the end of the list. Showers
+    /// that are already gone (they came and went while the pilot was docked, paused or away) are passed over without a message.
+    /// </summary>
+    public IReadOnlyList<string> TakeMeteorShowerAnnouncements(ref int seen)
+    {
+        var messages = new List<string>();
+        for (; seen < _showerEvents.Count; seen++)
+            if (_showerEvents[seen] is { Announcement.Length: > 0 } appeared && IsStanding(appeared.ShowerId)) messages.Add(appeared.Announcement);
+        return messages;
+    }
+
     /// <summary>The shower this world places, or null when it has no meteor shower spawners.</summary>
     public MeteorShowerDefinition? MeteorShower => _shower;
     /// <summary>Meteor shower spawners of this world.</summary>
@@ -192,16 +206,7 @@ public sealed partial class WorldSimulation
         var start = MeteorClock;
         var end = checked(start + ticks);
         var first = start + 1;
-        // Only the last stretch of a long gap can leave a shower standing or a spawner mid-delay; skip to it.
-        var longGap = 2L * _meteorSpawns.Max(s => Math.Max(s.Definition.AttemptTicks, s.Definition.SucceedTicks)) + _shower.LifetimeTicks;
-        if (_shower.LifetimeTicks > 0 && ticks > longGap)
-        {
-            var resume = end - longGap;
-            _showers.RemoveAll(s => s.RemoveAt is { } at && at <= resume);
-            foreach (var spawn in _meteorSpawns)
-                if (spawn.NextAttemptTick != 0) spawn.NextAttemptTick = Math.Max(spawn.NextAttemptTick, resume);
-            first = Math.Max(first, resume);
-        }
+        var eventsBefore = _showerEvents.Count;
         while (true)
         {
             var at = long.MaxValue;
@@ -212,6 +217,11 @@ public sealed partial class WorldSimulation
             if (at > end) break;
             RunMeteorEvents(Math.Max(at, start + 1), first);
         }
+        // Every attempt above really ran, so the timers, placement counts and random stream do not depend on how a gap is split.
+        // Showers that came and went inside it leave no event behind, which also keeps the event list short after a long absence.
+        for (var i = _showerEvents.Count - 1; i >= eventsBefore; i--)
+            if (!IsStanding(_showerEvents[i].ShowerId)) _showerEvents.RemoveAt(i);
+        for (var i = eventsBefore; i < _showerEvents.Count; i++) _showerEvents[i] = _showerEvents[i] with { Sequence = i };
         _meteorIdleTicks = checked(_meteorIdleTicks + ticks);
     }
 
