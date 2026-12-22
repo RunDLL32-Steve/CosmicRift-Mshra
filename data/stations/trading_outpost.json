@@ -9,7 +9,7 @@
     "Starting wallet 0 (follows CFG FirstTimeInvSetup setcash=0; RPG f[38]=3499 unproven alternative).",
     "Trading Posts (RT-F045): every recipe value is original (VEH id 404 ComputerProduct blocks read with the emulator's ArenaComputer rules: every unit held is handed in, one credit item per unit, free; Trade Tellerium and Trade Krandazite take Time 150 x 10 ms = 1.5 s, Wreckage and Alloy are instant; each credit item pays its ITM f[31] Cash, applied by Player.applyMultiItem), and the posts are used within CFG [Vehicle] ComputerProduceRadius=250. NEW, as at the refineries: the order is committed in one transaction when its time ends, and 'one timed order at a time' (ComputerProduceInParallel=0) is kept per pilot across the refineries and Trading Posts.",
     "Repair Docks (RT-F047): the services are the original VEH id 407 product blocks read with the emulator's ArenaComputer rules: 'Repair 5 Hull Points' (MultiItem 39 Minor Repair, f[33] Health 5) for Cost 10, 'Repair 10 Hull Points' (MultiItem 40 Major Repair, Health 10) for Cost 20, and 'Remove Armor' (UpgradeItem 41, which swaps the first armour held for the empty ArmorRemoveHack 42, emulator Player.applyUpgradeItem) for Cost 100, each taking Time 150 x 10 ms = 1.5 s, within CFG [Vehicle] ComputerProduceRadius=250. NEW: Health is read as hull points; Full Repair (ITM 43, 500 credits, Steve's price, instant) restores the whole hull although the original dock does not sell it; a hull repair at full hull and Remove Armor with no armour are refused and never charged; as at the refineries, the order is committed when its time ends and one timed order runs at a time per pilot.",
-    "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
+    "Upgrade effects (RT-F048/RT-F032): every type 13 item is read with the emulator's UtilityItem layout, whose field names match each pinned description: f[42] Vehicle Top Speed, f[43] Vehicle Hyper Top Speed (the Shift boost), f[44] Vehicle Thrust (forward, reverse and boost thrust), f[45] Vehicle Rotate, f[33] Extra Capacity (energy) and f[34] Recharge Rate. NEW units, because the emulator never applies these fields: f[42..45] are per mille of the hull's value (SuperBoosters +8% top speed and +10% boost top speed, Turbo Maneuver Thrusters +5% rotation, Duraplas Armor -7.5%/-7.5%/-2%), and f[33]/f[34] add to the hull's own energy units (Turbo Capacitor +150 of 1700 energy, Turbocharger +10 of 105 per second, HyperBoosters -3.5 per second). Armour protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille). HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active (CFG LimitN=1).",
     "Collectible piles: placement (offsets from the station) and quantities.",
     "Refinery (RT-F044): both original refineries stand where LIO type 5 rows 13 'RefineryA' and 14 'RefineryB' place actor -400, and every recipe value is original (VEH id 400 ComputerProduct blocks, CFG [Vehicle] ComputerProduceRadius=250 and ComputerProduceInParallel=0, read with the emulator's ArenaComputer rules). NEW: the order is committed in one transaction when the refining time ends (the emulator takes the ore when the order is placed), so a lost order never loses or duplicates cargo; and 'one timed order at a time' is kept per pilot, because the emulator's single production line belongs to the whole arena.",
     "Plasma Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); every hull may carry it (f[5] '!%1' skill logic undecoded); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026)."
@@ -184,14 +184,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0.08,
-        "maximumSpeed": 0.1,
+        "forwardThrust": 0,
+        "maximumSpeed": 0.08,
+        "hyperMaximumSpeed": 0.1,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -2.5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 80, f[43] Vehicle Hyper Top Speed 100, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -25; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "2",
@@ -208,14 +211,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0.05,
+        "forwardThrust": 0,
         "maximumSpeed": 0.05,
+        "hyperMaximumSpeed": 0.05,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 50, f[43] Vehicle Hyper Top Speed 50, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "3",
@@ -232,14 +238,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0.08,
-        "maximumSpeed": 0.15,
+        "forwardThrust": 0,
+        "maximumSpeed": 0.08,
+        "hyperMaximumSpeed": 0.15,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -3.5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 80, f[43] Vehicle Hyper Top Speed 150, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -35; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "7",
@@ -258,12 +267,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0.05,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -1,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +5/10/15% rotation (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 50, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "8",
@@ -282,12 +294,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0.1,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +5/10/15% rotation (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 100, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "9",
@@ -306,12 +321,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
-        "maximumEnergy": 0.25,
+        "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 150,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +25/50/75% maximum energy (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 150, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "10",
@@ -330,12 +348,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
-        "maximumEnergy": 0.5,
+        "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 250,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +25/50/75% maximum energy (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 250, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "11",
@@ -354,12 +375,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
-        "energyRegeneration": 0.25,
+        "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 10,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +25/50/75% energy regeneration (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 100; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "12",
@@ -378,12 +402,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
-        "energyRegeneration": 0.5,
+        "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 20,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +25/50/75% energy regeneration (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 200; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "14",
@@ -400,14 +427,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0.1,
-        "maximumSpeed": 0.185,
+        "forwardThrust": 0,
+        "maximumSpeed": 0.1,
+        "hyperMaximumSpeed": 0.185,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 100, f[43] Vehicle Hyper Top Speed 185, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -50; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "15",
@@ -424,14 +454,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0.05,
-        "maximumSpeed": 0.135,
+        "forwardThrust": 0,
+        "maximumSpeed": 0.05,
+        "hyperMaximumSpeed": 0.135,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -2.5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 50, f[43] Vehicle Hyper Top Speed 135, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -25; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "20",
@@ -450,12 +483,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
-        "energyRegeneration": 0.75,
+        "energyRegeneration": 0,
+        "extraEnergy": 100,
+        "extraEnergyPerSecond": 25,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +25/50/75% energy regeneration (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 100, f[34] Recharge Rate 250; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "21",
@@ -474,12 +510,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0.15,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +5/10/15% rotation (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 150, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "22",
@@ -498,12 +537,15 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
-        "maximumEnergy": 0.75,
+        "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 400,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "NEW tier rule: +25/50/75% maximum energy (raw block is zero)"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 400, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "25",
@@ -518,9 +560,12 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "warpAbility": "HyperJump"
       },
@@ -539,9 +584,12 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "warpAbility": "HyperCore"
       },
@@ -560,9 +608,12 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
       "effectBasis": "None yet: hyperdrive abilities are not implemented"
@@ -580,9 +631,12 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
       "effectBasis": "None yet: hyperdrive abilities are not implemented"
@@ -600,9 +654,12 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "warpAbility": "HyperRecall"
       },
@@ -621,9 +678,12 @@
       "effect": {
         "forwardThrust": 0,
         "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
       "effectBasis": "None yet: hyperdrive abilities are not implemented"
@@ -643,14 +703,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0,
+        "forwardThrust": 0.05,
         "maximumSpeed": 0,
-        "rotationSpeed": 0.05,
+        "hyperMaximumSpeed": 0,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -1,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 50, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "35",
@@ -667,14 +730,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0,
+        "forwardThrust": 0.1,
         "maximumSpeed": 0,
-        "rotationSpeed": 0.1,
+        "hyperMaximumSpeed": 0,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -1,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 100, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "36",
@@ -691,14 +757,17 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": 0,
+        "forwardThrust": 0.15,
         "maximumSpeed": 0,
-        "rotationSpeed": 0.15,
+        "hyperMaximumSpeed": 0,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 150, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "61",
@@ -716,13 +785,16 @@
       "maxAllowed": -1,
       "effect": {
         "forwardThrust": 0,
-        "maximumSpeed": 0.075,
+        "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0.075,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 75, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "62",
@@ -740,13 +812,16 @@
       "maxAllowed": -1,
       "effect": {
         "forwardThrust": 0,
-        "maximumSpeed": 0.125,
+        "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0.125,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 125, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "63",
@@ -764,13 +839,16 @@
       "maxAllowed": -1,
       "effect": {
         "forwardThrust": 0,
-        "maximumSpeed": 0.18,
+        "maximumSpeed": 0,
+        "hyperMaximumSpeed": 0.18,
         "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 180, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
     },
     {
       "id": "4",
@@ -787,11 +865,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.075,
+        "forwardThrust": -0.02,
         "maximumSpeed": -0.075,
-        "rotationSpeed": -0.02,
+        "hyperMaximumSpeed": -0.075,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -808,7 +889,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -75, f[43] Vehicle Hyper Top Speed -75, f[44] Vehicle Thrust -20, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "5",
@@ -825,11 +906,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.1,
+        "forwardThrust": -0.025,
         "maximumSpeed": -0.1,
-        "rotationSpeed": -0.025,
+        "hyperMaximumSpeed": -0.1,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -846,7 +930,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "6",
@@ -863,11 +947,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.05,
+        "forwardThrust": -0.015,
         "maximumSpeed": -0.05,
-        "rotationSpeed": -0.015,
+        "hyperMaximumSpeed": -0.05,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -884,7 +971,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -50, f[43] Vehicle Hyper Top Speed -50, f[44] Vehicle Thrust -15, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "13",
@@ -901,11 +988,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.06,
-        "maximumSpeed": -0.05,
-        "rotationSpeed": -0.025,
+        "forwardThrust": -0.025,
+        "maximumSpeed": -0.06,
+        "hyperMaximumSpeed": -0.05,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -922,7 +1012,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -60, f[43] Vehicle Hyper Top Speed -50, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "16",
@@ -939,11 +1029,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.1,
+        "forwardThrust": -0.035,
         "maximumSpeed": -0.1,
-        "rotationSpeed": -0.035,
+        "hyperMaximumSpeed": -0.1,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -960,7 +1053,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -35, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "23",
@@ -977,11 +1070,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.1,
+        "forwardThrust": -0.025,
         "maximumSpeed": -0.1,
-        "rotationSpeed": -0.025,
+        "hyperMaximumSpeed": -0.1,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -998,7 +1094,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "24",
@@ -1015,11 +1111,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.1,
+        "forwardThrust": -0.025,
         "maximumSpeed": -0.1,
-        "rotationSpeed": -0.025,
+        "hyperMaximumSpeed": -0.1,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -1036,7 +1135,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "37",
@@ -1053,11 +1152,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.075,
+        "forwardThrust": -0.02,
         "maximumSpeed": -0.075,
-        "rotationSpeed": -0.02,
+        "hyperMaximumSpeed": -0.075,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -1074,7 +1176,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -75, f[43] Vehicle Hyper Top Speed -75, f[44] Vehicle Thrust -20, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     },
     {
       "id": "38",
@@ -1091,11 +1193,14 @@
       "droppable": false,
       "maxAllowed": -1,
       "effect": {
-        "forwardThrust": -0.1,
+        "forwardThrust": -0.035,
         "maximumSpeed": -0.1,
-        "rotationSpeed": -0.035,
+        "hyperMaximumSpeed": -0.1,
+        "rotationSpeed": 0,
         "maximumEnergy": 0,
         "energyRegeneration": 0,
+        "extraEnergy": 0,
+        "extraEnergyPerSecond": 0,
         "maximumHull": 0,
         "armor": {
           "kinetic": {
@@ -1112,7 +1217,7 @@
           }
         }
       },
-      "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -35, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
     }
   ],
   "munitions": [

@@ -32,8 +32,8 @@ public static class OriginalStationBuilder
     private const long FullRepairPrice = 500;
     /// <summary>The original repair that fills the hull (ITM id 43, raw amount 50 = every original hull's points).</summary>
     private const string FullRepairName = "Full Repair";
-    /// <summary>Raw modifier f[42..44] read as thousandths of forward thrust / maximum speed / rotation speed.</summary>
-    private const float ModifierScale = 1000f;
+    /// <summary>NEW unit reading: a utility item's f[42..45] flight fields are per mille of the hull's own value.</summary>
+    private const float PerMille = 1000f;
 
     private static readonly string[] NewValueNotes =
     [
@@ -42,7 +42,7 @@ public static class OriginalStationBuilder
         "Starting wallet 0 (follows CFG FirstTimeInvSetup setcash=0; RPG f[38]=3499 unproven alternative).",
         "Trading Posts (RT-F045): every recipe value is original (VEH id 404 ComputerProduct blocks read with the emulator's ArenaComputer rules: every unit held is handed in, one credit item per unit, free; Trade Tellerium and Trade Krandazite take Time 150 x 10 ms = 1.5 s, Wreckage and Alloy are instant; each credit item pays its ITM f[31] Cash, applied by Player.applyMultiItem), and the posts are used within CFG [Vehicle] ComputerProduceRadius=250. NEW, as at the refineries: the order is committed in one transaction when its time ends, and 'one timed order at a time' (ComputerProduceInParallel=0) is kept per pilot across the refineries and Trading Posts.",
         "Repair Docks (RT-F047): the services are the original VEH id 407 product blocks read with the emulator's ArenaComputer rules: 'Repair 5 Hull Points' (MultiItem 39 Minor Repair, f[33] Health 5) for Cost 10, 'Repair 10 Hull Points' (MultiItem 40 Major Repair, Health 10) for Cost 20, and 'Remove Armor' (UpgradeItem 41, which swaps the first armour held for the empty ArmorRemoveHack 42, emulator Player.applyUpgradeItem) for Cost 100, each taking Time 150 x 10 ms = 1.5 s, within CFG [Vehicle] ComputerProduceRadius=250. NEW: Health is read as hull points; Full Repair (ITM 43, 500 credits, Steve's price, instant) restores the whole hull although the original dock does not sell it; a hull repair at full hull and Remove Armor with no armour are refused and never charged; as at the refineries, the order is committed when its time ends and one timed order runs at a time per pilot.",
-        "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
+        "Upgrade effects (RT-F048/RT-F032): every type 13 item is read with the emulator's UtilityItem layout, whose field names match each pinned description: f[42] Vehicle Top Speed, f[43] Vehicle Hyper Top Speed (the Shift boost), f[44] Vehicle Thrust (forward, reverse and boost thrust), f[45] Vehicle Rotate, f[33] Extra Capacity (energy) and f[34] Recharge Rate. NEW units, because the emulator never applies these fields: f[42..45] are per mille of the hull's value (SuperBoosters +8% top speed and +10% boost top speed, Turbo Maneuver Thrusters +5% rotation, Duraplas Armor -7.5%/-7.5%/-2%), and f[33]/f[34] add to the hull's own energy units (Turbo Capacitor +150 of 1700 energy, Turbocharger +10 of 105 per second, HyperBoosters -3.5 per second). Armour protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille). HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active (CFG LimitN=1).",
         "Collectible piles: placement (offsets from the station) and quantities.",
         "Refinery (RT-F044): both original refineries stand where LIO type 5 rows 13 'RefineryA' and 14 'RefineryB' place actor -400, and every recipe value is original (VEH id 400 ComputerProduct blocks, CFG [Vehicle] ComputerProduceRadius=250 and ComputerProduceInParallel=0, read with the emulator's ArenaComputer rules). NEW: the order is committed in one transaction when the refining time ends (the emulator takes the ore when the order is placed), so a lost order never loses or duplicates cargo; and 'one timed order at a time' is kept per pilot, because the emulator's single production line belongs to the whole arena.",
     ];
@@ -264,34 +264,27 @@ public static class OriginalStationBuilder
 
     private static (UpgradeEffect, string) EffectOf(OriginalItem item, string family, int[] raw)
     {
-        var fromBlock = raw.Length == 3
-            ? new UpgradeEffect { ForwardThrust = raw[0] / ModifierScale, MaximumSpeed = raw[1] / ModifierScale, RotationSpeed = raw[2] / ModifierScale }
-            : UpgradeEffect.None;
-        var tier = item.Name.StartsWith("Turbo", StringComparison.Ordinal) ? 1
-            : item.Name.StartsWith("Super", StringComparison.Ordinal) ? 2
-            : 3; // Hyper, Advanced, Bio
-        const string blockBasis = "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions";
-        switch (family)
+        if (family == "HyperDrive Systems" && AbilityKindOf(item.Id) is { } kind)
+            return (UpgradeEffect.None with { WarpAbility = kind },
+                "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot");
+        if (family == "HyperDrive Systems") return (UpgradeEffect.None, "None yet: hyperdrive abilities are not implemented");
+        if (!OriginalUtilityItem.TryOf(item, out var u)) return (UpgradeEffect.None, "None: not a type 13 utility item");
+        var effect = new UpgradeEffect
         {
-            case OriginalArmor.ArmorCategory when OriginalArmor.TryOf(item, out var armor):
-                return (fromBlock with { Armor = ArmorOf(armor!) },
-                    blockBasis + "; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), "
-                    + "Ignore / 1000 hull points, NEW: Percent read as per mille");
-            case "Thruster Mods" when raw.All(v => v == 0):
-                return (fromBlock with { RotationSpeed = 0.05f * tier }, "NEW tier rule: +5/10/15% rotation (raw block is zero)");
-            case "Power Mods":
-                var regen = item.Name.Contains("charger", StringComparison.OrdinalIgnoreCase) || item.Name.Contains("Moltor", StringComparison.Ordinal);
-                return regen
-                    ? (fromBlock with { EnergyRegeneration = 0.25f * tier }, "NEW tier rule: +25/50/75% energy regeneration (raw block is zero)")
-                    : (fromBlock with { MaximumEnergy = 0.25f * tier }, "NEW tier rule: +25/50/75% maximum energy (raw block is zero)");
-            case "HyperDrive Systems" when AbilityKindOf(item.Id) is { } kind:
-                return (UpgradeEffect.None with { WarpAbility = kind },
-                    "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot");
-            case "HyperDrive Systems":
-                return (UpgradeEffect.None, "None yet: hyperdrive abilities are not implemented");
-            default:
-                return (fromBlock, blockBasis);
-        }
+            MaximumSpeed = u!.VehicleTopSpeed.Value / PerMille,
+            HyperMaximumSpeed = u.VehicleHyperTopSpeed.Value / PerMille,
+            ForwardThrust = u.VehicleThrust.Value / PerMille,
+            RotationSpeed = u.VehicleRotate.Value / PerMille,
+            ExtraEnergy = u.ExtraCapacity.Value,
+            ExtraEnergyPerSecond = OriginalEnergyScale.PerSecond(u.RechargeRate.Value),
+        };
+        var basis = $"ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed {u.VehicleTopSpeed.Value}, f[43] Vehicle Hyper Top Speed {u.VehicleHyperTopSpeed.Value}, "
+            + $"f[44] Vehicle Thrust {u.VehicleThrust.Value}, f[45] Vehicle Rotate {u.VehicleRotate.Value}, f[33] Extra Capacity {u.ExtraCapacity.Value}, f[34] Recharge Rate {u.RechargeRate.Value}; "
+            + "NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second";
+        if (family == OriginalArmor.ArmorCategory && OriginalArmor.TryOf(item, out var armor))
+            return (effect with { Armor = ArmorOf(armor!) }, basis + "; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), "
+                + "Ignore / 1000 hull points, NEW: Percent read as per mille");
+        return (effect, basis);
     }
 
     /// <summary>The protection an original armour gives (RT-F041).</summary>
