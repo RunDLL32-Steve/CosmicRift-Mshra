@@ -12,7 +12,7 @@ Contains `claude/project-thread-xl0fa3` (PR #155), which contains #153 and #154.
 -   `WorldSimulation` takes the mines the hull can lay and the kinds that may lie in a saved sector, instead of one mine.
 -   Review finding R1-1 of #153: the station smoke test fires a round and at once reloads the profile, then relaunches, and requires the round to stay used. It fails without the `RecordAmmoUse` call in `ReconcileHold`, and without both calls on the sector-save path. Either of those two covers a relaunch alone.
 
-Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): client build 0 warnings; `dotnet test tests/Unit` with pinned assets at `eb1514e` 1,592 passed, 0 failed, 5 existing skips; 6 integration tests passed; Godot `--smoke-test` passed after one smoke step was changed to pick the Plasma Mine from the three mines; the Upgrades page was checked in a rendered capture; `format-check.py` and `check-trackers.py` pass.
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): client build 0 warnings; `dotnet test tests/Unit` with pinned assets at `eb1514e`, on the merge with #155, 1,594 passed, 0 failed, 5 existing skips; 6 integration tests passed; Godot `--smoke-test` passed after one smoke step was changed to pick the Plasma Mine from the three mines; the Upgrades page was checked in a rendered capture; `format-check.py` and `check-trackers.py` pass.
 
 Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
 

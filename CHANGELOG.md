@@ -7,6 +7,11 @@
 -   Mines already laid stay in the sector, with their own kind, when their owner changes to a hull that cannot lay them.
 -   Still open: the Shard Mine (its spray of projectiles is undecoded), and the Disruptor, Concussion and Repulsor Mines (they disable or push ships).
 
+## Entry and time-away fixes from the backlog review — December 22, 2026
+
+-   A pilot who comes back from spectator mode now enters through the team's original entry warp group, like any other entry (RT-F052), instead of one fixed point. The point is drawn once per stay in spectator mode, so the saved ship, a relaunch and the ship picker agree (review of #146, R2-1).
+-   Minerals no longer depend on how time away is split. The shortcut for long absences skipped attempts and random draws, so one long absence and the same time in parts gave different fields. Every attempt now runs. Nothing refilled early before or refills early now.
+
 ## The Solar Mold grows, and the Null stations wait for a crowded sector — December 22, 2026
 
 -   RT-F062: one Solar Mold stands in the sector from the start, in the area of `LIO/Rogue.lio` row 80, and after one is destroyed another comes within 80 minutes. It has 500 hull, repairs 1 hull a second, never fires, and is announced with the original "Solar Mold infestation reported!".
