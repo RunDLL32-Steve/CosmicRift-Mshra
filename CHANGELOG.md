@@ -1,5 +1,10 @@
 # Changelog
 
+## Entry and time-away fixes from the backlog review — December 22, 2026
+
+-   A pilot who comes back from spectator mode now enters through the team's original entry warp group, like any other entry (RT-F052), instead of one fixed point. The point is drawn once per stay in spectator mode, so the saved ship, a relaunch and the ship picker agree (review of #146, R2-1).
+-   Minerals no longer depend on how time away is split. The shortcut for long absences skipped attempts and random draws, so one long absence and the same time in parts gave different fields. Every attempt now runs. Nothing refilled early before or refills early now.
+
 ## Home stores sell original guns and energy bombs — December 22, 2026
 
 -   Every home store has a Weapons page with 13 original weapons at their original prices. Until now every ship could only fire the cannon it started with. Guns: Plasma Cannon 2,000, Bio Cannon 2,000, D-Cannon 5,000, Fusion Torch 5,500 and Meson Cannon 9,000. Bombs: Plasma 5,000, Moltor 5,500, Meson and Tachyon 6,000, Fusion 6,500, Tetron and Mega Moltor 7,500 and Blackout 8,500.

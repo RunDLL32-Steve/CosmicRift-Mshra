@@ -98,6 +98,7 @@ public partial class GameClient : Node2D
     private WorldSimulation? _dockWorld;
     private int _dockWarningsSeen;
     private bool _spectatorShown;
+    private SpawnDefinition? _spectatorEntry; // see SpectatorEntry
     private SectorMapOverlay _sectorMap = null!;
 
     /// <summary>The weapon definition a ship definition starts with, as the roster names it.</summary>
@@ -994,10 +995,9 @@ public partial class GameClient : Node2D
         if (_session?.Profile is null || _world is null) return null;
         var player = _world.Player;
         if (player.IsDestroyed) return null; // a wreck is recorded as a destruction (CommitDestruction), never saved as a condition
-        // A pilot in spectator mode comes back at the team spawn, so the ship is saved there; otherwise it is saved where it is,
+        // A pilot in spectator mode comes back at the team's entry warp, so the ship is saved there; otherwise it is saved where it is,
         // with when it last moved, so the 60-second dock clock keeps running while the pilot is away.
-        var spawn = _catalog.Sector.PlayerSpawn;
-        var (x, y, heading) = _world.PlayerIsSpectator ? (spawn.X, spawn.Y, spawn.Heading) : (player.Position.X, player.Position.Y, player.Heading);
+        var (x, y, heading) = _world.PlayerIsSpectator && SpectatorEntry() is var spawn ? (spawn.X, spawn.Y, spawn.Heading) : (player.Position.X, player.Position.Y, player.Heading);
         var stillSince = _world.PlayerIsSpectator ? (DateTimeOffset?)null : ShipPlacement.StillSince(_world.PlayerStillTicks, ClockUtcNow);
         var result = Await(_session.SaveShipAsync(player.Hull, x, y, heading, ShipPlacement.CoordinateVersionFor(_map), stillSince));
         if (!result.Saved) _profileStatus = $"Ship condition could not be saved ({result.Reason}).";
@@ -1066,7 +1066,7 @@ public partial class GameClient : Node2D
 
     /// <summary>
     /// The 60-second dock rule (CFG MaxTimeAllowed on the Repair Docks and Trade Zones): shows the world's half-time warning, and
-    /// when the world sends the pilot to spectator mode, closes whatever screen is open, saves the ship at the team spawn and
+    /// when the world sends the pilot to spectator mode, closes whatever screen is open, saves the ship at the team's entry warp and
     /// shows the ship picker, which is how a spectator enters again. The world decides both; this only displays them.
     /// </summary>
     private void ObserveDockTime()
@@ -1086,6 +1086,7 @@ public partial class GameClient : Node2D
         if (!_world.PlayerIsSpectator)
         {
             _spectatorShown = false;
+            _spectatorEntry = null;
             return;
         }
         if (_spectatorShown) return;
@@ -1098,7 +1099,7 @@ public partial class GameClient : Node2D
             _hud.SetMenuVisible(false);
         }
         SetSectorMapVisible(false);
-        SaveShip(); // saved at the team spawn, where it comes back
+        SaveShip(); // saved at the team's entry warp, where it comes back
         Notice(WorldSimulation.SentToSpectatorMessage, warning: true);
         if (_session?.Profile is { OwnedShips.Count: > 0 })
         {
@@ -1106,14 +1107,26 @@ public partial class GameClient : Node2D
             _shipPicker.SetStatus($"{WorldSimulation.SentToSpectatorMessage} Choose a ship to enter.", error: true);
             return;
         }
-        // Offline there is no picker: the ship enters again at once, at the team spawn.
-        var spawn = _catalog.Sector.PlayerSpawn;
+        // Offline there is no picker: the ship enters again at once, at the team's entry warp.
+        var spawn = SpectatorEntry();
         _world.ReturnFromSpectator(new System.Numerics.Vector2(spawn.X, spawn.Y), spawn.Heading);
+        _spectatorEntry = null;
         _spectatorShown = false;
-        Notice($"{WorldSimulation.SentToSpectatorMessage} Back at the team spawn.", warning: true);
+        Notice($"{WorldSimulation.SentToSpectatorMessage} Back at your team's entry point.", warning: true);
     }
 
     public bool PlayerIsSpectator => _world.PlayerIsSpectator;
+
+    /// <summary>
+    /// Where the pilot in spectator mode enters again: the emulator's unspec is an arena entry, so it goes through the team's entry
+    /// warp group like any other (RT-F052). Drawn once per stay in spectator mode, so the saved ship, a relaunch and the ship
+    /// picker all agree on the point.
+    /// </summary>
+    private SpawnDefinition SpectatorEntry()
+    {
+        if (_team is not { } team) return _catalog.Sector.PlayerSpawn;
+        return _spectatorEntry ??= ResolveEntry(_smokeProfileRoot is null ? Guid.NewGuid() : SmokeWorldId(_smokeWorlds + 1), team.Index, afterDestruction: false);
+    }
 
     public void ShowShipPicker()
     {
@@ -1160,18 +1173,19 @@ public partial class GameClient : Node2D
         // ship pick and is repaired at the station's Full Repair for 500 credits (Steve, Nov 4 2026). A ship never flown (new or
         // just bought) and a ship respawned after destruction have no saved condition, so they start at full hull.
         // Choosing a ship is how a spectator enters again (CFG ExitSpectatorMessage: "You must choose a ship before you can enter.
-        // Press f11."): the emulator's unspec re-enters the arena, so the ship comes back at the team spawn, still damaged. That
+        // Press f11."): the emulator's unspec re-enters the arena, so the ship comes back through the team's entry warp, still damaged. That
         // holds for whichever ship was chosen: another one leaves the place it was parked and keeps its own hull.
-        var entry = _catalog.Sector.PlayerSpawn;
+        var entry = SpectatorEntry();
         var entryPosition = new System.Numerics.Vector2(entry.X, entry.Y);
         var returned = _world.ReturnFromSpectator(entryPosition, entry.Heading)
             || (wasSpectator && _world.RestorePlayer(entryPosition, entry.Heading, _world.Player.Hull));
         if (returned) _spectatorShown = false;
+        _spectatorEntry = null;
         SaveShip();
         _shipPickerVisible = false;
         _shipPicker.Visible = false;
         _hud.Visible = !_stationVisible && !_inspectionVisible;
-        Notice(returned ? $"Flying the {_catalog.Ship.Name}, back from spectator mode at the team spawn." : $"Flying the {_catalog.Ship.Name}.");
+        Notice(returned ? $"Flying the {_catalog.Ship.Name}, back from spectator mode at your team's entry point." : $"Flying the {_catalog.Ship.Name}.");
     }
 
     /// <summary>

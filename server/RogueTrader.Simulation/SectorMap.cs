@@ -193,9 +193,6 @@ public sealed class SectorMap
     /// <summary>Whether a ship at <paramref name="position"/> is in a safe zone (CFG Safety=1): no damage, no firing.</summary>
     public bool IsSafeAt(Vector2 position) => RuleAt(position).Safety;
 
-    /// <summary>Longest drop life of any terrain, in ticks.</summary>
-    public long LongestPrizeExpireTicks => _prizeExpireTicks.Max();
-
     /// <summary>Converts an LIO position (original map units) to a map position.</summary>
     public Vector2 FromLio(float x, float y) => new Vector2(x, y) - LioOffset;
 

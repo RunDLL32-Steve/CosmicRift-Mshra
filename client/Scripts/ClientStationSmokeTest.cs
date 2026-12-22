@@ -238,7 +238,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
 
             // The 60-second dock rule (CFG MaxTimeAllowed=60 on the Repair Docks): an open station screen is activity and keeps
             // the clock at zero (Steve, Nov 17 2026); once undocked, a warning comes at 30 s still, and past 60 s the pilot is sent
-            // to spectator mode and must choose a ship to enter again, at the team spawn, with the hull damage kept. The world's
+            // to spectator mode and must choose a ship to enter again, through the team's entry warp, with the hull damage kept. The world's
             // own real-time path stands in for the minutes that pass.
             readWorld().RestorePlayer(readWorld().Player.Position, readWorld().Player.Heading, player.Definition.Defense.MaximumHull - 20);
             Require(readWorld().DockTimeLimitSecondsHere == 60, $"{repairDock.Name} must limit a still ship to 60 s, got {readWorld().DockTimeLimitSecondsHere}.");
@@ -262,14 +262,19 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             await nextPhysicsFrame();
             Require(readWorld().PlayerIsSpectator && client.ShipPickerVisible && !client.StationVisible,
                 "Past 60 s still at the Repair Dock the pilot must be in spectator mode with the ship picker open.");
-            var teamSpawn = readWorld().Catalog.Sector.PlayerSpawn;
-            Require(session.Profile!.Ship is { } parked && Math.Abs(parked.X - teamSpawn.X) < 0.01f && Math.Abs(parked.Y - teamSpawn.Y) < 0.01f,
-                "A pilot sent to spectator mode must be saved at the team spawn, so a relaunch cannot put the ship back in the dock.");
+            // Entering again goes through the team's entry warp group (RT-F052), drawn once and saved, so a relaunch agrees with the picker.
+            var entryMap = readWorld().Map!;
+            bool InEntryWarp(float x, float y) => entryMap.WarpFields.Any(w => w.WarpGroup == entryMap.InitialEntryWarpGroup
+                && w.Mode == WarpFieldMode.SpecificTeam && w.ModeParameter == client.Team!.Index
+                && Math.Abs(x - w.X) <= w.Width / 2f + 1 && Math.Abs(y - w.Y) <= w.Height / 2f + 1);
+            var entry = session.Profile!.Ship!;
+            Require(InEntryWarp(entry.X, entry.Y),
+                $"A pilot sent to spectator mode must be saved at an entry warp of the team, so a relaunch cannot put the ship back in the dock, got ({entry.X}, {entry.Y}).");
             Require(client.Picker.Press(activeHull) && !client.ShipPickerVisible && !readWorld().PlayerIsSpectator
-                && Math.Abs(readWorld().Player.Position.X - teamSpawn.X) < 0.01f && Math.Abs(readWorld().Player.Position.Y - teamSpawn.Y) < 0.01f
+                && Math.Abs(readWorld().Player.Position.X - entry.X) < 0.01f && Math.Abs(readWorld().Player.Position.Y - entry.Y) < 0.01f
                 && Math.Abs(readWorld().Player.Hull - (player.Definition.Defense.MaximumHull - 20)) < 0.01f,
-                $"Choosing a ship must bring the pilot back at the team spawn with the hull kept, got {readWorld().Player.Position} hull {readWorld().Player.Hull}.");
-            GD.Print($"STATION SMOKE PASS: the open station screen held the dock clock at zero; 30 s still at {repairDock.Name} warned, 60 s sent the pilot to spectator mode, and choosing a ship entered again at the team spawn with the hull damage kept");
+                $"Choosing a ship must bring the pilot back at the saved entry warp with the hull kept, got {readWorld().Player.Position} hull {readWorld().Player.Hull}.");
+            GD.Print($"STATION SMOKE PASS: the open station screen held the dock clock at zero; 30 s still at {repairDock.Name} warned, 60 s sent the pilot to spectator mode, and choosing a ship entered again through the team's entry warp with the hull damage kept");
             readWorld().RestorePlayer(readWorld().Player.Position, readWorld().Player.Heading, player.Definition.Defense.MaximumHull);
             await DockAt(repairDock);
             await Undock();
@@ -483,7 +488,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(hud.CreditsText == $"CREDITS  {reopened.Wallet:N0}", "The HUD must show the reopened wallet.");
             GD.Print($"STATION SMOKE PASS: reload and reopen restored revision {reopened.Revision}, wallet {reopened.Wallet}, hull {ship.Hull:0} at ({ship.X:0}, {ship.Y:0}), {reopened.Upgrades.Count} upgrade(s)");
 
-            // Review R1-1 of #140: a spectator who enters again in a different owned ship also starts at the team spawn, not where
+            // Review R1-1 of #140: a spectator who enters again in a different owned ship also starts at the entry warp, not where
             // that ship was parked, and keeps the hull damage it was parked with.
             session = client.Session!;
             for (var n = 0; session.Profile!.Wallet < sameRace.Price; n++)
@@ -502,15 +507,17 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             readWorld().ElapseWithoutTicking(61 * WorldSimulation.TickRate);
             await nextPhysicsFrame();
             Require(readWorld().PlayerIsSpectator && client.ShipPickerVisible, "Past 60 s still at the Repair Dock the pilot must be in spectator mode again.");
+            var secondEntry = session.Profile!.Ship!;
+            Require(InEntryWarp(secondEntry.X, secondEntry.Y), $"The second stay in spectator mode must also be saved at an entry warp of the team, got ({secondEntry.X}, {secondEntry.Y}).");
             Require(client.Picker.Press(sameRace.HullId) && client.ActiveHullId == sameRace.HullId && !readWorld().PlayerIsSpectator && !client.ShipPickerVisible,
                 "A spectator must be able to enter again in the other owned ship.");
-            Require(System.Numerics.Vector2.Distance(readWorld().Player.Position, new System.Numerics.Vector2(teamSpawn.X, teamSpawn.Y)) < 0.01f
+            Require(System.Numerics.Vector2.Distance(readWorld().Player.Position, new System.Numerics.Vector2(secondEntry.X, secondEntry.Y)) < 0.01f
                 && readWorld().Player.Velocity == System.Numerics.Vector2.Zero && readWorld().PlayerStillTicks == 0
                 && Math.Abs(readWorld().Player.Hull - parkedHull) < 0.01f,
-                $"The other ship must enter at the team spawn at rest with its own hull damage, got {readWorld().Player.Position} hull {readWorld().Player.Hull} (parked at {parkedAt}, hull {parkedHull}).");
-            Require(session.Profile!.Ship is { } entered && Math.Abs(entered.X - teamSpawn.X) < 0.01f && Math.Abs(entered.Y - teamSpawn.Y) < 0.01f,
-                "The entry at the team spawn must be saved.");
-            GD.Print("STATION SMOKE PASS: a spectator who chose another owned ship entered at the team spawn, not where it was parked, with its hull damage kept");
+                $"The other ship must enter at the entry warp at rest with its own hull damage, got {readWorld().Player.Position} hull {readWorld().Player.Hull} (parked at {parkedAt}, hull {parkedHull}).");
+            Require(session.Profile!.Ship is { } entered && Math.Abs(entered.X - secondEntry.X) < 0.01f && Math.Abs(entered.Y - secondEntry.Y) < 0.01f,
+                "The entry must be saved.");
+            GD.Print("STATION SMOKE PASS: a spectator who chose another owned ship entered at the entry warp, not where it was parked, with its hull damage kept");
 
             // RT-F053 Free Traders: the pause menu's join is checked by the server (store zone, energy), enters deep space, keeps the hull
             // and survives a relaunch. Going back is refused in open deep space (CFG TeamChangeEnabled=0 on terrain 0).
