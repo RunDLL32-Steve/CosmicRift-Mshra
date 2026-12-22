@@ -90,6 +90,11 @@ public static class WorldStateHasher
             }
             hash = Add(hash, world.Pickups.Count);
         }
+        foreach (var (item, quantity) in world.UnrecordedAmmo) // empty unless a gun that needs ammunition fired in the last second
+        {
+            hash = Add(hash, item);
+            hash = Add(hash, quantity);
+        }
         return hash;
     }
 

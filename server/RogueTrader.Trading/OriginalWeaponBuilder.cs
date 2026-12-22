@@ -99,9 +99,9 @@ public static class OriginalWeaponBuilder
     private const int SkillLogicField = 5;
 
     /// <summary>
-    /// The guns a store sells, in ITM order: projectile rows of the gun slot with a buy price that need no ammunition, carry the
-    /// ship's own speed forward and live a positive time. That is five: Plasma, Meson, Bio and D-Cannon and the Fusion Torch. The
-    /// ammunition guns need an ammunition slot first, and the meaning of the beams' inheritedSpeed -550 is open.
+    /// The guns a store sells, in ITM order: projectile rows of the gun slot with a buy price that carry the ship's
+    /// own speed forward and live a positive time. That is nine: Plasma, Meson, Bio and D-Cannon and the Fusion Torch, and the Light,
+    /// Mass and Heavy Mass Driver and the Moltor Cannon, which use ammunition. The meaning of the beams' inheritedSpeed -550 is open.
     /// </summary>
     public static IReadOnlyList<OriginalItem> StoreGuns(OriginalItemCatalog items) => Sold(items, GunHeldCategory).ToList();
 
@@ -109,8 +109,8 @@ public static class OriginalWeaponBuilder
     {
         ArgumentNullException.ThrowIfNull(items);
         return items.Items.Where(i => OriginalProjectile.TryOf(i, out var p) && i.Buy.Value > 0
+            && (heldCategory == GunHeldCategory || i.Record.Int(WeaponChainFields.AmmoItem).Value == 0)
             && i.Record.Int(HeldCategoryField).Value == heldCategory
-            && i.Record.Int(WeaponChainFields.AmmoItem).Value == 0
             && p!.InheritedSpeed.Value >= 0 && p.AliveTime.Value > 0);
     }
 
@@ -154,7 +154,34 @@ public static class OriginalWeaponBuilder
                 HeldCategory = item.Record.Int(HeldCategoryField).Value,
                 Hulls = ids,
                 StartsOn = starts,
-                Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}) f[8]={item.Buy.Value}, f[20]={item.Record.Int(HeldCategoryField).Value}, f[5]=\"{raw}\"",
+                AmmoItemId = AmmoOf(item)?.ItemId,
+                Sell = item.Sell.Value >= 0 ? item.Sell.Value : null,
+                Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}) f[8]={item.Buy.Value}, f[15]={item.Sell.Value}, f[20]={item.Record.Int(HeldCategoryField).Value}, f[5]=\"{raw}\"" + (AmmoOf(item) is { } ammo ? $", f[{WeaponChainFields.AmmoItem}]={ammo.ItemId}" : ""),
+            };
+        }).ToList();
+    }
+
+    /// <summary>What one shot of <paramref name="item"/> uses up (f[31] useAmmoID, f[32] ammoUsedPerShot); null when it needs none.</summary>
+    private static WeaponAmmo? AmmoOf(OriginalItem item)
+    {
+        var id = item.Record.Int(WeaponChainFields.AmmoItem).Value;
+        return id == 0 ? null : new WeaponAmmo(id.ToString(CultureInfo.InvariantCulture), item.Record.Int(WeaponChainFields.AmmoUsedPerShot).Value);
+    }
+
+    /// <summary>The ammunition rows the store guns use, in ITM order.</summary>
+    public static IReadOnlyList<StationAmmo> StoreAmmunition(OriginalItemCatalog items)
+    {
+        var used = StoreGuns(items).Select(g => AmmoOf(g)?.ItemId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var rows = items.Items.Where(i => used.Contains(WeaponId(i))).ToList();
+        if (rows.Count != used.Count) throw new OriginalDataException($"The store guns use {used.Count} ammunition items, but {rows.Count} ITM rows have those ids.");
+        return rows.Select(i =>
+        {
+            var maxAllowed = i.Record.Int(OriginalMineBuilder.MaxAllowedField).Value;
+            if (maxAllowed >= 0) throw new OriginalDataException($"{i.Name} (ITM row {i.RowNumber}) has no carry limit in f[{OriginalMineBuilder.MaxAllowedField}].");
+            return new StationAmmo(WeaponId(i), i.Name, i.Mass.Value, i.Buy.Value, i.Sell.Value, -maxAllowed)
+            {
+                Source = $"ITM/Rogue_mp.itm row {i.RowNumber} (id {i.Id}) f[8]={i.Buy.Value}, f[15]={i.Sell.Value}, f[{OriginalMineBuilder.MaxAllowedField}]={maxAllowed} "
+                    + "(the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)",
             };
         }).ToList();
     }
@@ -208,6 +235,8 @@ public static class OriginalWeaponBuilder
             EnergyCost = OriginalEnergyScale.ItemEnergy(energyCost),
             LifetimeSeconds = OriginalShipPhysics.LifetimeSeconds(projectile),
             InheritsShipVelocity = Fixture.InheritsShipVelocity,
+            InheritedVelocityShare = projectile.InheritedSpeed.Value is > 0 and < WholeInheritedSpeed ? projectile.InheritedSpeed.Value / (float)WholeInheritedSpeed : null,
+            Ammo = AmmoOf(item),
             Blast = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
                 + $"f[{ItmDamageFields.EnergyCostTerrain0}] energy cost {energyCost}, f[{ItmProjectileFields.FireDelay}] fireDelay {projectile.FireDelay.Value} (10 ms units), "
@@ -215,17 +244,22 @@ public static class OriginalWeaponBuilder
                 + $"f[{ItmProjectileFields.MuzzleVelocity}] muzzleVelocity {projectile.MuzzleVelocity.Value} (thousandths of a pixel per 10 ms, G10 W2), "
                 + $"f[{ItmProjectileFields.AliveTime}] aliveTime {projectile.AliveTime.Value} (10 ms units, G10 W3)"
                 + (blast ? $"; damage radii f[{hullField - ItmDamageFields.RadiusBeforeInner}] and f[{ItmDamageFields.EnergyDamageInner - ItmDamageFields.RadiusBeforeInner}] in pixels, outer values one field after the inner ones." : "."),
-            NewValues = Notes(projectile, blast),
+            NewValues = Notes(item.Record, projectile, blast),
         };
     }
 
-    private static IReadOnlyList<string> Notes(OriginalProjectile projectile, bool blast)
+    /// <summary>f[94] inheritedSpeed of a shot that keeps all of the ship's velocity, read as per mille.</summary>
+    private const int WholeInheritedSpeed = 1000;
+    /// <summary>f[58] reloadDelayNormal, f[60] reloadDelayAsync and f[66] recoil (the emulator's Docs/Itm/Projectile.txt elements 59, 61 and 67).</summary>
+    private const int ReloadDelayField = 58, AsyncReloadDelayField = 60, RecoilField = 66;
+
+    private static IReadOnlyList<string> Notes(RawRecord record, OriginalProjectile projectile, bool blast)
     {
         List<string> notes =
         [
             "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
             $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
-            $"Inherits the ship's whole velocity (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille, unvalidated).",
+            $"Inherits {(projectile.InheritedSpeed.Value is <= 0 or WholeInheritedSpeed ? "the ship's whole velocity" : $"{projectile.InheritedSpeed.Value / 10f:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille, unvalidated).",
             blast
                 ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). "
                     + (projectile.DamageMode.Value == EveryoneDamageMode
@@ -237,6 +271,14 @@ public static class OriginalWeaponBuilder
             notes.Add($"The shot explodes on the first wall (f[{ItmProjectileFields.BounceCount}] bounceCount={projectile.BounceCount.Value} is not applied).");
         if (projectile.AntiRotate.Value != 0)
             notes.Add($"The {projectile.AntiRotate.Value * 10} ms stop to the struck ship's turning (f[{ItmProjectileFields.AntiRotate}]) is not applied: no ship it can hit steers yet.");
+        if (record.Int(WeaponChainFields.AmmoItem).Value != 0)
+        {
+            if (projectile.AmmoCapacity.Value != 0)
+                notes.Add($"The clip of {projectile.AmmoCapacity.Value} (f[{ItmProjectileFields.AmmoCapacity}] ammoCapacity) adds no pause: its normal reload delay f[{ReloadDelayField}] is {record.Int(ReloadDelayField).Value}, "
+                    + $"which the emulator applies when a clip runs out; the asynchronous reload f[{AsyncReloadDelayField}]={record.Int(AsyncReloadDelayField).Value} is undecoded.");
+            if (record.Int(RecoilField).Value is var recoil and not 0)
+                notes.Add($"Recoil f[{RecoilField}]={recoil} is not applied (unit and direction undecoded).");
+        }
         return notes;
     }
 

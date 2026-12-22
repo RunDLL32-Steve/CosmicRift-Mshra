@@ -1,5 +1,14 @@
 # Changelog
 
+## Guns that use ammunition, and weapons sell back — December 22, 2026
+
+-   Home stores sell four more original guns: Light Mass Driver 2,500, Mass Driver 5,000, Heavy Mass Driver 8,500 and Moltor Cannon 5,000. Each shot uses one round and only 10 to 25 energy, against 60 for a Plasma Cannon shot.
+-   The Weapons page sells their ammunition at the original prices, up to the original carry limits: Light Mass Driver Pellets 1 credit (500), Mass Driver Pellets 2 (250), Heavy Mass Driver Pellets 3 (150) and Moltor Rocks 2 (250). Rounds sell back for what they cost and stay with you when the ship is destroyed. The flight display shows how many are left.
+-   Guns and bomb projectors you bought sell back for their original resale price (ITM f[15]), 1,500 to 7,500 credits. The gun a ship comes with cannot be sold.
+-   NEW: a gun with no ammunition is passed over when you dock or enter the sector, so a pilot who runs out gets the next best gun back. It never changes in flight.
+-   No cheating: rounds leave the hold with each shot and are taken from the saved profile once a second through the same idempotent queue as space mines, and before every sector save, so a relaunch or a reset never gives fired rounds back.
+-   The Moltor Cannon's shots keep 75% of the ship's speed (inheritedSpeed 750, read as per mille like the other guns' 1000). Not applied: recoil, and the Heavy Mass Driver's clip of 5, whose normal reload delay is 0. No parity box is ticked.
+
 ## Home stores sell original guns and energy bombs — December 22, 2026
 
 -   Every home store has a Weapons page with 13 original weapons at their original prices. Until now every ship could only fire the cannon it started with. Guns: Plasma Cannon 2,000, Bio Cannon 2,000, D-Cannon 5,000, Fusion Torch 5,500 and Meson Cannon 9,000. Bombs: Plasma 5,000, Moltor 5,500, Meson and Tachyon 6,000, Fusion 6,500, Tetron and Mega Moltor 7,500 and Blackout 8,500.
