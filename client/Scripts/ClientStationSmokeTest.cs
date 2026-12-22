@@ -320,7 +320,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             GD.Print($"STATION SMOKE PASS: {upgrade.Name} sold back for {upgrade.Sell!.Value:N0} credits");
             // Weapons page: the hull's own gun is fitted; an affordable better gun is bought, saved and fired by the ship being flown.
             var ownGun = readWorld().Player.Weapon;
-            var gun = station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot && session.UpgradeRefusal(w.Id) == RejectionReason.None).OrderBy(w => w.Price).First();
+            var gun = station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot && w.AmmoItemId is null && session.UpgradeRefusal(w.Id) == RejectionReason.None).OrderBy(w => w.Price).First();
             var otherRaceGun = station.Weapons.First(w => !w.Hulls.Contains(session.Profile!.ShipHullId!));
             Require(FindAction($"weapon:{ownGun.Id}").Text == "FITTED" && FindAction($"weapon:{otherRaceGun.Id}").Disabled,
                 "The Weapons page must show the ship's own gun as fitted and close another race's gun.");
@@ -340,6 +340,19 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Press($"weapon:{bomb.Id}");
             Require(readWorld().Player.Bomb?.Id == bomb.Id && readWorld().Player.Weapon.Id == gun.Id && FindAction($"weapon:{bomb.Id}").Text == "FITTED",
                 $"Buying the {bomb.Name} must fill the bomb slot and leave the gun, got '{client.Station.StatusText}'.");
+            // A gun that needs ammunition waits until its rounds are aboard; selling the better gun makes room for it.
+            var ammoGun = station.Weapons.First(w => w.AmmoItemId is not null && w.Hulls.Contains(session.Profile!.ShipHullId!));
+            var rounds = station.Ammunition.Single(a => a.Id == ammoGun.AmmoItemId);
+            for (var wave = 2000; session.Profile!.Wallet < ammoGun.Price + 1_000; wave++)
+                Require((await session.GrantKillRewardAsync("smoke-weapon", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                    "The smoke credits must be saved before the ammunition gun is bought.");
+            Press($"sellupgrade:{gun.Id}");
+            Press($"weapon:{ammoGun.Id}");
+            Require(session.Profile!.Upgrades.Contains(ammoGun.Id) && !session.Profile.Upgrades.Contains(gun.Id) && readWorld().Player.Weapon.Id == ownGun.Id
+                && FindAction($"weapon:{ammoGun.Id}").Text == "NO AMMO", $"The {ammoGun.Name} must wait for its {rounds.Name}, got '{client.Station.StatusText}'.");
+            Press($"ammo:{rounds.Id}");
+            Require(session.Profile!.Inventory.GetValueOrDefault(rounds.Id) == 50 && readWorld().Cargo.Quantity(rounds.Id) == 50 && readWorld().Player.Weapon.Id == ammoGun.Id,
+                $"50 {rounds.Name} must be loaded and fit the {ammoGun.Name}, got {session.Profile.Inventory.GetValueOrDefault(rounds.Id)}.");
             GD.Print($"STATION SMOKE PASS: the {bomb.Name} bought for {bomb.Price:N0} credits fills the bomb slot beside the {gun.Name}");
 
             // Ship Hulls page: the twelve original exchanges at their original price, open only to a pilot of the same race.
@@ -389,6 +402,17 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 .Select(offset => readWorld().Player.Position + offset)
                 .First(at => !map.IsBlocked(at) && !map.IsSafeAt(at) && station.DockedAt(at.X, at.Y) is null);
             readWorld().RestorePlayer(open, readWorld().Player.Heading, readWorld().Player.Hull);
+            // Rounds leave the hold with each shot and the saved profile within a second.
+            var shotsBefore = readWorld().ShotsFired;
+            SendKey(Key.Space, true);
+            for (var frame = 0; frame < 30 && readWorld().ShotsFired < shotsBefore + 2; frame++) await nextPhysicsFrame();
+            SendKey(Key.Space, false);
+            var fired = (int)(readWorld().ShotsFired - shotsBefore);
+            for (var frame = 0; frame < 180 && (session.Profile!.Inventory.GetValueOrDefault(rounds.Id) != 50 - fired || client.PendingPickups > 0); frame++) await nextPhysicsFrame();
+            Require(fired >= 2 && readWorld().Cargo.Quantity(rounds.Id) == 50 - fired && session.Profile!.Inventory.GetValueOrDefault(rounds.Id) == 50 - fired,
+                $"{fired} shots must use {fired} {rounds.Name} once, got {readWorld().Cargo.Quantity(rounds.Id)} aboard and {session.Profile!.Inventory.GetValueOrDefault(rounds.Id)} saved.");
+            Require(hud.TelemetryText.Contains($"{ammoGun.Name} x{50 - fired}"), $"The HUD must show the rounds left, got '{hud.TelemetryText}'.");
+            GD.Print($"STATION SMOKE PASS: the {ammoGun.Name} fired {fired} {rounds.Name}; the use was saved once and shown on the HUD");
             SendKey(Key.Tab, true);
             for (var frame = 0; frame < 10 && readWorld().MinesLaid == minesBefore; frame++) await nextPhysicsFrame();
             SendKey(Key.Tab, false);
@@ -417,7 +441,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(beforeDeath.Wallet > 0 && afterDeath.Wallet == beforeDeath.Wallet - penalty && afterDeath.Ledger[^1].Kind == TransactionKind.ShipDestroyed,
                 $"A destroyed ship must cost {penalty} credits (20% of {beforeDeath.Wallet}), got wallet {afterDeath.Wallet}.");
             // Bought mines are kept (Steve, Nov 3 2026: all purchased items remain); everything else in the hold is lost.
-            var lost = beforeDeath.Inventory.Where(i => i.Key != munition.Id).ToDictionary(i => i.Key, i => i.Value);
+            var lost = beforeDeath.Inventory.Where(i => i.Key != munition.Id && i.Key != rounds.Id).ToDictionary(i => i.Key, i => i.Value);
             var lostUnits = lost.Values.Sum();
             // The hull itself also leaves its original wreck, VEH f[68..69] = 2008 x1 (Wreckage) on every original hull (RT-F043),
             // as its own pile that the pilot who died can never collect (review R1-1), so a death never pays.
@@ -431,11 +455,11 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 && cargoPiles.Sum(c => c.Quantity) == lostUnits && cargoPiles.Select(c => c.ItemId).Order().SequenceEqual(lost.Keys.Order())
                 && wreck.All(c => System.Numerics.Vector2.Distance(c.Position, deathPoint) < WorldSimulation.WreckSpreadRadius + 1),
                 $"The destroyed ship's {lostUnits} cargo units and its hull's Wreckage must spill into space as expiring piles, got {wreck.Sum(c => c.Quantity)}.");
-            Require(afterDeath.Inventory.Keys.SequenceEqual([munition.Id]) && afterDeath.Inventory[munition.Id] == 1
+            Require(afterDeath.Inventory.Count == 2 && afterDeath.Inventory.GetValueOrDefault(munition.Id) == 1 && afterDeath.Inventory.GetValueOrDefault(rounds.Id) == 50 - fired
                 && readWorld().Cargo.Quantity(munition.Id) == 1 && readWorld().Cargo.Quantity(pile.ItemId) == 0 && client.PendingPickups == 0
                 && afterDeath.Upgrades.SequenceEqual(beforeDeath.Upgrades)
                 && afterDeath.OwnedShips.Keys.SequenceEqual(beforeDeath.OwnedShips.Keys) && !client.DestructionPending,
-                "A destroyed ship must lose its cargo and keep its mines, upgrades and owned ships.");
+                "A destroyed ship must lose its cargo and keep its mines, ammunition, upgrades and owned ships.");
             Require(client.WorldInstanceId != worldBeforeDeath && !readWorld().Player.IsDestroyed
                 && Math.Abs(readWorld().Player.Hull - readWorld().Player.Definition.Defense.MaximumHull) < 0.01f,
                 "A destroyed ship must respawn with a full hull.");

@@ -124,11 +124,11 @@ public sealed class StationProfileSession
     public Task<TransactionResult> SellAsync(string itemId, int quantity, float shipX, float shipY, CancellationToken ct = default) =>
         _trading.SellAsync(RequireProfile(), shipX, shipY, new SellRequest(NewId(), RequireProfile(), SiteFor(SiteServices.Trade, shipX, shipY), itemId, quantity), ct);
 
-    /// <summary>Buys space mines (RT-F038) at the home store the ship is docked at; the carry limit is the cargo rule's.</summary>
+    /// <summary>Buys space mines (RT-F038) or ammunition at the home store the ship is docked at; the carry limit is the cargo rule's.</summary>
     public Task<TransactionResult> BuyMunitionAsync(string itemId, int quantity, float shipX, float shipY, CancellationToken ct = default) =>
         _trading.BuyAsync(RequireProfile(), shipX, shipY, new BuyRequest(NewId(), RequireProfile(), SiteFor(SiteServices.Store, shipX, shipY), itemId, quantity), ct);
 
-    /// <summary>Sells space mines back at the home store the ship is docked at.</summary>
+    /// <summary>Sells space mines or ammunition back at the home store the ship is docked at.</summary>
     public Task<TransactionResult> SellMunitionAsync(string itemId, int quantity, float shipX, float shipY, CancellationToken ct = default) =>
         _trading.SellAsync(RequireProfile(), shipX, shipY, new SellRequest(NewId(), RequireProfile(), SiteFor(SiteServices.Store, shipX, shipY), itemId, quantity), ct);
 
@@ -162,7 +162,7 @@ public sealed class StationProfileSession
     }
 
     /// <summary>
-    /// Sells an installed upgrade or armour back at the home store for its original resale price (RT-F049). The upgrade leaves the
+    /// Sells an installed upgrade, armour or bought weapon back at the home store for its original resale price (RT-F049). The upgrade leaves the
     /// profile in the same saved step, so a fitted armour is unfitted with the sale and the next best item of its slot (if any)
     /// becomes active.
     /// </summary>
@@ -173,7 +173,7 @@ public sealed class StationProfileSession
     }
 
     /// <summary>The credits an installed upgrade pays when sold back, or null when it cannot be sold (raw -1 or unknown).</summary>
-    public long? UpgradeResale(string upgradeId) => Station.Upgrades.FirstOrDefault(u => u.Id == upgradeId)?.Sell;
+    public long? UpgradeResale(string upgradeId) => Station.Upgrades.FirstOrDefault(u => u.Id == upgradeId)?.Sell ?? Station.Weapons.FirstOrDefault(w => w.Id == upgradeId)?.Sell;
 
     /// <summary>Why buying this upgrade now would have no effect (<see cref="RejectionReason.None"/> when it would).</summary>
     public RejectionReason UpgradeRefusal(string upgradeId)
@@ -193,13 +193,17 @@ public sealed class StationProfileSession
         if (profile is null || profile.Upgrades.Contains(weapon.Id)) return RejectionReason.None;
         var hull = profile.ShipHullId ?? "";
         if (!weapon.Hulls.Contains(hull)) return RejectionReason.WeaponNotForHull;
-        return !weapon.StartsOn.Contains(hull) && WeaponFitting.Fitted(Station, hull, profile.Upgrades.Append(weapon.Id), weapon.HeldCategory)?.Id == weapon.Id
+        // The new weapon counts as loaded, since its ammunition is bought after it; the owned ones count only if they can fire.
+        var carried = profile.Inventory.ToDictionary(StringComparer.Ordinal);
+        if (weapon.AmmoItemId is { } ammo) carried[ammo] = 1;
+        return !weapon.StartsOn.Contains(hull)
+            && WeaponFitting.Fitted(Station, hull, profile.Upgrades.Append(weapon.Id), weapon.HeldCategory, carried)?.Id == weapon.Id
             ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
     }
 
     /// <summary>The weapon the active ship flies with in <paramref name="slot"/>; null when that is a starting gun no store sells, or nothing.</summary>
     public StationWeapon? FittedWeapon(int slot) =>
-        Profile?.ShipHullId is { } hull ? WeaponFitting.Fitted(Station, hull, Profile.Upgrades, slot) : null;
+        Profile?.ShipHullId is { } hull ? WeaponFitting.Fitted(Station, hull, Profile.Upgrades, slot, Profile.Inventory) : null;
 
     /// <summary>The owned upgrade that holds the same slot, if any.</summary>
     public StationUpgrade? SlotHolder(string upgradeId)

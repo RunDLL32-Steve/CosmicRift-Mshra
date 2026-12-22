@@ -187,6 +187,17 @@ public sealed record StationWeapon(string Id, string Name, long Price)
     public IReadOnlyList<string> Hulls { get; init; } = [];
     /// <summary>The hulls that come with it (VEH f[129] <c>addinv</c>); they carry it without buying it.</summary>
     public IReadOnlyList<string> StartsOn { get; init; } = [];
+    /// <summary>The item in <see cref="StationDefinition.Ammunition"/> it uses up; null for a weapon that needs none.</summary>
+    public string? AmmoItemId { get; init; }
+    /// <summary>ITM f[15] resale price; null when the raw value is -1 (cannot be sold back).</summary>
+    public long? Sell { get; init; }
+    public string Source { get; init; } = "";
+}
+
+/// <summary>Ammunition the home stores sell for the guns that use it; each round is a cargo item that stays with the pilot on destruction.</summary>
+/// <param name="MaxCarried">Most of these one hold carries.</param>
+public sealed record StationAmmo(string Id, string Name, long UnitWeight, long Buy, long Sell, int MaxCarried)
+{
     public string Source { get; init; } = "";
 }
 
@@ -212,6 +223,8 @@ public sealed class StationDefinition
     public IReadOnlyList<StationUpgrade> Upgrades { get; init; } = [];
     /// <summary>Guns and bomb projectors sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
     public IReadOnlyList<StationWeapon> Weapons { get; init; } = [];
+    /// <summary>Ammunition for <see cref="Weapons"/>.</summary>
+    public IReadOnlyList<StationAmmo> Ammunition { get; init; } = [];
     /// <summary>Space mines the home stores sell (RT-F038); each is also a cargo item that stays with the pilot on destruction.</summary>
     public IReadOnlyList<StationMunition> Munitions { get; init; } = [];
     /// <summary>The hyperdrive abilities of the implemented HyperDrive Systems rows (RT-F054); each names an upgrade of <see cref="Upgrades"/>.</summary>
@@ -261,7 +274,8 @@ public sealed class StationDefinition
     /// </summary>
     public CargoCatalog CreateCargoCatalog(long cargoCapacity) =>
         new(cargoCapacity, Goods.Select(g => new CargoItemDefinition(g.Id, g.UnitWeight))
-            .Concat(Munitions.Select(m => new CargoItemDefinition(m.Id, m.UnitWeight) { MaxQuantity = m.MaxCarried, KeptOnDestruction = true })),
+            .Concat(Munitions.Select(m => new CargoItemDefinition(m.Id, m.UnitWeight) { MaxQuantity = m.MaxCarried, KeptOnDestruction = true }))
+            .Concat(Ammunition.Select(a => new CargoItemDefinition(a.Id, a.UnitWeight) { MaxQuantity = a.MaxCarried, KeptOnDestruction = true })),
             Collectibles);
 
     /// <summary>The mine the ship lays (the first the stores sell), or null when the station sells none.</summary>
@@ -279,9 +293,9 @@ public sealed class StationDefinition
             .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
             // A raw buy of 0 means "cannot be bought" (emulator: buyPrice == 0 returns), so a free upgrade is never offered.
             .WithUpgradePrices(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price)).Concat(Weapons.Select(w => (w.Id, w.Price))), stores)
-            .WithUpgradeSellPrices(Upgrades.Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value)), stores)
+            .WithUpgradeSellPrices(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell))).Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value)), stores)
             .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
-            .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)), stores)
+            .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)).Concat(Ammunition.Select(a => (a.Id, (long?)a.Buy, (long?)a.Sell))), stores)
             .WithShipPrices((Ships ?? []).Select(h => (h.HullId, h.Price)), stores)
             .WithShipRequirements((Ships ?? []).Where(h => h.RequiresOneOf is { Count: > 0 }).Select(h => (h.HullId, (IReadOnlyCollection<string>)h.RequiresOneOf!)), stores)
             .WithRefineRecipes(Ids(SiteServices.Refine), Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
@@ -302,6 +316,7 @@ public sealed class StationDefinition
     public string NameOf(string itemId) =>
         Goods.FirstOrDefault(g => g.Id == itemId)?.Name
         ?? Munitions.FirstOrDefault(m => m.Id == itemId)?.Name
+        ?? Ammunition.FirstOrDefault(a => a.Id == itemId)?.Name
         ?? Upgrades.FirstOrDefault(u => u.Id == itemId)?.Name
         ?? Weapons.FirstOrDefault(w => w.Id == itemId)?.Name
         ?? Repairs.FirstOrDefault(r => r.Id == itemId)?.Name
@@ -406,6 +421,12 @@ public sealed class StationDefinition
         }
         foreach (var upgrade in Upgrades)
             if (upgrade.Effect is null) throw new InvalidDataException($"Upgrade '{upgrade.Id}' has no effect entry.");
+        foreach (var ammo in Ammunition)
+            if (ammo is null || ammo.MaxCarried < 1 || ammo.Buy < 0 || ammo.Sell < 0)
+                throw new InvalidDataException($"Ammunition '{ammo?.Id}' needs a carry limit and prices.");
+        foreach (var weapon in Weapons)
+            if (weapon.AmmoItemId is { } needed && Ammunition.All(a => a.Id != needed))
+                throw new InvalidDataException($"Weapon '{weapon.Id}' uses ammunition '{needed}', which the stores do not sell.");
         foreach (var weapon in Weapons)
             if (weapon.Hulls is not { Count: > 0 } || weapon.StartsOn is null || !weapon.StartsOn.All(weapon.Hulls.Contains))
                 throw new InvalidDataException($"Weapon '{weapon.Id}' must name the hulls that can carry it, including the ones that start with it.");

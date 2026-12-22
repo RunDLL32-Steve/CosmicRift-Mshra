@@ -120,6 +120,7 @@ public sealed partial class WorldSimulation
         }
         MoveProjectiles();
         StepMines();
+        if (_ammoUsed.Count > 0 && TickNumber >= _ammoRecordTick) RecordAmmoUse();
     }
 
     /// <summary>
@@ -302,12 +303,13 @@ public sealed partial class WorldSimulation
             ShotsRefusedInSafeZone++;
             return null;
         }
+        if (weapon.Ammo is { } ammo && !TryUseAmmo(ammo)) return null;
         Player.Energy -= weapon.EnergyCost;
         var direction = Direction(Player.Heading);
         var position = Player.Position + direction * (Player.Radius + weapon.ProjectileRadius + 1);
         var velocity = direction * weapon.MuzzleVelocity;
         if (weapon.InheritsShipVelocity)
-            velocity += Player.Velocity;
+            velocity += Player.Velocity * (weapon.InheritedVelocityShare ?? 1);
         _projectiles.Add(new ProjectileState(++_nextProjectileId, Player.Id, weapon, position, velocity));
         ShotsFired++;
         return TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));

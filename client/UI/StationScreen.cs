@@ -246,10 +246,11 @@ public partial class StationScreen : CanvasLayer
         }
 
         Clear(_weapons);
-        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one gun slot and one bomb slot: the highest-priced one you own that fits is used.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one gun slot and one bomb slot: the highest-priced one you own that fits is used. A gun with no ammunition is passed over.", 12, FlightHud.Muted));
         var slot = 0;
         foreach (var gun in _station.Weapons)
         {
+            if (gun.HeldCategory != slot && slot == WeaponFitting.GunSlot) AddAmmunition(profile);
             if (gun.HeldCategory != slot)
                 _weapons.AddChild(FlightHud.Label(gun.HeldCategory == WeaponFitting.BombSlot ? $"BOMBS  /  {FlightInput.Display("flight_bomb")} TO FIRE" : "GUNS", 11, FlightHud.Teal));
             slot = gun.HeldCategory;
@@ -257,14 +258,17 @@ public partial class StationScreen : CanvasLayer
             var fitted = fittedWeapons.Contains(gun.Id);
             var owned = profile.Upgrades.Contains(gun.Id);
             var blocked = owned || fitted ? null : blockedUpgrade(gun.Id);
-            var button = ActionButton(fitted ? "FITTED" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
+            var empty = owned && gun.AmmoItemId is { } needs && profile.Inventory.GetValueOrDefault(needs) == 0;
+            var button = ActionButton(fitted ? "FITTED" : empty ? "NO AMMO" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
                 fitted || owned || blocked is not null, () => UpgradeRequested?.Invoke(gun.Id));
             button.TooltipText = blocked ?? "";
-            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s", 250);
+            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 280);
             summary.TooltipText = $"{stats.DamageType} hull damage. Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
                 + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
             summary.MouseFilter = Control.MouseFilterEnum.Pass;
-            _weapons.AddChild(Row(Cell(gun.Name, 140), Cell($"{gun.Price:N0} cr", 80), summary, button));
+            if (gun.AmmoItemId is { } ammoId) summary.TooltipText += $" Uses {_station.NameOf(ammoId)}.";
+            var sell = ActionButton(gun.Sell is { } credits ? $"SELL {credits:N0}" : "NO SALE", $"sellupgrade:{gun.Id}", !owned || gun.Sell is null, () => SellUpgradeRequested?.Invoke(gun.Id));
+            _weapons.AddChild(Row(Cell(gun.Name, 140), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
             if (blocked is not null) _weapons.AddChild(FlightHud.Label($"    {blocked}", 11, FlightHud.Muted));
         }
 
@@ -306,6 +310,26 @@ public partial class StationScreen : CanvasLayer
                 sell.TooltipText = upgrade.Sell is null ? "This module cannot be sold back." : "Sell the installed module back at its original resale price.";
                 _upgrades.AddChild(Row(Cell(upgrade.Name, 190), Cell($"{upgrade.Price:N0} cr", 80), effect, button, sell));
             }
+        }
+    }
+
+    /// <summary>Rounds for the guns the flown ship can carry, and any other rounds the pilot still holds.</summary>
+    private void AddAmmunition(PlayerProfile profile)
+    {
+        var usable = _station.Weapons.Where(w => w.Hulls.Contains(profile.ShipHullId ?? "")).Select(w => w.AmmoItemId).ToHashSet();
+        var rows = _station.Ammunition.Where(a => usable.Contains(a.Id) || profile.Inventory.ContainsKey(a.Id)).ToList();
+        if (rows.Count == 0) return;
+        _weapons.AddChild(FlightHud.Label("AMMUNITION  /  KEPT IF THE SHIP IS DESTROYED", 11, FlightHud.Teal));
+        foreach (var ammo in rows)
+        {
+            var held = profile.Inventory.GetValueOrDefault(ammo.Id);
+            var room = Math.Max(0, ammo.MaxCarried - held);
+            var affordable = ammo.Buy == 0 ? room : (int)Math.Min(room, profile.Wallet / ammo.Buy);
+            var some = Math.Min(50, affordable);
+            _weapons.AddChild(Row(Cell(ammo.Name, 190), Cell($"{ammo.Buy:N0} cr", 50), Cell($"held {held} / {ammo.MaxCarried}", 120),
+                ActionButton($"BUY {Math.Max(1, some)}", $"ammo:{ammo.Id}", some == 0, () => MunitionRequested?.Invoke(ammo.Id, some)),
+                ActionButton("FILL", $"ammofill:{ammo.Id}", affordable == 0, () => MunitionRequested?.Invoke(ammo.Id, affordable)),
+                ActionButton("SELL ALL", $"ammosell:{ammo.Id}", held == 0, () => MunitionRequested?.Invoke(ammo.Id, -held))));
         }
     }
 

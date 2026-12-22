@@ -230,6 +230,9 @@ public sealed record WeaponBlast
         radius <= 0 || distance > radius ? 0 : (inner - outer) * (1 - distance / radius) + outer;
 }
 
+/// <summary>The carried item a weapon uses up (ITM f[31] and f[32]): <see cref="PerShot"/> units of it leave the hold with every shot.</summary>
+public sealed record WeaponAmmo(string ItemId, int PerShot);
+
 public sealed record WeaponDefinition
 {
     public string Id { get; init; } = "plasma_cannon";
@@ -251,6 +254,10 @@ public sealed record WeaponDefinition
     public float EnergyCost { get; init; } = 6;
     public float LifetimeSeconds { get; init; } = 2.5f;
     public bool InheritsShipVelocity { get; init; } = true;
+    /// <summary>The share of the ship's velocity a shot keeps when <see cref="InheritsShipVelocity"/> is on; null is all of it.</summary>
+    public float? InheritedVelocityShare { get; init; }
+    /// <summary>What each shot uses up; null for a weapon that only needs energy.</summary>
+    public WeaponAmmo? Ammo { get; init; }
     /// <summary>The blast that reaches other ships where a shot hits something; null for a weapon that only hurts the ship it strikes.</summary>
     public WeaponBlast? Blast { get; init; }
     /// <summary>Where the values come from (derived original weapons name their ITM row; null for hand-written fixtures).</summary>

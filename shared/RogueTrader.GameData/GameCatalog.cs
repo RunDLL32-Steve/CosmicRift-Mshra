@@ -123,6 +123,13 @@ public sealed class GameCatalog
         Positive(Weapon.CooldownSeconds, "cooldown");
         Nonnegative(Weapon.EnergyCost, "energy cost");
         Positive(Weapon.LifetimeSeconds, "projectile lifetime");
+        if (Weapon.InheritedVelocityShare is { } share && !(share is >= 0 and <= 1))
+            throw new ArgumentException("The inherited velocity share must be from 0 to 1.");
+        if (Weapon.Ammo is { } ammo)
+        {
+            RequireId(ammo.ItemId, "ammunition item");
+            if (ammo.PerShot < 1) throw new ArgumentException($"Weapon '{Weapon.Id}' must use at least one unit of ammunition per shot.");
+        }
         if (Weapon.Blast is { } blast)
         {
             Nonnegative(blast.HullRadius, "blast hull radius");
