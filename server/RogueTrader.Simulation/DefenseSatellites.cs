@@ -427,13 +427,13 @@ public sealed partial class WorldSimulation
     }
 
     /// <summary>A shot's hull damage; the satellite has no shield or energy to drain. At zero hull it is destroyed.</summary>
-    private void DamageSatellite(DefenseSatelliteState satellite, ProjectileState projectile)
+    private void DamageSatellite(DefenseSatelliteState satellite, string ownerShipId, float damage)
     {
-        satellite.Hull = MathF.Max(0, satellite.Hull - projectile.Damage);
+        satellite.Hull = MathF.Max(0, satellite.Hull - damage);
         if (satellite.Hull > 0) return;
         _satellites.Remove(satellite);
         _satelliteKills.Add(new DefenseSatelliteDestroyed(_satelliteKills.Count, satellite.Id, satellite.SpawnId, satellite.Team,
-            satellite.Position.X, satellite.Position.Y, TickNumber, projectile.OwnerShipId, satellite.Kind.Name, satellite.HostileToAll));
+            satellite.Position.X, satellite.Position.Y, TickNumber, ownerShipId, satellite.Kind.Name, satellite.HostileToAll));
     }
 
     /// <summary>SplitMix64 in [0, 1), its own stream so satellite placement never shifts the mineral field or the meteors.</summary>

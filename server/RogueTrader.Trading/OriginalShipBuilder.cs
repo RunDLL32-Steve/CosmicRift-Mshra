@@ -167,7 +167,7 @@ public static class OriginalShipBuilder
             StarterHullId = StarterVehicleId.ToString(CultureInfo.InvariantCulture),
             Ships = hulls.Hulls.Select(h => new ShipRosterEntry(HullId(h), FileName(h)))
                 .Append(new ShipRosterEntry(LegacyStarterHullId, LegacyStarterDefinition)).ToList(),
-            Weapons = OriginalWeaponBuilder.StartingWeapons(hulls, items)
+            Weapons = OriginalWeaponBuilder.AllWeapons(hulls, items)
                 .Select(w => new WeaponRosterEntry(OriginalWeaponBuilder.WeaponId(w), OriginalWeaponBuilder.FileName(w)))
                 .Append(new WeaponRosterEntry(ShipRoster.DefaultWeaponId, "plasma_cannon.json")).ToList(),
         };

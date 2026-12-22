@@ -147,7 +147,7 @@ public sealed class StationProfileSession
     }
 
     /// <summary>
-    /// Buys an upgrade only when it would become active: one with no implemented effect, or one an owned upgrade in the same
+    /// Buys an upgrade or a weapon only when it would become active: one with no implemented effect, or one an owned upgrade in the same
     /// held category outranks, is refused locally and never charged (review R2-1). Already-owned ids still reach the core so
     /// it reports <see cref="RejectionReason.UpgradeAlreadyOwned"/>.
     /// </summary>
@@ -179,12 +179,27 @@ public sealed class StationProfileSession
     public RejectionReason UpgradeRefusal(string upgradeId)
     {
         var profile = Profile;
+        if (Station.Weapons.FirstOrDefault(w => w.Id == upgradeId) is { } weapon) return WeaponRefusal(profile, weapon);
         var upgrade = Station.Upgrades.FirstOrDefault(u => u.Id == upgradeId);
         if (profile is null || upgrade is null || profile.Upgrades.Contains(upgradeId)) return RejectionReason.None;
         if (upgrade.Effect == UpgradeEffect.None) return RejectionReason.UpgradeHasNoEffect;
         var active = UpgradeEffects.Active(Station, profile.Upgrades.Append(upgradeId));
         return active.Any(u => u.Id == upgradeId) ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
     }
+
+    /// <summary>A weapon is sold only when the flown hull can carry it and would fly with it.</summary>
+    private RejectionReason WeaponRefusal(PlayerProfile? profile, StationWeapon weapon)
+    {
+        if (profile is null || profile.Upgrades.Contains(weapon.Id)) return RejectionReason.None;
+        var hull = profile.ShipHullId ?? "";
+        if (!weapon.Hulls.Contains(hull)) return RejectionReason.WeaponNotForHull;
+        return !weapon.StartsOn.Contains(hull) && WeaponFitting.Fitted(Station, hull, profile.Upgrades.Append(weapon.Id), weapon.HeldCategory)?.Id == weapon.Id
+            ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
+    }
+
+    /// <summary>The weapon the active ship flies with in <paramref name="slot"/>; null when that is a starting gun no store sells, or nothing.</summary>
+    public StationWeapon? FittedWeapon(int slot) =>
+        Profile?.ShipHullId is { } hull ? WeaponFitting.Fitted(Station, hull, Profile.Upgrades, slot) : null;
 
     /// <summary>The owned upgrade that holds the same slot, if any.</summary>
     public StationUpgrade? SlotHolder(string upgradeId)

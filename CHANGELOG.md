@@ -1,5 +1,12 @@
 # Changelog
 
+## Home stores sell original guns and energy bombs — December 22, 2026
+
+-   Every home store has a Weapons page with 13 original weapons at their original prices. Until now every ship could only fire the cannon it started with. Guns: Plasma Cannon 2,000, Bio Cannon 2,000, D-Cannon 5,000, Fusion Torch 5,500 and Meson Cannon 9,000. Bombs: Plasma 5,000, Moltor 5,500, Meson and Tachyon 6,000, Fusion 6,500, Tetron and Mega Moltor 7,500 and Blackout 8,500.
+-   A ship has one gun slot and one bomb slot, and the original hull rules decide who can carry what. Space fires the gun and B fires the bomb (NEW key, rebindable). NEW: in each slot the highest-priced weapon you own that the ship can carry is fitted, weapons are kept when the ship is destroyed, and one that would not be fitted is refused without charge.
+-   Meson Cannon, Fusion Torch and bomb shots explode where they hit and hurt ships close by, with less damage farther out (radius 16 to 150, falloff RECONSTRUCTED from the emulator). The blast of a bomb or a Meson Cannon also hurts your own ship if you are too close.
+-   Not sold yet: weapons that need ammunition, bounce, split or stop a ship's systems, and the beam weapons, whose negative inherited speed is undecoded. No parity box is ticked.
+
 ## Null Death Orbs and Kill Stations appear and shoot at everyone — December 1, 2026
 
 -   Steve's list: RT-F059. The original map's two Null spawners (`LIO/Rogue.lio` rows 19 and 23, f[20] -401 and -405) now place VEH 401 Null Death Orb and VEH 405 Null Kill Station through the same hide loop and turret rules as the station defense satellites (#136, which this builds on). Each has 500 hull, repairs 0.33 hull every 330 ms once it is back at 50 hull, tracks within 2,500 px and fires within 2,000 px, and fires its ITM weapon (DeathOrbCannon 1014 or DeathRay 1037: Energy hull damage 20, shield drain 750, one shot every 1.5 s, shots live 20 s) at the nearest pilot it can see.

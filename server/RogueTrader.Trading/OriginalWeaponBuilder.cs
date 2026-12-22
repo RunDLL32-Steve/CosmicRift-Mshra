@@ -47,6 +47,9 @@ public static class ItmDamageFields
     public const int ElectronicDamageInner = 160;
     /// <summary>f[172]: the shield (energy) drain of one hit.</summary>
     public const int EnergyDamageInner = 172;
+    /// <summary>Every damage type is four fields: radius, inner, outer, mode. The radius stands one before the inner value and the outer value one after.</summary>
+    public const int RadiusBeforeInner = 1;
+    public const int OuterAfterInner = 1;
 }
 
 /// <summary>
@@ -88,7 +91,98 @@ public static class OriginalWeaponBuilder
             ? item
             : throw new OriginalDataException($"{loadout.Hull.Name}: VEH f[{OriginalStartingLoadout.EventField}] '{loadout.Raw}' does not name one item to add.");
 
-    public static WeaponDefinition Weapon(OriginalItem item)
+    /// <summary>ITM f[20] and CFG [HeldCategory] Limit5=1: the one gun slot (NWS row 33, "one weapon type per slot").</summary>
+    public const int GunHeldCategory = 5;
+    /// <summary>ITM f[20] and CFG [HeldCategory] Limit6=1: the one bomb slot.</summary>
+    public const int BombHeldCategory = 6;
+    private const int HeldCategoryField = 20;
+    private const int SkillLogicField = 5;
+
+    /// <summary>
+    /// The guns a store sells, in ITM order: projectile rows of the gun slot with a buy price that need no ammunition, carry the
+    /// ship's own speed forward and live a positive time. That is five: Plasma, Meson, Bio and D-Cannon and the Fusion Torch. The
+    /// ammunition guns need an ammunition slot first, and the meaning of the beams' inheritedSpeed -550 is open.
+    /// </summary>
+    public static IReadOnlyList<OriginalItem> StoreGuns(OriginalItemCatalog items) => Sold(items, GunHeldCategory).ToList();
+
+    private static IEnumerable<OriginalItem> Sold(OriginalItemCatalog items, int heldCategory)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return items.Items.Where(i => OriginalProjectile.TryOf(i, out var p) && i.Buy.Value > 0
+            && i.Record.Int(HeldCategoryField).Value == heldCategory
+            && i.Record.Int(WeaponChainFields.AmmoItem).Value == 0
+            && p!.InheritedSpeed.Value >= 0 && p.AliveTime.Value > 0);
+    }
+
+    /// <summary>
+    /// The bomb projectors a store sells, in ITM order: projectile rows of the bomb slot with the same known rules as the guns, and
+    /// no wall bounces, child projectile or stopped recharge, fire or thrust. That leaves out the Reflex, BioShrapnel and BioPulse
+    /// Bombs, the Disruptor Projector, the Disabler and the X-Laser.
+    /// </summary>
+    public static IReadOnlyList<OriginalItem> StoreBombs(OriginalItemCatalog items) =>
+        Sold(items, BombHeldCategory).Where(i =>
+        {
+            var p = OriginalProjectile.Of(i);
+            return p.BounceCount.Value == 0 && p.ExplodeItem.Value == 0 && p.AntiRecharge.Value == 0 && p.AntiFire.Value == 0 && p.AntiThrust.Value == 0;
+        }).ToList();
+
+    /// <summary>Every weapon with a derived definition file: the starting weapons, then the other store guns.</summary>
+    public static IReadOnlyList<OriginalItem> AllWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items) =>
+        StartingWeapons(hulls, items).Concat(StoreGuns(items)).Concat(StoreBombs(items)).DistinctBy(i => i.Id).ToList();
+
+    /// <summary>
+    /// The store rows of <see cref="StoreGuns"/>, then of <see cref="StoreBombs"/>. A plain number in the row's skill logic is an RPG hull licence, so it names the
+    /// hull with that skill id; <c>%1</c> is "the flown vehicle's class is 1" (the emulator's <c>Assets.Skills.cs</c>), and every
+    /// hull is class 0 (VEH f[8]).
+    /// </summary>
+    public static IReadOnlyList<StationWeapon> StationWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items)
+    {
+        ArgumentNullException.ThrowIfNull(hulls);
+        return StoreGuns(items).Concat(StoreBombs(items)).Select(item =>
+        {
+            var raw = item.Record.Value(SkillLogicField);
+            var logic = OriginalSkillLogic.Parse(raw);
+            bool CanUse(OriginalHull hull) => logic.Evaluate(skill => skill == hull.SkillId, percent => percent == hull.VehRecord.Int(VehClassIdField).Value);
+            string HullId(OriginalHull hull) => hull.VehicleId.ToString(CultureInfo.InvariantCulture);
+            var ids = hulls.Hulls.Where(CanUse).Select(HullId).ToList();
+            var starts = hulls.Hulls.Where(h => StartingWeapon(h, items).Id == item.Id).Select(HullId).ToList();
+            // The legacy Interceptor flies as the Asp it stood in for, and keeps its own cannon where the Asp starts with this gun.
+            var asp = OriginalShipBuilder.StarterVehicleId.ToString(CultureInfo.InvariantCulture);
+            if (ids.Contains(asp) && !starts.Contains(asp)) ids.Add(OriginalShipBuilder.LegacyStarterHullId);
+            return new StationWeapon(WeaponId(item), item.Name, item.Buy.Value)
+            {
+                HeldCategory = item.Record.Int(HeldCategoryField).Value,
+                Hulls = ids,
+                StartsOn = starts,
+                Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}) f[8]={item.Buy.Value}, f[20]={item.Record.Int(HeldCategoryField).Value}, f[5]=\"{raw}\"",
+            };
+        }).ToList();
+    }
+
+    /// <summary>VEH f[8] ClassId: 0 on all twelve hulls.</summary>
+    private const int VehClassIdField = 8;
+
+    /// <summary>
+    /// The shipped definition of <paramref name="item"/>: a gun no hull starts with carries its blast; the three starting cannons keep
+    /// their radius of 10 pixels unapplied, as before.
+    /// </summary>
+    public static WeaponDefinition Definition(OriginalItem item, OriginalHullCatalog hulls, OriginalItemCatalog items) =>
+        Weapon(item, blast: StartingWeapons(hulls, items).All(s => s.Id != item.Id));
+
+    /// <summary>ITM f[116] damageMode 0: the emulator's <c>applyExplosionDamage</c> filters no one out; 2 spares the shooter's team.</summary>
+    private const int EveryoneDamageMode = 0;
+
+    private static WeaponBlast BlastOf(RawRecord r, int hullField, int damageMode) => new()
+    {
+        HurtsOwner = damageMode == EveryoneDamageMode,
+        HullRadius = r.Int(hullField - ItmDamageFields.RadiusBeforeInner).Value,
+        HullOuter = OriginalEnergyScale.ItemEnergy(r.Int(hullField + ItmDamageFields.OuterAfterInner).Value),
+        DrainRadius = r.Int(ItmDamageFields.EnergyDamageInner - ItmDamageFields.RadiusBeforeInner).Value,
+        DrainOuter = OriginalEnergyScale.ItemEnergy(r.Int(ItmDamageFields.EnergyDamageInner + ItmDamageFields.OuterAfterInner).Value),
+    };
+
+    /// <param name="blast">Apply the row's damage radii (<see cref="WeaponBlast"/>).</param>
+    public static WeaponDefinition Weapon(OriginalItem item, bool blast = false)
     {
         ArgumentNullException.ThrowIfNull(item);
         var projectile = OriginalProjectile.Of(item);
@@ -114,19 +208,36 @@ public static class OriginalWeaponBuilder
             EnergyCost = OriginalEnergyScale.ItemEnergy(energyCost),
             LifetimeSeconds = OriginalShipPhysics.LifetimeSeconds(projectile),
             InheritsShipVelocity = Fixture.InheritsShipVelocity,
+            Blast = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
                 + $"f[{ItmDamageFields.EnergyCostTerrain0}] energy cost {energyCost}, f[{ItmProjectileFields.FireDelay}] fireDelay {projectile.FireDelay.Value} (10 ms units), "
                 + $"f[{ItmDamageFields.EnergyDamageInner}] drain {drain}, f[{hullField}] {DamageTypeOf(hullField)} hull damage {hullRaw}; energy amounts in thousandths (OriginalEnergyScale); "
                 + $"f[{ItmProjectileFields.MuzzleVelocity}] muzzleVelocity {projectile.MuzzleVelocity.Value} (thousandths of a pixel per 10 ms, G10 W2), "
-                + $"f[{ItmProjectileFields.AliveTime}] aliveTime {projectile.AliveTime.Value} (10 ms units, G10 W3).",
-            NewValues =
-            [
-                "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
-                $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
-                $"Inherits the ship's whole velocity (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille, unvalidated).",
-                "Drain and hull damage use the inner value at the point of impact (the radius and outer value are not applied).",
-            ],
+                + $"f[{ItmProjectileFields.AliveTime}] aliveTime {projectile.AliveTime.Value} (10 ms units, G10 W3)"
+                + (blast ? $"; damage radii f[{hullField - ItmDamageFields.RadiusBeforeInner}] and f[{ItmDamageFields.EnergyDamageInner - ItmDamageFields.RadiusBeforeInner}] in pixels, outer values one field after the inner ones." : "."),
+            NewValues = Notes(projectile, blast),
         };
+    }
+
+    private static IReadOnlyList<string> Notes(OriginalProjectile projectile, bool blast)
+    {
+        List<string> notes =
+        [
+            "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+            $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
+            $"Inherits the ship's whole velocity (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille, unvalidated).",
+            blast
+                ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). "
+                    + (projectile.DamageMode.Value == EveryoneDamageMode
+                        ? $"f[{ItmProjectileFields.DamageMode}] damageMode 0 has no target filter, so the blast hurts the firing ship too."
+                        : $"f[{ItmProjectileFields.DamageMode}] damageMode {projectile.DamageMode.Value} spares the firing ship.")
+                : "Drain and hull damage use the inner value at the point of impact (the radius and outer value are not applied).",
+        ];
+        if (blast && projectile.BounceCount.Value != 0)
+            notes.Add($"The shot explodes on the first wall (f[{ItmProjectileFields.BounceCount}] bounceCount={projectile.BounceCount.Value} is not applied).");
+        if (projectile.AntiRotate.Value != 0)
+            notes.Add($"The {projectile.AntiRotate.Value * 10} ms stop to the struck ship's turning (f[{ItmProjectileFields.AntiRotate}]) is not applied: no ship it can hit steers yet.");
+        return notes;
     }
 
     /// <summary>The hull damage type a damage field carries (NWS row 133: Kinetic, Explosive or Energy; the emulator's Electronic is Energy).</summary>

@@ -67,6 +67,25 @@ public sealed class DefenseSatelliteTests
         return sat;
     }
 
+    [Theory]
+    [InlineData(1, 5)]  // an enemy: 30 px from its edge, halfway from 7 to 3
+    [InlineData(0, 0)]  // the pilot's own team is spared, as by a direct hit
+    public void ABlastBesideASatelliteHurtsItOnlyWhenItIsAnEnemy(int team, float expected)
+    {
+        var gun = Gun(7);
+        var blast = gun.Weapon with { ProjectileRadius = 3, Blast = new WeaponBlast { HullRadius = 60, HullOuter = 3 } };
+        // The shot stops at a rock whose near edge is 200 units ahead, so it explodes at (0, -197); the satellite (radius 36) is 66 to the side.
+        var world = World(Catalog(Spawn(team, x: 66, y: -197)), catalog: new GameCatalog(gun.Ship, blast, gun.Sector with
+        {
+            Asteroids = [new AsteroidDefinition { Id = "rock", X = 0, Y = -220, Radius = 20 }],
+        }));
+        world.Tick(new ShipInput(0, 0, true));
+        var satellite = Assert.Single(world.DefenseSatellites);
+        var full = satellite.Hull;
+        for (var i = 0; i < 90 && world.Projectiles.Any(p => p.OwnerShipId == WorldSimulation.PlayerShipId); i++) world.Tick(default);
+        Assert.Equal(full - expected, satellite.Hull, 0.02f);
+    }
+
     private static int SatelliteShots(WorldSimulation world) =>
         world.Projectiles.Count(p => p.OwnerShipId.StartsWith(WorldSimulation.DefenseSatellitePrefix, StringComparison.Ordinal));
 

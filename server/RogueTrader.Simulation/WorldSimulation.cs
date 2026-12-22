@@ -112,10 +112,9 @@ public sealed partial class WorldSimulation
             // Existing swept pickups precede extraction; new drops use only the current position.
             if (input.Mine && TryMine()) CollectPickups(Player.Position);
             ShipMotion.Recharge(Player, Map, engagedHyper);
-            if (input.Fire)
-                TryFire();
-            if (input.LayMine)
-                TryLayMine();
+            if (input.Fire && TryFire(Player.Weapon, Player.NextFireTick) is { } nextShot) Player.NextFireTick = nextShot;
+            if (input.Bomb && Player.Bomb is { } bomb && TryFire(bomb, Player.NextBombTick) is { } nextBomb) Player.NextBombTick = nextBomb;
+            if (input.LayMine) TryLayMine();
             // Laying a mine is an item use, which the emulator counts as activity like a shot.
             TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
         }
@@ -187,6 +186,19 @@ public sealed partial class WorldSimulation
         Player.Shield = MathF.Min(Player.Shield, definition.Defense.MaximumShield);
         Player.Energy = MathF.Min(Player.Energy, definition.Reactor.MaximumEnergy);
     }
+
+    /// <summary>
+    /// Fits another gun to the player's ship in place (after a purchase or a profile reload). Shots already in flight keep the
+    /// weapon they were fired from, and the delay after the last shot still has to run out.
+    /// </summary>
+    public void ApplyPlayerWeapon(WeaponDefinition weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        Player.Weapon = weapon;
+    }
+
+    /// <summary>Fits a bomb projector to the player's ship in place, or takes it off (null).</summary>
+    public void ApplyPlayerBomb(WeaponDefinition? bomb) => Player.Bomb = bomb;
 
     // NEW practice-range rule: the whole group comes back together, at its configured positions, as the next wave.
     private void RespawnTargets()
@@ -280,18 +292,17 @@ public sealed partial class WorldSimulation
         }
     }
 
-    private void TryFire()
+    /// <summary>Fires <paramref name="weapon"/> and returns the first tick it may fire again; null when it does not fire.</summary>
+    private long? TryFire(WeaponDefinition weapon, long readyTick)
     {
-        var weapon = Player.Weapon;
-        if (TickNumber < Player.NextFireTick || Player.Energy < weapon.EnergyCost)
-            return;
+        if (TickNumber < readyTick || Player.Energy < weapon.EnergyCost)
+            return null;
         if (IsSafe(Player))
         {
             ShotsRefusedInSafeZone++;
-            return;
+            return null;
         }
         Player.Energy -= weapon.EnergyCost;
-        Player.NextFireTick = TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
         var direction = Direction(Player.Heading);
         var position = Player.Position + direction * (Player.Radius + weapon.ProjectileRadius + 1);
         var velocity = direction * weapon.MuzzleVelocity;
@@ -299,6 +310,7 @@ public sealed partial class WorldSimulation
             velocity += Player.Velocity;
         _projectiles.Add(new ProjectileState(++_nextProjectileId, Player.Id, weapon, position, velocity));
         ShotsFired++;
+        return TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
     }
 
     private void MoveProjectiles()
@@ -352,7 +364,9 @@ public sealed partial class WorldSimulation
                 if (hitShip is not null)
                     ApplyDamage(hitShip, projectile.OwnerShipId, projectile.WeaponId, projectile.ShieldDrain, projectile.Damage, projectile.DamageType);
                 else if (hitSatellite is not null)
-                    DamageSatellite(hitSatellite, projectile);
+                    DamageSatellite(hitSatellite, projectile.OwnerShipId, projectile.Damage);
+                if (projectile.Blast is { } blast)
+                    ApplyBlast(projectile, blast, hitShip, hitSatellite);
                 _projectiles.RemoveAt(index);
             }
             else if (projectile.AgeTicks >= projectile.LifetimeTicks)
@@ -366,8 +380,37 @@ public sealed partial class WorldSimulation
     }
 
     /// <summary>
-    /// One hit from <paramref name="ownerShipId"/>'s weapon. A target destroyed by it is counted as a kill; the player's own ship
-    /// is never a target, so its destruction is left to the caller (it is the ship-destroyed flow, not a kill reward).
+    /// The blast of a shot that hit something, on every ship it did not strike. The falloff is the emulator's; like it, walls do
+    /// not shield a ship, and a weapon with no target filter hurts the ship that fired it too. A ship in a safe zone is never hurt. A shot whose lifetime runs out
+    /// vanishes without a blast (NWS row 421: the Fusion Torch "no longer explodes at the end of it's lifetime").
+    /// </summary>
+    private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck, DefenseSatelliteState? struckSatellite)
+    {
+        foreach (var target in Targets.Append(Player))
+        {
+            if (ReferenceEquals(target, struck) || target.IsDestroyed || IsSafe(target)) continue;
+            if (ReferenceEquals(target, Player) && PlayerOutOfGame) continue; // a spectator has no ship to hurt
+            if (target.Id == projectile.OwnerShipId && !blast.HurtsOwner) continue;
+            var distance = MathF.Max(0, Vector2.Distance(projectile.Position, target.Position) - target.Radius);
+            if (distance > blast.Reach) continue;
+            var damage = WeaponBlast.At(distance, blast.HullRadius, projectile.Damage, blast.HullOuter);
+            var drain = projectile.ShieldDrain is { } inner ? WeaponBlast.At(distance, blast.DrainRadius, inner, blast.DrainOuter) : (float?)null;
+            if (damage > 0 || drain > 0) ApplyDamage(target, projectile.OwnerShipId, projectile.WeaponId, drain, damage, projectile.DamageType);
+        }
+        if (projectile.OwnerShipId != Player.Id) return;
+        // As with a direct hit, the pilot's own team's satellites are spared and a satellite takes the plain hull damage.
+        foreach (var satellite in DefenseSatellites.ToArray())
+        {
+            if (ReferenceEquals(satellite, struckSatellite) || IsFriendly(satellite)) continue;
+            var distance = MathF.Max(0, Vector2.Distance(projectile.Position, satellite.Position) - satellite.Kind.Radius);
+            var damage = WeaponBlast.At(distance, blast.HullRadius, projectile.Damage, blast.HullOuter);
+            if (damage > 0) DamageSatellite(satellite, projectile.OwnerShipId, damage);
+        }
+    }
+
+    /// <summary>
+    /// One hit from <paramref name="ownerShipId"/>'s weapon. A target destroyed by it is counted as a kill; the player's own
+    /// loss is not (it is the ship-destroyed flow, which the caller starts).
     /// </summary>
     private void ApplyDamage(ShipState target, string ownerShipId, string weaponId, float? shieldDrain, float damage, DamageType? damageType)
     {

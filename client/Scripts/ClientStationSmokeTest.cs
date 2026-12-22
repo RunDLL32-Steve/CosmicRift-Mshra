@@ -318,6 +318,29 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(readWorld().Player.Definition.Hyper!.MaximumSpeed == baseSpeed && FindAction($"sellupgrade:{upgrade.Id}").Disabled,
                 "A sold upgrade must stop applying and its SELL must close.");
             GD.Print($"STATION SMOKE PASS: {upgrade.Name} sold back for {upgrade.Sell!.Value:N0} credits");
+            // Weapons page: the hull's own gun is fitted; an affordable better gun is bought, saved and fired by the ship being flown.
+            var ownGun = readWorld().Player.Weapon;
+            var gun = station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot && session.UpgradeRefusal(w.Id) == RejectionReason.None).OrderBy(w => w.Price).First();
+            var otherRaceGun = station.Weapons.First(w => !w.Hulls.Contains(session.Profile!.ShipHullId!));
+            Require(FindAction($"weapon:{ownGun.Id}").Text == "FITTED" && FindAction($"weapon:{otherRaceGun.Id}").Disabled,
+                "The Weapons page must show the ship's own gun as fitted and close another race's gun.");
+            for (var wave = 0; session.Profile!.Wallet < gun.Price; wave++)
+                Require((await session.GrantKillRewardAsync("smoke-weapon", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                    "The smoke credits must be saved before the gun is bought.");
+            walletBefore = session.Profile.Wallet;
+            Press($"weapon:{gun.Id}");
+            Require(session.Profile!.Wallet == walletBefore - gun.Price && session.Profile.Upgrades.Contains(gun.Id) && readWorld().Player.Weapon.Id == gun.Id
+                && ReferenceEquals(worldBeforeUpgrade, readWorld()) && FindAction($"weapon:{gun.Id}").Text == "FITTED" && FindAction($"weapon:{ownGun.Id}").Disabled,
+                $"Buying the {gun.Name} must charge {gun.Price} once and fit it in place, got wallet {session.Profile.Wallet} and gun {readWorld().Player.Weapon.Name}.");
+            GD.Print($"STATION SMOKE PASS: the {gun.Name} bought for {gun.Price:N0} credits replaced the {ownGun.Name} on the ship being flown");
+            var bomb = station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot && session.UpgradeRefusal(w.Id) == RejectionReason.None).OrderBy(w => w.Price).First();
+            for (var wave = 1000; session.Profile!.Wallet < bomb.Price + 1_000; wave++) // the rest pays for the mines below
+                Require((await session.GrantKillRewardAsync("smoke-weapon", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                    "The smoke credits must be saved before the bomb projector is bought.");
+            Press($"weapon:{bomb.Id}");
+            Require(readWorld().Player.Bomb?.Id == bomb.Id && readWorld().Player.Weapon.Id == gun.Id && FindAction($"weapon:{bomb.Id}").Text == "FITTED",
+                $"Buying the {bomb.Name} must fill the bomb slot and leave the gun, got '{client.Station.StatusText}'.");
+            GD.Print($"STATION SMOKE PASS: the {bomb.Name} bought for {bomb.Price:N0} credits fills the bomb slot beside the {gun.Name}");
 
             // Ship Hulls page: the twelve original exchanges at their original price, open only to a pilot of the same race.
             var hulls = station.Ships ?? throw new InvalidOperationException("The shipped station must sell the original hulls.");

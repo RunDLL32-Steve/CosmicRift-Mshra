@@ -176,6 +176,21 @@ public sealed record StationUpgrade(string Id, string Name, long Price)
 }
 
 /// <summary>
+/// A gun or bomb projector a home store sells for the ship's one slot of its kind (RT-F033). Name, price, held category and hull rules are original. An owned
+/// weapon is kept in the profile's upgrade set, like every other fitted item; <see cref="WeaponFitting"/> says which one a hull flies.
+/// </summary>
+public sealed record StationWeapon(string Id, string Name, long Price)
+{
+    /// <summary>Raw ITM f[20]; 5 is the gun slot and 6 the bomb slot; each holds one weapon.</summary>
+    public int HeldCategory { get; init; }
+    /// <summary>The hulls that can carry it (ITM f[5] skill logic).</summary>
+    public IReadOnlyList<string> Hulls { get; init; } = [];
+    /// <summary>The hulls that come with it (VEH f[129] <c>addinv</c>); they carry it without buying it.</summary>
+    public IReadOnlyList<string> StartsOn { get; init; } = [];
+    public string Source { get; init; } = "";
+}
+
+/// <summary>
 /// Data-driven station offer for the testbed client: site, starting wallet, cargo rules, goods, Trading Outpost recipes,
 /// repairs and upgrades. <c>data/stations/trading_outpost.json</c> is derived from the pinned original files by
 /// <see cref="OriginalStationBuilder"/>; every value it does not take from them is listed in <see cref="NewValues"/>.
@@ -195,6 +210,8 @@ public sealed class StationDefinition
     public IReadOnlyList<StationTrade> Trades { get; init; } = [];
     public IReadOnlyList<StationRepair> Repairs { get; init; } = [];
     public IReadOnlyList<StationUpgrade> Upgrades { get; init; } = [];
+    /// <summary>Guns and bomb projectors sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
+    public IReadOnlyList<StationWeapon> Weapons { get; init; } = [];
     /// <summary>Space mines the home stores sell (RT-F038); each is also a cargo item that stays with the pilot on destruction.</summary>
     public IReadOnlyList<StationMunition> Munitions { get; init; } = [];
     /// <summary>The hyperdrive abilities of the implemented HyperDrive Systems rows (RT-F054); each names an upgrade of <see cref="Upgrades"/>.</summary>
@@ -261,7 +278,7 @@ public sealed class StationDefinition
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
             .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
             // A raw buy of 0 means "cannot be bought" (emulator: buyPrice == 0 returns), so a free upgrade is never offered.
-            .WithUpgradePrices(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price)), stores)
+            .WithUpgradePrices(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price)).Concat(Weapons.Select(w => (w.Id, w.Price))), stores)
             .WithUpgradeSellPrices(Upgrades.Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value)), stores)
             .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
             .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)), stores)
@@ -286,6 +303,7 @@ public sealed class StationDefinition
         Goods.FirstOrDefault(g => g.Id == itemId)?.Name
         ?? Munitions.FirstOrDefault(m => m.Id == itemId)?.Name
         ?? Upgrades.FirstOrDefault(u => u.Id == itemId)?.Name
+        ?? Weapons.FirstOrDefault(w => w.Id == itemId)?.Name
         ?? Repairs.FirstOrDefault(r => r.Id == itemId)?.Name
         ?? Refinery?.Recipes.FirstOrDefault(r => r.Id == itemId)?.Name
         ?? Ships?.FirstOrDefault(h => h.HullId == itemId)?.Name
@@ -328,7 +346,7 @@ public sealed class StationDefinition
     {
         if (string.IsNullOrEmpty(StationId)) throw new InvalidDataException("Station definition needs a stationId.");
         if (StartingWallet < 0) throw new InvalidDataException("startingWallet must not be negative.");
-        if (Goods.Concat<object>(Repairs).Concat(Upgrades).Concat(Trades).Concat(Ships ?? []).Any(x => x is null)) throw new InvalidDataException("Null station entry.");
+        if (Goods.Concat<object>(Repairs).Concat(Upgrades).Concat(Weapons).Concat(Trades).Concat(Ships ?? []).Any(x => x is null)) throw new InvalidDataException("Null station entry.");
         foreach (var repair in Repairs)
         {
             if (repair.Time < 0 || repair.Price < 0) throw new InvalidDataException($"Repair '{repair.Id}' needs a non-negative time and price.");
@@ -388,6 +406,9 @@ public sealed class StationDefinition
         }
         foreach (var upgrade in Upgrades)
             if (upgrade.Effect is null) throw new InvalidDataException($"Upgrade '{upgrade.Id}' has no effect entry.");
+        foreach (var weapon in Weapons)
+            if (weapon.Hulls is not { Count: > 0 } || weapon.StartsOn is null || !weapon.StartsOn.All(weapon.Hulls.Contains))
+                throw new InvalidDataException($"Weapon '{weapon.Id}' must name the hulls that can carry it, including the ones that start with it.");
         // Constructing the site, catalog and table runs their own checks (radius, weights, duplicates, negative prices).
         _ = Site;
         _ = CreateCargoCatalog(long.MaxValue);

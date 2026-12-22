@@ -1,0 +1,28 @@
+{
+  "id": "1081",
+  "name": "Fusion Bomb",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 210,
+  "projectileRadius": 3,
+  "damage": 15,
+  "shieldDrain": 780,
+  "damageType": "Energy",
+  "cooldownSeconds": 1.5,
+  "energyCost": 360,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "blast": {
+    "hullRadius": 110,
+    "hullOuter": 5,
+    "drainRadius": 110,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 163 (id 1081, 'Energy Bomb Projectors'): f[36] energy cost 360000, f[54] fireDelay 150 (10 ms units), f[172] drain 780000, f[160] Energy hull damage 15000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2100 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=60; meaning open).",
+    "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too."
+  ]
+}

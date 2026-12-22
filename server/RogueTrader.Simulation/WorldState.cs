@@ -7,7 +7,9 @@ public sealed class ShipState
 {
     public string Id { get; }
     public ShipDefinition Definition { get; internal set; }
-    public WeaponDefinition Weapon { get; }
+    public WeaponDefinition Weapon { get; internal set; }
+    /// <summary>The bomb projector in the ship's bomb slot; null when it carries none.</summary>
+    public WeaponDefinition? Bomb { get; internal set; }
     public Vector2 Position { get; internal set; }
     public Vector2 Velocity { get; internal set; }
     public float Heading { get; internal set; }
@@ -27,6 +29,8 @@ public sealed class ShipState
     public string? DestroyedByShipId { get; internal set; }
     public string? LastDamageWeaponId { get; internal set; }
     internal long NextFireTick { get; set; }
+    /// <summary>The bomb projector waits out its own delay, apart from the gun's.</summary>
+    internal long NextBombTick { get; set; }
 
     /// <summary>Back to full hull, shield and energy with no damage history (target group respawn).</summary>
     internal void Revive(Vector2 position, float heading)
@@ -87,6 +91,8 @@ public sealed class ProjectileState
     public float? ShieldDrain { get; }
     /// <summary>The weapon's hull damage type, which the target's armour protects against; null for an untyped weapon.</summary>
     public DamageType? DamageType { get; }
+    /// <summary>The blast that reaches other ships where the shot hits; null for a shot that only hurts the ship it strikes.</summary>
+    public WeaponBlast? Blast { get; }
     public int AgeTicks { get; internal set; }
     public int LifetimeTicks { get; }
 
@@ -101,6 +107,7 @@ public sealed class ProjectileState
         Damage = weapon.Damage;
         ShieldDrain = weapon.ShieldDrain;
         DamageType = weapon.DamageType;
+        Blast = weapon.Blast;
         LifetimeTicks = Math.Max(1, (int)MathF.Ceiling(weapon.LifetimeSeconds * WorldSimulation.TickRate));
     }
 }

@@ -5,7 +5,7 @@ namespace RogueTrader.GameData;
 /// <summary>One flyable hull: the profile hull id and the ship definition file (relative to <c>data/ships/</c>) that flies it.</summary>
 public sealed record ShipRosterEntry(string HullId, string Definition);
 
-/// <summary>One weapon a roster hull starts with: the weapon id and its definition file (relative to <c>data/weapons/</c>).</summary>
+/// <summary>One weapon a ship can carry, as its starting gun or bought at a store: the weapon id and its definition file (relative to <c>data/weapons/</c>).</summary>
 public sealed record WeaponRosterEntry(string WeaponId, string Definition);
 
 /// <summary>
@@ -25,7 +25,7 @@ public sealed class ShipRoster
     public string StarterHullId { get; init; } = "";
     public IReadOnlyList<ShipRosterEntry> Ships { get; init; } = [];
     /// <summary>
-    /// The weapon definitions the hulls start with. A ship definition names its weapon by <see cref="ShipDefinition.WeaponId"/>;
+    /// The weapon definitions the hulls start with and the stores sell. A ship definition names its weapon by <see cref="ShipDefinition.WeaponId"/>;
     /// one with none flies <see cref="DefaultWeaponId"/>.
     /// </summary>
     public IReadOnlyList<WeaponRosterEntry> Weapons { get; init; } = [];

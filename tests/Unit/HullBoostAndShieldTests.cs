@@ -196,7 +196,7 @@ public sealed class HullBoostAndShieldTests
             Assert.Equal(OriginalWeaponBuilder.WeaponId(weapon), OriginalShipBuilder.Ship(hull, Items).WeaponId);
         }
         // The three cannons share their combat numbers; they differ in name, race, price, colour and sound.
-        Assert.All(OriginalWeaponBuilder.StartingWeapons(Hulls, Items).Select(OriginalWeaponBuilder.Weapon), w =>
+        Assert.All(OriginalWeaponBuilder.StartingWeapons(Hulls, Items).Select(i => OriginalWeaponBuilder.Weapon(i)), w =>
         {
             Assert.Equal(60, w.EnergyCost);
             Assert.Equal(0.25f, w.CooldownSeconds);

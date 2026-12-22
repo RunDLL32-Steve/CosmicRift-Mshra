@@ -31,4 +31,6 @@ public enum RejectionReason
     UpgradeNotOwned,
     /// <summary>The upgrade has no resale price here: ITM f[15] is -1, or the store does not take it (RT-F049).</summary>
     UpgradeNotSellable,
+    /// <summary>Refused by the station session: the ship being flown cannot carry that weapon (original skill logic).</summary>
+    WeaponNotForHull,
 }

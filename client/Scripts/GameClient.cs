@@ -82,6 +82,8 @@ public partial class GameClient : Node2D
     // Owned ships (Steve, Nov 3 2026): every flyable hull's catalog, the picker shown at load, and a destruction waiting to be saved.
     private ShipRoster _roster = null!;
     private readonly Dictionary<string, GameCatalog> _shipCatalogs = new(StringComparer.Ordinal);
+    /// <summary>Every weapon the roster lists, by id: the hulls' starting guns and the guns the stores sell.</summary>
+    private readonly Dictionary<string, WeaponDefinition> _weapons = new(StringComparer.Ordinal);
     private ShipPicker _shipPicker = null!;
     private bool _shipPickerVisible;
     private (string WorldInstanceId, long Tick)? _pendingDestruction;
@@ -126,6 +128,15 @@ public partial class GameClient : Node2D
             _practiceCatalog = GameCatalog.FromJson(starterJson, WeaponJsonFor(starterJson), practiceJson);
             if (_catalog.Sector.MapFile is { } mapFile) _map = SectorMap.FromJson(ReadDefinition($"sectors/{mapFile}"));
             _stationDefinition = StationDefinition.FromJson(ReadDefinition("stations/trading_outpost.json"));
+            foreach (var entry in _roster.Weapons)
+            {
+                var weapon = GameCatalog.WeaponFromJson(ReadDefinition($"weapons/{entry.Definition}"));
+                if (weapon.Id != entry.WeaponId) throw new InvalidOperationException($"Roster weapon '{entry.WeaponId}' points at weapon definition '{weapon.Id}'.");
+                _ = _catalog.WithWeapon(weapon); // validates it
+                _weapons[weapon.Id] = weapon;
+            }
+            foreach (var sold in _stationDefinition.Weapons)
+                if (!_weapons.ContainsKey(sold.Id)) throw new InvalidOperationException($"The stores sell weapon '{sold.Id}', which the roster does not list.");
             _cargo = _stationDefinition.CreateCargoCatalog(_catalog.Ship.Cargo.Capacity);
             _killReward = KillRewardDefinition.FromJson(ReadDefinition("rewards/kill_reward.json"));
             _minerals = MineralFieldCatalog.FromJson(ReadDefinition("minerals/mineral_spawns.json"));
@@ -699,10 +710,20 @@ public partial class GameClient : Node2D
         ApplyUpgrades();
     }
 
-    /// <summary>Ship definition with the profile's active upgrades applied (NEW/provisional effects, see UpgradeEffects).</summary>
-    private GameCatalog EffectiveCatalog() => new(
-        UpgradeEffects.Apply(_catalog.Ship, _stationDefinition, _session?.Profile?.Upgrades ?? Enumerable.Empty<string>()),
-        _catalog.Weapon, _catalog.Sector);
+    /// <summary>
+    /// Ship definition with the profile's active upgrades applied (NEW/provisional effects, see UpgradeEffects) and the gun the
+    /// profile has fitted to this hull (see WeaponFitting).
+    /// </summary>
+    private GameCatalog EffectiveCatalog()
+    {
+        var catalog = new GameCatalog(
+            UpgradeEffects.Apply(_catalog.Ship, _stationDefinition, _session?.Profile?.Upgrades ?? Enumerable.Empty<string>()),
+            _catalog.Weapon, _catalog.Sector);
+        return _session?.FittedWeapon(WeaponFitting.GunSlot) is { } gun && gun.Id != catalog.Weapon.Id ? catalog.WithWeapon(_weapons[gun.Id]) : catalog;
+    }
+
+    /// <summary>The bomb projector the profile has fitted to this hull, or null.</summary>
+    private WeaponDefinition? FittedBomb() => _session?.FittedWeapon(WeaponFitting.BombSlot) is { } bomb ? _weapons[bomb.Id] : null;
 
     /// <summary>Tells the player when cargo collected in a sector could not be saved before that sector instance ended.</summary>
     private void WarnLostPickups(IReadOnlyList<CargoPickup> lost, string why)
@@ -824,6 +845,7 @@ public partial class GameClient : Node2D
             PilotId = LocalProfileId,
             PilotOrigin = LocalInstallOrigin,
         };
+        world.ApplyPlayerBomb(FittedBomb());
         if (sector is not null && !world.RestoreSector(sector))
             Notice("The saved sector belongs to another sector and was not used.", warning: true);
         // Real time keeps running toward a pending target respawn while nobody is in the sector (owner rule, Nov 1 2026).
@@ -855,6 +877,8 @@ public partial class GameClient : Node2D
     {
         _playCatalog = EffectiveCatalog();
         _world.ApplyPlayerDefinition(_playCatalog.Ship);
+        _world.ApplyPlayerWeapon(_playCatalog.Weapon);
+        _world.ApplyPlayerBomb(FittedBomb());
     }
 
     /// <summary>The saved sector, or null (with a notice when it was unreadable) when the sector must start afresh.</summary>
@@ -1318,7 +1342,7 @@ public partial class GameClient : Node2D
         SiteServices.Trade => "Goods and recipes trade here.",
         SiteServices.Repair => "Repairs are sold here.",
         SiteServices.Refine => "Ore is refined here.",
-        _ => "Upgrades, hulls and your hangar are here. Goods sell at the Trading Posts and repairs at the Repair Docks.",
+        _ => "Weapons, upgrades, hulls and your hangar are here. Goods sell at the Trading Posts and repairs at the Repair Docks.",
     };
 
     /// <summary>Places a refinery order for every unit of the recipe's input held (RT-F044); it is delivered from _Process when due.</summary>
@@ -1430,7 +1454,9 @@ public partial class GameClient : Node2D
     private string? BlockedUpgradeText(string upgradeId) => _session?.UpgradeRefusal(upgradeId) switch
     {
         RejectionReason.UpgradeHasNoEffect => "no effect yet",
-        RejectionReason.UpgradeSlotHeld => $"slot held by {_session!.SlotHolder(upgradeId)?.Name ?? "an installed upgrade"}",
+        RejectionReason.UpgradeSlotHeld => $"slot held by {(_stationDefinition.Weapons.FirstOrDefault(w => w.Id == upgradeId) is { } weapon
+            ? _session!.FittedWeapon(weapon.HeldCategory)?.Name : _session!.SlotHolder(upgradeId)?.Name) ?? "an installed upgrade"}",
+        RejectionReason.WeaponNotForHull => $"not for the {_catalog.Ship.Name}",
         _ => null,
     };
 
@@ -1447,6 +1473,7 @@ public partial class GameClient : Node2D
         RejectionReason.NotForSale => "not traded here.",
         RejectionReason.UpgradeHasNoEffect => "this upgrade has no effect yet; nothing was charged.",
         RejectionReason.UpgradeSlotHeld => "an installed upgrade already holds that slot; nothing was charged.",
+        RejectionReason.WeaponNotForHull => "the ship you are flying cannot carry that weapon; nothing was charged.",
         RejectionReason.ShipAlreadyOwned => "you already own that hull.",
         RejectionReason.ShipRequirementNotMet => "you need a hull of the same race first.",
         RejectionReason.SiteBusy => "the refinery or Trading Post is still working on an order.",
@@ -1464,7 +1491,7 @@ public partial class GameClient : Node2D
             $"{_profileStatus}\nSave folder: {_profileRoot}");
         if (rebuildStation && _stationVisible && profile is not null)
             _stationScreen.Refresh(profile, _world.Cargo.TotalWeight, _world.Cargo.Capacity, _world.Player.Hull, _playCatalog.Ship.Defense.MaximumHull,
-                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey);
+                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey, [_playCatalog.Weapon.Id, _world.Player.Bomb?.Id ?? ""], id => _weapons[id]);
     }
 
     /// <summary>The local services do file I/O without capturing a context, so blocking here cannot deadlock the main thread.</summary>
