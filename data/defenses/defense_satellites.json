@@ -11,7 +11,12 @@
     "Damage: the player's shots take their hull damage off the satellite (it has no shield and no energy: VEH EnergyMax 0, ComputerEnergyMax 0). The player's shots pass through satellites of the player's own team. NEW: the satellite's own VEH armour is not applied to the player's shots yet (RT-F041). Ships fly through satellites (no ship collision yet).",
     "Destruction: at 0 hull the satellite is removed and its spawner places a new one on a later attempt. NEW: no credits or bounty are paid for it, and its VEH ExplodeItemId (3004) and DropItemId (2008 Wreckage x1) are not applied yet; the drop is left to the RT-F043 drop work.",
     "Cannon speed, life and damage from ITM 1038 through OriginalWeaponBuilder, in the emulator's projectile units like the player's cannons (G10 W2/W3, RECONSTRUCTED): muzzleVelocity 4000 thousandths of a pixel per 10 ms = 400 px/s and aliveTime 550 x 10 ms = 5.5 s, so a shot reaches 2,200 px and a pilot between 2,200 and 2,500 px is fired at but not hit, as in the emulator. Its hull damage keeps its ITM damage type, and armour reduces it like any other hit of that type (RT-F041). NEW: its hit radius is its proximity radius scaled by the factor that gives the player's Plasma Cannon (ITM 1004) its provisional radius, as the meteor showers do.",
-    "Safe zones (RT-F065): a satellite does not fire at a pilot inside a safe zone, and its shots do not hurt one, like every shot."
+    "Safe zones (RT-F065): a satellite does not fire at a pilot inside a safe zone, and its shots do not hurt one, like every shot.",
+    "Null structures (RT-F059): LIO rows 19 DeathOrbSpawn (f[20] -401) and 23 KillStationSpawn (f[20] -405) place VEH 401 Null Death Orb and VEH 405 Null Kill Station through the same hide loop and turret rules as the GunSat. Their f[25] AssignFrequency is 9999, which is no CFG team, so the emulator's team check never matches: they fire at every pilot and the player's shots always hit them (RECONSTRUCTED).",
+    "The warning in f[23] ('Attention! A Null Death Orb has been detected! All pilots on alert!' and the Kill Station twin) is announced to every pilot when a structure is placed. NEW: the client shows it as a message; the original delivery (zone-wide chat line) is not pinned.",
+    "Both rows use area centre (0, 0) with a 2000 x 2000 size, MinPlayerDistance 1000, MaxTypeInArea 2 (Orb) or 1 (Station), MaxTypeInLevel 1 and 4800 s (48000 tenths of a second) between attempts, with InitialCount 0, so nothing stands until the first attempt 80 minutes after the sector starts. A point on a blocked tile is retried up to 10 times, as for the GunSat, so a placement is refused while the area holds no open point.",
+    "Weapons: ITM 1014 DeathOrbCannon (Energy hull damage 20, drain 750, muzzle 350 px/s, 20 s, one shot every 1.5 s, no clip) and ITM 1037 DeathRay (same damage and drain, 400 px/s, 1.5 s between shots). Their long lives let a shot cross the whole 2,500 px FireRadius. NEW: hit radius scaled by the Plasma Cannon factor like every hazard shot, and no shot bounces or travels as a beam.",
+    "Not done (RT-F059 stays open): Null Wreckage (NWS 268, no ITM row is named that; both rows drop ordinary Wreckage x1), explosion and drop on destruction, 'large amount of wreckage' (NWS 340), the Pirate Base row (-403) and native verification."
   ],
   "seed": 5932471355978437441,
   "satellite": {
@@ -82,6 +87,144 @@
       }
     }
   },
+  "otherSatellites": [
+    {
+      "vehicleId": "401",
+      "name": "Null Death Orb",
+      "maximumHull": 500,
+      "radius": 50,
+      "trackingRadius": 2500,
+      "fireRadius": 2000,
+      "fireIntervalTicks": 90,
+      "clipSize": 0,
+      "reloadTicks": 0,
+      "repairIntervalTicks": 20,
+      "repairAmount": 0.33,
+      "hullToOperate": 50,
+      "obeyLos": true,
+      "cannon": {
+        "id": "1014",
+        "name": "DeathOrbCannon",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 350,
+        "projectileRadius": 42,
+        "damage": 20,
+        "shieldDrain": 750,
+        "damageType": "Energy",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": false,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 74 (id 1014, 'SpecialEffects'): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units), f[172] drain 750000, f[160] Energy hull damage 20000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3).",
+        "newValues": [
+          "Muzzle velocity 350 px/s = raw 3500 thousandths of a pixel per 10 ms, and lifetime 20 s = raw 2000 x 10 ms, in the emulator's units (RECONSTRUCTED, G10 W2/W3). A shot reaches 7000 px, beyond the 2000 px FireRadius, as in the emulator.",
+          "Radius 42 = raw proximity 56 x 3/4 (Plasma Cannon scale; meaning open).",
+          "A shot does not inherit the satellite's velocity (it does not move) and costs it no energy (the emulator's turret never pays). It stops on walls and asteroids; its BounceCount is not applied.",
+          "Energy hull damage: armour reduces it by its Energy protection like any other Energy hit (RT-F041)."
+        ]
+      },
+      "source": {
+        "vehRow": 2,
+        "itmRow": 74,
+        "raw": {
+          "vehHitpoints": 500,
+          "vehPhysicalRadius": 50,
+          "vehRotateSpeed": 1500,
+          "vehAngleStart": 0,
+          "vehAngleLength": 0,
+          "vehTrackingTime": 50,
+          "vehTrackingRadius": 2500,
+          "vehTrackingWeightLow": 0,
+          "vehTrackingWeightHigh": 10000000,
+          "vehFireRadius": 2000,
+          "vehRepairRate": 33,
+          "vehHitpointsRequiredToOperate": 50,
+          "vehObeyLos": 1,
+          "vehComputerEnergyMax": 0,
+          "vehDestroyable": 1,
+          "vehExplodeItemId": 3004,
+          "vehDropItemId": 2008,
+          "vehDropItemQuantity": 1,
+          "itmFireDelay": 150,
+          "itmAmmoUsedPerShot": 0,
+          "itmAmmoCapacity": 0,
+          "itmReloadDelayNormal": 0,
+          "itmMuzzleVelocity": 3500,
+          "itmAliveTime": 2000,
+          "itmProximityRadius": 56,
+          "itmBounceCount": 0
+        }
+      }
+    },
+    {
+      "vehicleId": "405",
+      "name": "Null Kill Station",
+      "maximumHull": 500,
+      "radius": 50,
+      "trackingRadius": 2500,
+      "fireRadius": 2000,
+      "fireIntervalTicks": 90,
+      "clipSize": 0,
+      "reloadTicks": 0,
+      "repairIntervalTicks": 20,
+      "repairAmount": 0.33,
+      "hullToOperate": 50,
+      "obeyLos": true,
+      "cannon": {
+        "id": "1037",
+        "name": "DeathRay",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 400,
+        "projectileRadius": 12,
+        "damage": 20,
+        "shieldDrain": 750,
+        "damageType": "Energy",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": false,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 95 (id 1037, 'SpecialEffects'): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units), f[172] drain 750000, f[160] Energy hull damage 20000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 4000 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3).",
+        "newValues": [
+          "Muzzle velocity 400 px/s = raw 4000 thousandths of a pixel per 10 ms, and lifetime 20 s = raw 2000 x 10 ms, in the emulator's units (RECONSTRUCTED, G10 W2/W3). A shot reaches 8000 px, beyond the 2000 px FireRadius, as in the emulator.",
+          "Radius 12 = raw proximity 16 x 3/4 (Plasma Cannon scale; meaning open).",
+          "A shot does not inherit the satellite's velocity (it does not move) and costs it no energy (the emulator's turret never pays). It stops on walls and asteroids; its BounceCount is not applied.",
+          "Energy hull damage: armour reduces it by its Energy protection like any other Energy hit (RT-F041)."
+        ]
+      },
+      "source": {
+        "vehRow": 6,
+        "itmRow": 95,
+        "raw": {
+          "vehHitpoints": 500,
+          "vehPhysicalRadius": 50,
+          "vehRotateSpeed": 1500,
+          "vehAngleStart": 0,
+          "vehAngleLength": 0,
+          "vehTrackingTime": 50,
+          "vehTrackingRadius": 2500,
+          "vehTrackingWeightLow": 0,
+          "vehTrackingWeightHigh": 10000000,
+          "vehFireRadius": 2000,
+          "vehRepairRate": 33,
+          "vehHitpointsRequiredToOperate": 50,
+          "vehObeyLos": 1,
+          "vehComputerEnergyMax": 0,
+          "vehDestroyable": 1,
+          "vehExplodeItemId": 3004,
+          "vehDropItemId": 2008,
+          "vehDropItemQuantity": 1,
+          "itmFireDelay": 150,
+          "itmAmmoUsedPerShot": 0,
+          "itmAmmoCapacity": 0,
+          "itmReloadDelayNormal": 0,
+          "itmMuzzleVelocity": 4000,
+          "itmAliveTime": 2000,
+          "itmProximityRadius": 16,
+          "itmBounceCount": 0
+        }
+      }
+    }
+  ],
   "spawns": [
     {
       "id": "90",
@@ -130,7 +273,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "91",
@@ -179,7 +323,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "92",
@@ -228,7 +373,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "93",
@@ -277,7 +423,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "94",
@@ -326,7 +473,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "95",
@@ -375,7 +523,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "96",
@@ -424,7 +573,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "97",
@@ -473,7 +623,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "98",
@@ -522,7 +673,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "99",
@@ -571,7 +723,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "100",
@@ -620,7 +773,8 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
     },
     {
       "id": "101",
@@ -669,7 +823,112 @@
           "f26": 0,
           "f27": 0
         }
-      }
+      },
+      "hostileToAll": false
+    },
+    {
+      "id": "47",
+      "name": "DeathOrbSpawn",
+      "team": 0,
+      "teamName": "none (AssignFrequency 9999)",
+      "x": -48,
+      "y": -48,
+      "width": 2000,
+      "height": 2000,
+      "attemptTicks": 288000,
+      "succeedTicks": 288000,
+      "initialCount": 0,
+      "probability": 1,
+      "minPlayers": 0,
+      "maxPlayers": 500,
+      "minPlayerDistance": 1000,
+      "maxPlayerDistance": 0,
+      "maxInArea": 2,
+      "maxInLevel": 1,
+      "source": {
+        "lioRow": 19,
+        "name": "DeathOrbSpawn",
+        "raw": {
+          "f4": 0,
+          "f5": 0,
+          "f6": 2000,
+          "f7": 2000,
+          "f8": 4,
+          "f9": -3,
+          "f10": 0,
+          "f11": 48000,
+          "f12": 48000,
+          "f13": 1,
+          "f14": 0,
+          "f15": 500,
+          "f16": 1000,
+          "f17": 99999,
+          "f18": 2,
+          "f19": 1,
+          "f20": -401,
+          "f21": 0,
+          "f22": 0,
+          "f24": 0,
+          "f25": 9999,
+          "f26": 0,
+          "f27": 0
+        }
+      },
+      "vehicleId": "401",
+      "hostileToAll": true,
+      "announcement": "Attention! A Null Death Orb has been detected! All pilots on alert!"
+    },
+    {
+      "id": "52",
+      "name": "KillStationSpawn",
+      "team": 0,
+      "teamName": "none (AssignFrequency 9999)",
+      "x": -48,
+      "y": -48,
+      "width": 2000,
+      "height": 2000,
+      "attemptTicks": 288000,
+      "succeedTicks": 288000,
+      "initialCount": 0,
+      "probability": 1,
+      "minPlayers": 0,
+      "maxPlayers": 500,
+      "minPlayerDistance": 1000,
+      "maxPlayerDistance": 0,
+      "maxInArea": 1,
+      "maxInLevel": 1,
+      "source": {
+        "lioRow": 23,
+        "name": "KillStationSpawn",
+        "raw": {
+          "f4": 0,
+          "f5": 0,
+          "f6": 2000,
+          "f7": 2000,
+          "f8": 4,
+          "f9": -3,
+          "f10": 0,
+          "f11": 48000,
+          "f12": 48000,
+          "f13": 1,
+          "f14": 0,
+          "f15": 500,
+          "f16": 1000,
+          "f17": 99999,
+          "f18": 1,
+          "f19": 1,
+          "f20": -405,
+          "f21": 0,
+          "f22": 0,
+          "f24": 0,
+          "f25": 9999,
+          "f26": 0,
+          "f27": 0
+        }
+      },
+      "vehicleId": "405",
+      "hostileToAll": true,
+      "announcement": "Attention! A Null Kill Station has been detected! All pilots on alert!"
     }
   ]
 }
