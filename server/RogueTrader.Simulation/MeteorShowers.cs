@@ -175,7 +175,7 @@ public sealed partial class WorldSimulation
     {
         if (_shower is null) return;
         RunMeteorEvents(MeteorClock, MeteorClock);
-        if (Player.IsDestroyed || PlayersInSector <= 0 || IsSafe(Player)) return;
+        if (PlayerOutOfGame || PlayersInSector <= 0 || IsSafe(Player)) return;
         foreach (var shower in _showers)
             if (MeteorClock >= shower.NextFireAt) FireMeteor(shower);
     }
@@ -246,8 +246,8 @@ public sealed partial class WorldSimulation
     {
         var d = spawn.Definition;
         var centre = new Vector2(d.X, d.Y);
-        if (d.MinPlayerDistance > 0 && !Player.IsDestroyed && Vector2.Distance(Player.Position, centre) <= d.MinPlayerDistance) return false;
-        if (d.MaxPlayerDistance > 0 && (Player.IsDestroyed || Vector2.Distance(Player.Position, centre) > d.MaxPlayerDistance)) return false;
+        if (d.MinPlayerDistance > 0 && !PlayerOutOfGame && Vector2.Distance(Player.Position, centre) <= d.MinPlayerDistance) return false;
+        if (d.MaxPlayerDistance > 0 && (PlayerOutOfGame || Vector2.Distance(Player.Position, centre) > d.MaxPlayerDistance)) return false;
         if (d.MaxInArea != -1
             && _showers.Count(s => MathF.Abs(s.Position.X - d.X) <= d.Width / 2 && MathF.Abs(s.Position.Y - d.Y) <= d.Height / 2) >= d.MaxInArea)
             return false;
