@@ -505,10 +505,11 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     if (c.Wallet < offer.Cost) return RejectionReason.InsufficientFunds;
                     inventory.TryGetValue(offer.InputItemId, out var held);
                     if (held < offer.InputQuantity) return RejectionReason.InsufficientInventory;
+                    inventory.TryGetValue(offer.OutputItemId, out var already);
+                    if (offer.MaxHeld is { } most && already + (long)offer.OutputQuantity > most) return RejectionReason.MaxAllowedExceeded;
                     if (held == offer.InputQuantity) inventory.Remove(offer.InputItemId);
                     else inventory[offer.InputItemId] = held - offer.InputQuantity;
-                    inventory.TryGetValue(offer.OutputItemId, out var made);
-                    inventory[offer.OutputItemId] = checked(made + offer.OutputQuantity);
+                    inventory[offer.OutputItemId] = checked(already + offer.OutputQuantity);
                     deltas[offer.InputItemId] = -offer.InputQuantity;
                     deltas[offer.OutputItemId] = offer.OutputQuantity;
                     currencyDelta = -offer.Cost;

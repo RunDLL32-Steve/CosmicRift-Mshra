@@ -1,5 +1,11 @@
 # Changelog
 
+## Pilots build a Defense Manufactory — December 22, 2026
+
+-   RT-F057: home stores sell the Defense Manufactory kit for its original 750 credits, and the Nanobot Control System it needs for 5,000. The control system only has to be in your hold and is not used up.
+-   The manufactory makes a GunSat from 25 Alloy or a BeamSat from 35 Alloy, for no credits, in 1.5 seconds. Nothing is taken until the satellite is finished, so losing the manufactory first costs nothing. A team may have one.
+-   Not offered: the Munitions Manufactory, whose original kit excludes all twelve ships, and the Missile Manufactory, whose missiles no weapon in the game fires yet.
+
 ## The outpost builds a Micro Refinery and a Micro Repair Dock — December 22, 2026
 
 -   RT-F056: a Rogue Trader Outpost also builds the Micro Refinery and the Micro Repair Dock, each for 20 Alloy and 500 credits. Both have 250 hull, carry no gun and are placed with Home like the other kits. Each kit weighs 2,000,000, most of a small ship's hold.

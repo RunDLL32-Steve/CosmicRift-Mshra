@@ -11,6 +11,10 @@ namespace RogueTrader.Simulation;
 /// <param name="Kind">What stands in space: hull, size, repair and cannon, as for the station satellites.</param>
 public sealed record PlayerStructureDefinition(string ItemId, DefenseSatelliteDefinition Kind)
 {
+    /// <summary>ITM f[34] and f[35]: an item the hold must have to use the kit, which is not used up (the Nanobot Control System); null for none.</summary>
+    public string? RequiredItemId { get; init; }
+    /// <summary>The hulls that can use the kit (ITM f[5] skill logic); empty means every hull.</summary>
+    public IReadOnlyList<string> Hulls { get; init; } = [];
     /// <summary>ITM f[54] fireDelay: the least time between two uses of a kit.</summary>
     public float UseDelaySeconds { get; init; }
     /// <summary>VEH f[218] DensityRadius: how far the "nearby" limits look.</summary>
@@ -47,6 +51,10 @@ public enum StructureRefusal
     OutOfGame,
     /// <summary>A structure belongs to its builder's team, and the pilot has none.</summary>
     NoTeam,
+    /// <summary>The ship cannot use this kit.</summary>
+    WrongHull,
+    /// <summary>The hold lacks the item the kit needs.</summary>
+    NeedsItem,
     /// <summary>The last kit was used less than its delay ago.</summary>
     TooSoon,
     PilotKindLimit,
@@ -83,6 +91,8 @@ public sealed partial class WorldSimulation
         foreach (var structure in kinds)
         {
             structure.Validate();
+            if (structure.RequiredItemId is { } required && !cargo.IsKnown(required))
+                throw new ArgumentException($"Player structure '{structure.Kind.Name}' needs unknown cargo item '{required}'.", nameof(structures));
             if (!cargo.IsKnown(structure.ItemId))
                 throw new ArgumentException($"Player structure '{structure.Kind.Name}' is built from unknown cargo item '{structure.ItemId}'.", nameof(structures));
         }
@@ -102,6 +112,8 @@ public sealed partial class WorldSimulation
         if (_structures.FirstOrDefault(s => s.ItemId == itemId) is not { } structure || Cargo.Quantity(itemId) < 1) return Refused(StructureRefusal.NoKit);
         if (PlayerOutOfGame) return Refused(StructureRefusal.OutOfGame);
         if (PlayerTeam is not { } team) return Refused(StructureRefusal.NoTeam);
+        if (structure.Hulls.Count > 0 && !structure.Hulls.Contains(Player.Definition.Id)) return Refused(StructureRefusal.WrongHull);
+        if (structure.RequiredItemId is { } required && Cargo.Quantity(required) < 1) return Refused(StructureRefusal.NeedsItem);
         if (SatelliteClock < _nextStructureTick) return Refused(StructureRefusal.TooSoon);
 
         static bool Reached(int count, int limit) => limit != -1 && count >= limit;

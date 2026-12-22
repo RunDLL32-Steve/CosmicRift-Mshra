@@ -18,8 +18,9 @@
     "Moltor Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 4 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
     "Bio Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 4 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
     "Structure kits (RT-F055, RT-F056): using a kit (NWS 108 names the Home key) places the structure where the ship is, complete, for the pilot's team, and uses the kit up. Limits are the VEH fields the emulator's handlePlayerMakeVehicle checks: f[222] per pilot, f[223]/f[224] per team, f[226]/f[227] within f[218] DensityRadius. The Rogue Trader Outpost buys at the store for its raw f[8] and back for its raw f[15]; the other kits are made at it. NEW: a hold carries one of each kit (the magnitude of f[13] maxAllowed -1, as for mines); kits stay with the pilot when the ship is destroyed; f[68] prefireDelay is not applied.",
-    "NWS 224 says nothing can be built without a Nanobot Control System, but the pinned kits name it (f[34]/f[35] = 2023/1) only for the three manufactories, so the other structures need none.",
+    "NWS 224 says nothing can be built without a Nanobot Control System, but the pinned kits name it (f[34]/f[35] = 2023/1) only for the three manufactories, so the other structures need none. NEW: it is sold at every home store, one per hold, and stays with the pilot when the ship is destroyed.",
     "Micro Refinery (VEH 412): the refineries' recipes, unchanged. Micro Repair Dock (VEH 408): the Repair Docks' services at its own Costs, half of theirs; Steve's Full Repair is not sold there.",
+    "Defense Manufactory (VEH 427): the products' own Time, 150 x 10 ms, and no credits. Left out: the Munitions Manufactory, whose kit no hull can use (f[5] excludes all twelve hull skills), and the Missile Manufactory, whose missiles no weapon sold here fires. f[+13] Confirm 1 (ask before producing) is not shown.",
     "The Rogue Trader Outpost's cannon (ITM 3002 BaseStationCannon, a MultiUse of two PirateStationCannon shots side by side) fires one of its two shots: what the child offsets do is undecoded."
   ],
   "x": 1936,
@@ -1750,6 +1751,7 @@
           },
           "relativeId": 0
         },
+        "hulls": [],
         "useDelaySeconds": 0.5,
         "nearbyRadius": 3500,
         "maxOfKindPerPilot": -1,
@@ -1880,6 +1882,7 @@
           "obeyLos": false,
           "relativeId": 0
         },
+        "hulls": [],
         "useDelaySeconds": 0.5,
         "nearbyRadius": 3500,
         "maxOfKindPerPilot": -1,
@@ -1941,6 +1944,7 @@
           },
           "relativeId": 0
         },
+        "hulls": [],
         "useDelaySeconds": 0.5,
         "nearbyRadius": 3500,
         "maxOfKindPerPilot": -1,
@@ -2001,6 +2005,7 @@
           },
           "relativeId": 0
         },
+        "hulls": [],
         "useDelaySeconds": 0.5,
         "nearbyRadius": 3500,
         "maxOfKindPerPilot": -1,
@@ -2040,6 +2045,7 @@
           "obeyLos": false,
           "relativeId": 0
         },
+        "hulls": [],
         "useDelaySeconds": 0.5,
         "nearbyRadius": 3500,
         "maxOfKindPerPilot": -1,
@@ -2093,6 +2099,80 @@
       ],
       "products": [],
       "source": "ITM/Rogue_mp.itm row 179 (id 49) f[93]=408; VEH/Rogue.veh row 8 (id 408)"
+    },
+    {
+      "id": "85",
+      "name": "Defense Manufactory",
+      "unitWeight": 12000,
+      "buy": 750,
+      "sell": 200,
+      "maxCarried": 1,
+      "structure": {
+        "itemId": "85",
+        "kind": {
+          "vehicleId": "427",
+          "name": "Manufactory - Defense",
+          "maximumHull": 250,
+          "radius": 25,
+          "trackingRadius": 0,
+          "fireRadius": 0,
+          "fireIntervalTicks": 0,
+          "clipSize": 0,
+          "reloadTicks": 0,
+          "repairIntervalTicks": 15,
+          "repairAmount": 0.25,
+          "hullToOperate": 25,
+          "obeyLos": false,
+          "relativeId": 0
+        },
+        "requiredItemId": "2023",
+        "hulls": [],
+        "useDelaySeconds": 0.5,
+        "nearbyRadius": 3500,
+        "maxOfKindPerPilot": -1,
+        "maxOfKindPerTeam": 1,
+        "maxPerTeam": -1,
+        "maxOfKindNearby": 1,
+        "maxNearby": -1
+      },
+      "service": "build",
+      "dockRadius": 250,
+      "trades": [],
+      "repairs": [],
+      "products": [
+        {
+          "id": "produce_gunsat_1_25_a",
+          "name": "Produce GunSat 1:25 A",
+          "inputItemId": "2020",
+          "inputQuantity": 25,
+          "cost": 0,
+          "outputItemId": "47",
+          "outputQuantity": 1,
+          "time": 150
+        },
+        {
+          "id": "produce_beamsat_1_35_a",
+          "name": "Produce BeamSat 1:35 A",
+          "inputItemId": "2020",
+          "inputQuantity": 35,
+          "cost": 0,
+          "outputItemId": "48",
+          "outputQuantity": 1,
+          "time": 150
+        }
+      ],
+      "source": "ITM/Rogue_mp.itm row 198 (id 85) f[93]=427; VEH/Rogue.veh row 17 (id 427)"
+    }
+  ],
+  "tools": [
+    {
+      "id": "2023",
+      "name": "Nanobot Control System",
+      "unitWeight": 0,
+      "buy": 5000,
+      "sell": 2500,
+      "maxCarried": 1,
+      "source": "ITM/Rogue_mp.itm row 199 (id 2023)"
     }
   ],
   "warpAbilities": [

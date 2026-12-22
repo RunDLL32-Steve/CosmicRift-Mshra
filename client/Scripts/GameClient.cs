@@ -201,8 +201,8 @@ public partial class GameClient : Node2D
                     ? s.BuyMunitionAsync(item, quantity, PlayerX, PlayerY)
                     : s.SellMunitionAsync(item, -quantity, PlayerX, PlayerY),
                 quantity > 0 ? $"Bought {quantity} {_stationDefinition.NameOf(item)}." : $"Sold {-quantity} {_stationDefinition.NameOf(item)}.");
-            _stationScreen.ProductRequested += product => StationTransaction(s => s.ProduceAsync(product, PlayerX, PlayerY),
-                $"{_stationDefinition.StructureAt(_dockedSite?.StationId)?.Products.FirstOrDefault(p => p.Id == product)?.Name ?? "Product"}: the kit is in your hold.");
+            _stationScreen.ProductRequested += OrderProduct;
+            _stationScreen.IsProducing = () => _session?.ProductOrders.Count > 0;
             _stationScreen.UpgradeRequested += upgrade => StationTransaction(s => s.BuyUpgradeAsync(upgrade, PlayerX, PlayerY), $"Installed {_stationDefinition.NameOf(upgrade)}.");
             _stationScreen.SellUpgradeRequested += upgrade => StationTransaction(s => s.SellUpgradeAsync(upgrade, PlayerX, PlayerY),
                 $"Sold {_stationDefinition.NameOf(upgrade)} for {_session?.UpgradeResale(upgrade) ?? 0:N0} credits.");
@@ -349,6 +349,7 @@ public partial class GameClient : Node2D
         if (_session is { RefineOrderDue: true }) DeliverRefined();
         if (_session is { TradeOrderDue: true }) DeliverTraded();
         if (_session is { RepairOrderDue: true }) DeliverRepaired();
+        if (_session is { ProductOrderDue: true }) DeliverProduced();
         RefreshProfileViews();
         if (_noticeExpiresMs != 0 && Time.GetTicksMsec() >= _noticeExpiresMs)
         {
@@ -499,6 +500,8 @@ public partial class GameClient : Node2D
             StructureRefusal.NoKit => $"You hold no {kit.Name}.",
             StructureRefusal.OutOfGame => "You are not in the game.",
             StructureRefusal.NoTeam => "You need a team to build for.",
+            StructureRefusal.WrongHull => $"The {_catalog.Ship.Name} cannot use the {kit.Name}.",
+            StructureRefusal.NeedsItem => $"The {kit.Name} needs a {_stationDefinition.NameOf(kit.Structure.RequiredItemId!)} in your hold.",
             StructureRefusal.TooSoon => "Wait a moment before building again.",
             StructureRefusal.PilotKindLimit => $"You cannot own another {name}.",
             StructureRefusal.TeamLimit => "Your team cannot have more structures.",
@@ -1440,6 +1443,7 @@ public partial class GameClient : Node2D
         SiteServices.Trade => "Goods and recipes trade here.",
         SiteServices.Repair => "Repairs are sold here.",
         SiteServices.Refine => "Ore is refined here.",
+        SiteServices.Build => "Products are made here from what you carry.",
         _ => "Weapons, upgrades, hulls and your hangar are here. Goods sell at the Trading Posts and repairs at the Repair Docks.",
     };
 
@@ -1520,6 +1524,31 @@ public partial class GameClient : Node2D
         }
     }
 
+    /// <summary>Orders a product at the docked structure (RT-F055); it is delivered from _Process when due.</summary>
+    private void OrderProduct(string productId)
+    {
+        if (_session is null) return;
+        var refusal = _session.OrderProduct(productId, PlayerX, PlayerY);
+        if (refusal != RejectionReason.None)
+            _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
+        else if (!_session.ProductOrderDue)
+            _stationScreen.SetStatus($"{_session.ProductOrders[^1].Product.Name}...");
+        DeliverProduced();
+        RefreshProfileViews(rebuildStation: true);
+    }
+
+    /// <summary>Commits products whose time has ended, whether or not the station screen is still open.</summary>
+    private void DeliverProduced()
+    {
+        while (_session is { ProductOrderDue: true } session)
+        {
+            var delivered = Await(session.DeliverProducedAsync());
+            if (delivered is not { } d) break;
+            var item = d.Order.Product.OutputItemId;
+            ShowTransaction(d.Result, $"{d.Order.Product.Name}: you hold {session.Profile?.Inventory.GetValueOrDefault(item)} {_stationDefinition.NameOf(item)}.", null);
+        }
+    }
+
     private void StationTransaction(Func<StationProfileSession, Task<TransactionResult>> run, string? success, string? repairId = null)
     {
         if (_session is null) return;
@@ -1582,7 +1611,7 @@ public partial class GameClient : Node2D
         RejectionReason.WeaponNotForHull => "the ship you are flying cannot use that weapon; nothing was charged.",
         RejectionReason.ShipAlreadyOwned => "you already own that hull.",
         RejectionReason.ShipRequirementNotMet => "you need a hull of the same race first.",
-        RejectionReason.SiteBusy => "the refinery or Trading Post is still working on an order.",
+        RejectionReason.SiteBusy => "another order is still being worked on.",
         RejectionReason.NothingToRepair => "nothing to repair: the hull is at maximum, the ship is destroyed or no armour is fitted; nothing was charged.",
         _ => reason.ToString(),
     };

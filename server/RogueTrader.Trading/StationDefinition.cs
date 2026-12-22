@@ -77,8 +77,10 @@ public static class SiteServices
     public const string Repair = "repair";
     /// <summary>A refinery: the refinery recipes (the main <see cref="StationDefinition.Refinery"/> and any refine outposts).</summary>
     public const string Refine = "refine";
+    /// <summary>A manufactory a pilot built: it only makes its products.</summary>
+    public const string Build = "build";
 
-    public static bool IsKnown(string? service) => service is Store or Trade or Repair or Refine;
+    public static bool IsKnown(string? service) => service is Store or Trade or Repair or Refine or Build;
 }
 
 /// <summary>
@@ -203,8 +205,17 @@ public sealed record StationAmmo(string Id, string Name, long UnitWeight, long B
 }
 
 /// <summary>One "Build" product of a structure (a VEH ComputerProduct block with a fixed input): credits and items in, items out.</summary>
-/// <param name="Time">Raw f+4; only 0 (at once) is implemented.</param>
-public sealed record StationProduct(string Id, string Name, string InputItemId, int InputQuantity, long Cost, string OutputItemId, int OutputQuantity, int Time);
+/// <param name="Time">Raw f+4 in units of 10 ms; 0 is made at once.</param>
+public sealed record StationProduct(string Id, string Name, string InputItemId, int InputQuantity, long Cost, string OutputItemId, int OutputQuantity, int Time)
+{
+    [JsonIgnore] public TimeSpan Duration => TimeSpan.FromMilliseconds(Math.Max(0, Time) * 10L);
+}
+
+/// <summary>An item the home stores sell that only has to be in the hold (the Nanobot Control System); it stays with the pilot on destruction.</summary>
+public sealed record StationTool(string Id, string Name, long UnitWeight, long Buy, long Sell, int MaxCarried)
+{
+    public string Source { get; init; } = "";
+}
 
 /// <summary>
 /// A kit a pilot buys or has built and then uses in space to build a structure for the team (RT-F055, RT-F056), with what the structure
@@ -258,6 +269,8 @@ public sealed class StationDefinition
     public IReadOnlyList<StationMunition> Munitions { get; init; } = [];
     /// <summary>Kits for structures pilots build (RT-F055).</summary>
     public IReadOnlyList<StationStructure> Structures { get; init; } = [];
+    /// <summary>Items kits need in the hold (RT-F055).</summary>
+    public IReadOnlyList<StationTool> Tools { get; init; } = [];
     /// <summary>The hyperdrive abilities of the implemented HyperDrive Systems rows (RT-F054); each names an upgrade of <see cref="Upgrades"/>.</summary>
     public IReadOnlyList<WarpAbility> WarpAbilities { get; init; } = [];
     /// <summary>Hulls sold here; null (absent from the JSON) sells none.</summary>
@@ -307,7 +320,8 @@ public sealed class StationDefinition
         new(cargoCapacity, Goods.Select(g => new CargoItemDefinition(g.Id, g.UnitWeight))
             .Concat(Munitions.Select(m => new CargoItemDefinition(m.Id, m.UnitWeight) { MaxQuantity = m.MaxCarried, KeptOnDestruction = true }))
             .Concat(Ammunition.Select(a => new CargoItemDefinition(a.Id, a.UnitWeight) { MaxQuantity = a.MaxCarried, KeptOnDestruction = true }))
-            .Concat(Structures.Select(s => new CargoItemDefinition(s.Id, s.UnitWeight) { MaxQuantity = s.MaxCarried, KeptOnDestruction = true })),
+            .Concat(Structures.Select(s => new CargoItemDefinition(s.Id, s.UnitWeight) { MaxQuantity = s.MaxCarried, KeptOnDestruction = true }))
+            .Concat(Tools.Select(t => new CargoItemDefinition(t.Id, t.UnitWeight) { MaxQuantity = t.MaxCarried, KeptOnDestruction = true })),
             Collectibles);
 
     /// <summary>Every mine the stores sell.</summary>
@@ -351,7 +365,8 @@ public sealed class StationDefinition
             .WithUpgradeSellPrices(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell))).Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value)), stores)
             .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
             .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)).Concat(Ammunition.Select(a => (a.Id, (long?)a.Buy, (long?)a.Sell)))
-                .Concat(Structures.Where(s => s.Buy > 0).Select(s => (s.Id, (long?)s.Buy, (long?)s.Sell))), stores)
+                .Concat(Structures.Where(s => s.Buy > 0).Select(s => (s.Id, (long?)s.Buy, (long?)s.Sell)))
+                .Concat(Tools.Select(t => (t.Id, (long?)t.Buy, (long?)t.Sell))), stores)
             .WithShipPrices((Ships ?? []).Select(h => (h.HullId, h.Price)), stores)
             .WithShipRequirements((Ships ?? []).Where(h => h.RequiresOneOf is { Count: > 0 }).Select(h => (h.HullId, (IReadOnlyCollection<string>)h.RequiresOneOf!)), stores)
             .WithRefineRecipes(Refinery is null ? [] : WithBuilt(SiteServices.Refine), Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
@@ -359,9 +374,14 @@ public sealed class StationDefinition
             table.WithRepairPrices(dock.Repairs.Select(r => (r.Id, r.Price)), [dock.SiteId])
                 .WithRepairRemovals(dock.Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), [dock.SiteId]);
         foreach (var structure in Structures)
-            table.WithProducts(structure.SiteId, structure.Products.Select(p => (p.Id, new ProductOffer(p.InputItemId, p.InputQuantity, p.Cost, p.OutputItemId, p.OutputQuantity))));
+            table.WithProducts(structure.SiteId, structure.Products.Select(p => (p.Id, new ProductOffer(p.InputItemId, p.InputQuantity, p.Cost, p.OutputItemId, p.OutputQuantity, MaxCarried(p.OutputItemId)))));
         return table;
     }
+
+    /// <summary>The most units of a kit, mine, tool or round one hold carries; null when there is no such limit.</summary>
+    public int? MaxCarried(string itemId) =>
+        Structures.FirstOrDefault(s => s.Id == itemId)?.MaxCarried ?? Ammunition.FirstOrDefault(a => a.Id == itemId)?.MaxCarried
+        ?? Munitions.FirstOrDefault(m => m.Id == itemId)?.MaxCarried ?? Tools.FirstOrDefault(t => t.Id == itemId)?.MaxCarried;
 
     /// <summary>The repair service with this id, or null.</summary>
     public StationRepair? Repair(string repairId) => Repairs.FirstOrDefault(r => r.Id == repairId);
@@ -380,6 +400,7 @@ public sealed class StationDefinition
         ?? Munitions.FirstOrDefault(m => m.Id == itemId)?.Name
         ?? Ammunition.FirstOrDefault(a => a.Id == itemId)?.Name
         ?? Structures.FirstOrDefault(s => s.Id == itemId)?.Name
+        ?? Tools.FirstOrDefault(t => t.Id == itemId)?.Name
         ?? Upgrades.FirstOrDefault(u => u.Id == itemId)?.Name
         ?? Weapons.FirstOrDefault(w => w.Id == itemId)?.Name
         ?? Repairs.FirstOrDefault(r => r.Id == itemId)?.Name
@@ -497,11 +518,11 @@ public sealed class StationDefinition
             if (kit.Repairs.Any(r => Repair(r.Id) is not { } same || r.Price < 0 || r.Time != same.Time || r.HullPoints != same.HullPoints || r.RemovesUpgrade != same.RemovesUpgrade))
                 throw new InvalidDataException($"Structure kit '{kit.Id}' has a repair the Repair Docks do not offer.");
             if ((kit.Trades.Count > 0) != (kit.Service == SiteServices.Trade) || (kit.Repairs.Count > 0) != (kit.Service == SiteServices.Repair)
-                || kit.Service == SiteServices.Refine && Refinery is null)
+                || kit.Service == SiteServices.Refine && Refinery is null || kit.Service == SiteServices.Build && kit.Products.Count == 0 || kit.Service == SiteServices.Store)
                 throw new InvalidDataException($"Structure kit '{kit.Id}' must offer what its service '{kit.Service}' needs.");
             if (kit.Service is null ? kit.Products.Count > 0 : Sites.Any(s => s.StationId == kit.SiteId))
                 throw new InvalidDataException($"Structure kit '{kit.Id}' needs a service and its own site id.");
-            if (kit.Products.Any(p => p.Time != 0)) throw new InvalidDataException($"Structure kit '{kit.Id}' has a timed product, which is not implemented.");
+            if (kit.Structure.RequiredItemId is { } tool && Tools.All(t => t.Id != tool)) throw new InvalidDataException($"Structure kit '{kit.Id}' needs '{tool}', which no store sells.");
             if (kit.Service is not null) _ = new StationSite(kit.SiteId, 0, 0, kit.DockRadius);
         }
         foreach (var product in Structures.SelectMany(s => s.Products))

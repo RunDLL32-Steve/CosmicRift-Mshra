@@ -212,6 +212,7 @@ public static class OriginalStationBuilder
             Ammunition = weapons is null ? [] : OriginalWeaponBuilder.StoreAmmunition(items),
             Munitions = mines,
             Structures = structures ?? [],
+            Tools = structures is null ? [] : OriginalStructureBuilder.Tools(items),
             WarpAbilities = WarpAbilities(items),
             Collectibles =
             [

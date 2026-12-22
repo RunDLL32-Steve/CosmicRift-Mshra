@@ -11,8 +11,12 @@ namespace RogueTrader.Trading;
 /// </summary>
 public static class OriginalStructureBuilder
 {
-    /// <summary>The kits built so far, in ITM order: the Rogue Trader Outpost and the four structures it makes kits for.</summary>
-    public static readonly IReadOnlyList<int> KitIds = [OriginalRogueTraderOutpost.TradingPostItemId, 46, 47, 48, 49];
+    /// <summary>
+    /// The kits built so far, in ITM order: the Rogue Trader Outpost, the four structures it makes kits for, and the Defense
+    /// Manufactory. The Missile Manufactory (83) is left out because everything it makes is a missile or rocket no weapon here fires, and
+    /// the Munitions Manufactory (84) because its f[5] skill logic excludes all twelve hulls: the original switched it off.
+    /// </summary>
+    public static readonly IReadOnlyList<int> KitIds = [OriginalRogueTraderOutpost.TradingPostItemId, 46, 47, 48, 49, 85];
 
     private const int AmmoUsedField = 32, AmmoCapacityField = 33, UseDelayField = 54;
     /// <summary>The first child projectile of a type 8 (MultiUse) weapon.</summary>
@@ -21,8 +25,9 @@ public static class OriginalStructureBuilder
     public static readonly IReadOnlyList<string> NewValueNotes =
     [
         "Structure kits (RT-F055, RT-F056): using a kit (NWS 108 names the Home key) places the structure where the ship is, complete, for the pilot's team, and uses the kit up. Limits are the VEH fields the emulator's handlePlayerMakeVehicle checks: f[222] per pilot, f[223]/f[224] per team, f[226]/f[227] within f[218] DensityRadius. The Rogue Trader Outpost buys at the store for its raw f[8] and back for its raw f[15]; the other kits are made at it. NEW: a hold carries one of each kit (the magnitude of f[13] maxAllowed -1, as for mines); kits stay with the pilot when the ship is destroyed; f[68] prefireDelay is not applied.",
-        "NWS 224 says nothing can be built without a Nanobot Control System, but the pinned kits name it (f[34]/f[35] = 2023/1) only for the three manufactories, so the other structures need none.",
+        "NWS 224 says nothing can be built without a Nanobot Control System, but the pinned kits name it (f[34]/f[35] = 2023/1) only for the three manufactories, so the other structures need none. NEW: it is sold at every home store, one per hold, and stays with the pilot when the ship is destroyed.",
         "Micro Refinery (VEH 412): the refineries' recipes, unchanged. Micro Repair Dock (VEH 408): the Repair Docks' services at its own Costs, half of theirs; Steve's Full Repair is not sold there.",
+        "Defense Manufactory (VEH 427): the products' own Time, 150 x 10 ms, and no credits. Left out: the Munitions Manufactory, whose kit no hull can use (f[5] excludes all twelve hull skills), and the Missile Manufactory, whose missiles no weapon sold here fires. f[+13] Confirm 1 (ask before producing) is not shown.",
         "The Rogue Trader Outpost's cannon (ITM 3002 BaseStationCannon, a MultiUse of two PirateStationCannon shots side by side) fires one of its two shots: what the child offsets do is undecoded.",
     ];
 
@@ -49,8 +54,11 @@ public static class OriginalStructureBuilder
         var r = kit.Record;
         if (r.Int(WeaponChainFields.AmmoItem).Value != kit.Id || r.Int(AmmoUsedField).Value != 1)
             throw new OriginalDataException($"{kit.Name} (ITM row {kit.RowNumber}) does not use up one of itself.");
-        if (r.Int(ItmType7Fields.Raw34).Value != 0)
-            throw new OriginalDataException($"{kit.Name} (ITM row {kit.RowNumber}) needs item {r.Int(ItmType7Fields.Raw34).Value}, which this builder does not support yet.");
+        var needed = r.Int(ItmType7Fields.Raw34).Value;
+        if (needed != 0 && (needed != OriginalRogueTraderOutpost.NanobotControlItemId || r.Int(ItmType7Fields.Raw35).Value != 1))
+            throw new OriginalDataException($"{kit.Name} (ITM row {kit.RowNumber}) needs item {needed} x{r.Int(ItmType7Fields.Raw35).Value}; the builder reads one Nanobot Control System.");
+        var able = OriginalWeaponBuilder.HullsFor(kit, hulls);
+        if (able.Count == 0) throw new OriginalDataException($"{kit.Name} (ITM row {kit.RowNumber}) can be used by no hull.");
         var maxAllowed = r.Int(OriginalMineBuilder.MaxAllowedField).Value;
         if (maxAllowed >= 0) throw new OriginalDataException($"{kit.Name} (ITM row {kit.RowNumber}) has no carry limit in f[{OriginalMineBuilder.MaxAllowedField}].");
         if (record.RemoveGlobalTimer.Value != 0)
@@ -102,10 +110,13 @@ public static class OriginalStructureBuilder
         if (refines != 0 && refines != recipes.Count || repairs.Count != 0 && repairs.Count != dockRepairs.Count
             || new[] { trades.Count, refines, repairs.Count }.Count(n => n > 0) > 1)
             throw new OriginalDataException($"VEH {record.Id} mixes services or offers only a part of one.");
-        var offers = trades.Count > 0 ? SiteServices.Trade : refines > 0 ? SiteServices.Refine : repairs.Count > 0 ? SiteServices.Repair : null;
+        var offers = trades.Count > 0 ? SiteServices.Trade : refines > 0 ? SiteServices.Refine : repairs.Count > 0 ? SiteServices.Repair
+            : products.Count > 0 ? SiteServices.Build : null;
         return new StationStructure(Key(kit.Id), kit.Name, kit.Mass.Value, kit.Buy.Value, Math.Max(0, kit.Sell.Value), -maxAllowed,
             new PlayerStructureDefinition(Key(kit.Id), Definition(Kind(record, items, reference, hulls)))
             {
+                RequiredItemId = needed == 0 ? null : Key(needed),
+                Hulls = able.Count(h => h != OriginalShipBuilder.LegacyStarterHullId) == hulls.Hulls.Count ? [] : able,
                 UseDelaySeconds = r.Int(UseDelayField).Value * 10 / 1000f,
                 NearbyRadius = record.DensityRadius.Value,
                 MaxOfKindPerPilot = record.MaxTypeByPlayerRegardlessOfTeam.Value,
@@ -122,6 +133,16 @@ public static class OriginalStructureBuilder
             Products = products,
             Source = $"ITM/Rogue_mp.itm row {kit.RowNumber} (id {kit.Id}) f[93]={record.Id}; VEH/Rogue.veh row {record.RowNumber} (id {record.Id})",
         };
+    }
+
+    /// <summary>The Nanobot Control System, which the manufactories need in the hold.</summary>
+    public static IReadOnlyList<StationTool> Tools(OriginalItemCatalog items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var item = items.ById(OriginalRogueTraderOutpost.NanobotControlItemId);
+        var maxAllowed = item.Record.Int(OriginalMineBuilder.MaxAllowedField).Value;
+        if (maxAllowed >= 0) throw new OriginalDataException($"{item.Name} (ITM row {item.RowNumber}) has no carry limit in f[{OriginalMineBuilder.MaxAllowedField}].");
+        return [new StationTool(Key(item.Id), item.Name, item.Mass.Value, item.Buy.Value, Math.Max(0, item.Sell.Value), -maxAllowed) { Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id})" }];
     }
 
     private static DerivedDefenseSatellite Kind(OriginalComputerRecord record, OriginalItemCatalog items, OriginalItem reference, OriginalHullCatalog hulls)

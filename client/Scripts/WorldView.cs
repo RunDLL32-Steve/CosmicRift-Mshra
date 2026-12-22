@@ -40,6 +40,7 @@ public partial class WorldView : Node2D
         RogueTrader.Trading.SiteServices.Trade => new Color("62dfd1"),
         RogueTrader.Trading.SiteServices.Repair => new Color("7fb6ff"),
         RogueTrader.Trading.SiteServices.Refine => new Color("e06a5a"),
+        RogueTrader.Trading.SiteServices.Build => new Color("b79cf0"),
         _ => Amber,
     };
 
