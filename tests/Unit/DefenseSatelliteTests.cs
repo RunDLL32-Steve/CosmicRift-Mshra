@@ -152,7 +152,7 @@ public sealed class DefenseSatelliteTests
         // 10 ms units: fireDelay 25 = 15 ticks, reload 150 = 90 ticks, RepairRate 50 = 0.5 hull every 30 ticks.
         Assert.Equal((15, 5, 90, 30, 0.5f, 5f, true), (sat.FireIntervalTicks, sat.ClipSize, sat.ReloadTicks, sat.RepairIntervalTicks,
             sat.RepairAmount, sat.HullToOperate, sat.ObeyLos));
-        Assert.Equal("1038", sat.Cannon.Id);
+        Assert.Equal("1038", sat.Cannon!.Id);
         // Emulator projectile units (G10 W2/W3): 4000 thousandths of a pixel per 10 ms = 400 px/s, 550 x 10 ms = 5.5 s, so a shot
         // reaches 2,200 px, short of the 2,500 px FireRadius. Radius on the Plasma Cannon scale: 4 -> 3. f[160] is Energy hull damage.
         Assert.Equal((400f, 5.5f), (sat.Cannon.MuzzleVelocity, sat.Cannon.LifetimeSeconds));

@@ -1,5 +1,13 @@
 # Changelog
 
+## The Solar Mold grows, and the Null stations wait for a crowded sector — December 22, 2026
+
+-   RT-F062: one Solar Mold stands in the sector from the start, in the area of `LIO/Rogue.lio` row 80, and after one is destroyed another comes within 80 minutes. It has 500 hull, repairs 1 hull a second, never fires, and is announced with the original "Solar Mold infestation reported!".
+-   Every 50 seconds the mold grows an armed Mold Spore close to it, up to 20 (row 81). A spore has 75 hull and shoots at every pilot in range (6 damage, 300 energy drain). Spores stop growing when the mold is destroyed, and those already out stay until they are shot down.
+-   RT-F059 correction: the Null Death Orb and Null Kill Station no longer appear in the top left corner of the map. Their rows place them around the Tellerium of row 54, which the original drops only with 80 pilots in the sector, so they stay away from smaller sectors.
+-   NEW: the green growth drawn for the mold and its spores (the original sprites are not staged) and the shot radius, scaled as for every other station shot.
+-   Still open for RT-F062: spores that drop prizes (NWS 336), more than one mold (NWS 278) and explosions. The Pirate Base (row 20) looks for relative id 6, which nothing in the pinned zone has, so it is not placed.
+
 ## Guns that use ammunition, and weapons sell back — December 22, 2026
 
 -   Home stores sell four more original guns: Light Mass Driver 2,500, Mass Driver 5,000, Heavy Mass Driver 8,500 and Moltor Cannon 5,000. Each shot uses one round and only 10 to 25 energy, against 60 for a Plasma Cannon shot.

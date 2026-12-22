@@ -11,7 +11,7 @@ public sealed record MineralSpawnSource(int LioRow, string Name, IReadOnlyDictio
 /// <summary>A derived mineral spawn: the simulation values plus where they came from.</summary>
 public sealed record DerivedMineralSpawn(string Id, string ItemId, string ItemName, int Quantity, float X, float Y, float Width, float Height,
     int AttemptTicks, int SucceedTicks, float PileRadius, int InitialCount, int MaxInArea, int MaxInLevel, float ClumpRadius, int ClumpQuantity,
-    int MinPlayers, int MaxPlayers, float MinPlayerDistance, float MaxPlayerDistance, long ExpireTicks, int Probability, MineralSpawnSource Source);
+    int MinPlayers, int MaxPlayers, float MinPlayerDistance, float MaxPlayerDistance, long ExpireTicks, int Probability, MineralSpawnSource Source, int? RelativeId = null);
 
 /// <summary>A mineral row that is in the originals but is not spawned, and why.</summary>
 public sealed record SkippedMineralSpawn(int LioRow, string Name, string Reason);
@@ -47,7 +47,7 @@ public static class OriginalMineralFieldBuilder
     // Raw field positions (emulator names in LioInfo.Hide.cs).
     private const int FX = 4, FY = 5, FWidth = 6, FHeight = 7, FInitialCount = 10, FAttemptDelay = 11, FSucceedDelay = 12,
         FProbability = 13, FMinPlayers = 14, FMaxPlayers = 15, FMinPlayerDistance = 16, FMaxPlayerDistance = 17, FMaxTypeInArea = 18,
-        FMaxTypeInLevel = 19, FHideQuantity = 21, FClumpRadius = 26, FClumpQuantity = 27;
+        FMaxTypeInLevel = 19, FHideQuantity = 21, FRelativeId = 24, FAssignFrequency = 25, FClumpRadius = 26, FClumpQuantity = 27;
 
     public static readonly IReadOnlyList<string> NewRules =
     [
@@ -58,7 +58,7 @@ public static class OriginalMineralFieldBuilder
         "Positions f[4]/f[5] are read as the area centre and f[6]/f[7] as its full width/height in original map pixels, moved by the LVL offset (48 pixels) as the emulator moves LIO positions; f[16], f[17] and f[26] are distances in the same pixels. World units are map pixels (1:1). f[17]=99999 means no check.",
         "A drop that would land on a blocked map tile or overlap a (NEW) practice-range asteroid is retried, up to the emulator's 10 tries per event with 5 back per drop placed (the emulator's blocked-tile test). The map-edge clamp is not applied.",
         "Pickup radius is CFG [Arena] ItemPickupDistance=80 pixels, added to the ship radius.",
-        "f[22], f[24] and f[25] are kept raw and not applied. Rows whose f[21] is not positive are not spawned.",
+        "f[24] RelativeId names the drops for spawners that place around them (Tellerium SpawnG is 4, which the Null structures look for); it does nothing to the drops. f[22] and f[25] are kept raw and not applied. Rows whose f[21] is not positive are not spawned.",
     ];
 
     public static MineralFieldDocument Build(string assetsRoot)
@@ -87,6 +87,10 @@ public static class OriginalMineralFieldBuilder
                 continue;
             }
             var maxDistance = row.F(FMaxPlayerDistance);
+            var relativeId = row.F(FRelativeId);
+            // The emulator's search for a relative id (HuntFrequency -3) sees only unowned objects.
+            if (relativeId != 0 && row.F(FAssignFrequency) is not (-1 or OriginalNullStructureSpawns.NoTeamFrequency))
+                throw new OriginalDataException($"LIO row {row.Row} '{row.Name}' has a RelativeId and team {row.F(FAssignFrequency)}; the builder reads unowned drops only.");
             spawns.Add(new DerivedMineralSpawn(
                 row.Id.ToString(CultureInfo.InvariantCulture), Key(row.Item.Id), row.Item.Name, row.F(FHideQuantity),
                 OriginalMapBuilder.World(row.F(FX)), OriginalMapBuilder.World(row.F(FY)), row.F(FWidth), row.F(FHeight),
@@ -95,7 +99,8 @@ public static class OriginalMineralFieldBuilder
                 row.F(FMinPlayers), row.F(FMaxPlayers), row.F(FMinPlayerDistance),
                 maxDistance >= NoMaxPlayerDistance ? 0 : maxDistance,
                 Math.Max(0, prizeExpireSeconds) * (long)WorldSimulation.TickRate, row.F(FProbability),
-                new MineralSpawnSource(row.Row, row.Name, row.Raw.ToDictionary(r => $"f{r.FieldIndex}", r => r.Value))));
+                new MineralSpawnSource(row.Row, row.Name, row.Raw.ToDictionary(r => $"f{r.FieldIndex}", r => r.Value)),
+                relativeId == 0 ? null : relativeId));
         }
         return new MineralFieldDocument(FieldId, "ORIGINAL+RECONSTRUCTED+NEW",
             $"Derived by OriginalMineralFieldBuilder from pinned {OriginalSafeZones.LioRogue.RelativePath} (type 5 v23 rows with a Resources item in f[20]), {PinnedAssets.Itm.RelativePath}, CFG/rogue.cfg [Arena] ItemPickupDistance={itemPickupDistance} (line {pickupLine}) and [Terrain0] PrizeExpire={prizeExpireSeconds} (line {prizeExpireLine}); field meanings from the InfantryOnline emulator at bb97579; regenerate, never hand-edit.",
