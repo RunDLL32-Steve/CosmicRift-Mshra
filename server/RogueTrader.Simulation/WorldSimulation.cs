@@ -92,6 +92,7 @@ public sealed partial class WorldSimulation
             _satelliteSpawns = satellites.Spawns.Select(s => new SatelliteSpawnState(s, satellites.KindOf(s))).ToArray();
             _satelliteRandom = satellites.Seed;
         }
+        RestartStillClock();
     }
 
     public void Tick(ShipInput input)
@@ -101,9 +102,11 @@ public sealed partial class WorldSimulation
         StepMineralSpawns();
         StepMeteorShowers();
         StepDefenseSatellites();
-        if (!Player.IsDestroyed)
+        if (!PlayerOutOfGame)
         {
             var previous = Player.Position;
+            var shotsBefore = ShotsFired;
+            var minesBefore = MinesLaid;
             var engagedHyper = MovePlayer(input);
             CollectPickups(previous);
             // Existing swept pickups precede extraction; new drops use only the current position.
@@ -113,6 +116,8 @@ public sealed partial class WorldSimulation
                 TryFire();
             if (input.LayMine)
                 TryLayMine();
+            // Laying a mine is an item use, which the emulator counts as activity like a shot.
+            TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
         }
         MoveProjectiles();
         StepMines();
@@ -143,6 +148,7 @@ public sealed partial class WorldSimulation
     {
         if (!float.IsFinite(hullPoints) || hullPoints < 0)
             throw new ArgumentOutOfRangeException(nameof(hullPoints), "Damage must be finite and non-negative.");
+        if (PlayerIsSpectator) return 0; // a spectator's ship is out of the game
         var before = Player.Hull;
         Player.Hull = MathF.Max(0, before - hullPoints);
         return before - Player.Hull;
@@ -162,6 +168,7 @@ public sealed partial class WorldSimulation
         Player.Heading = MathF.IEEERemainder(heading, MathF.Tau);
         Player.Velocity = Vector2.Zero;
         Player.Hull = MathF.Min(Player.Definition.Defense.MaximumHull, hull);
+        RestartStillClock(); // a placement is a warp, which restarts the dock clock (see ContinuePlayerStillness)
         return true;
     }
 
@@ -196,7 +203,7 @@ public sealed partial class WorldSimulation
     /// <summary>
     /// Counts time that passes while the world is not ticking (the player is docked, paused or in the inspector, or the game
     /// was closed) toward a pending target-group respawn and toward the mineral spawn timers, so both run on real elapsed time
-    /// (owner rules, November 1 and 2, 2026). Mineral spawns place the piles that fall due in that time; nothing else moves
+    /// (owner rules, November 1 and 2, 2026), and toward the 60-second dock clock (<see cref="PlayerStillTicks"/>). Mineral spawns place the piles that fall due in that time; nothing else moves
     /// and <see cref="TickNumber"/> does not change. The group respawns at once if its delay has run out.
     /// </summary>
     public void ElapseWithoutTicking(int ticks)
@@ -207,6 +214,7 @@ public sealed partial class WorldSimulation
         ElapseMeteorShowers(ticks);
         ElapseDefenseSatellites(ticks);
         ElapseMines(ticks);
+        ElapseStillness(ticks); // the dock clock runs while paused, docked or away too
         if (TargetRespawnTick is not { } respawnAt) return;
         TargetRespawnTick = respawnAt - ticks;
         if (TargetRespawnTick <= TickNumber) RespawnTargets();
@@ -329,7 +337,7 @@ public sealed partial class WorldSimulation
                 hitShip = null;
             }
             // Meteors, satellite shots (and any shot the player did not fire) hit the player's ship.
-            if (!Player.IsDestroyed && projectile.OwnerShipId != Player.Id && !IsSafe(Player)
+            if (!PlayerOutOfGame && projectile.OwnerShipId != Player.Id && !IsSafe(Player)
                 && CircleCollision.Sweep(projectile.Position, end, Player.Position, projectile.Radius + Player.Radius, out var playerHit)
                 && playerHit < hitFraction)
             {

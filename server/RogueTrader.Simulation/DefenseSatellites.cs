@@ -356,8 +356,8 @@ public sealed partial class WorldSimulation
     {
         var d = spawn.Definition;
         var centre = new Vector2(d.X, d.Y);
-        if (d.MinPlayerDistance > 0 && !Player.IsDestroyed && Vector2.Distance(Player.Position, centre) <= d.MinPlayerDistance) return false;
-        if (d.MaxPlayerDistance > 0 && (Player.IsDestroyed || Vector2.Distance(Player.Position, centre) > d.MaxPlayerDistance)) return false;
+        if (d.MinPlayerDistance > 0 && !PlayerOutOfGame && Vector2.Distance(Player.Position, centre) <= d.MinPlayerDistance) return false;
+        if (d.MaxPlayerDistance > 0 && (PlayerOutOfGame || Vector2.Distance(Player.Position, centre) > d.MaxPlayerDistance)) return false;
         if (d.MaxInArea != -1 && CountInArea(spawn) >= d.MaxInArea) return false;
         for (var tries = 0; tries < DropTries; tries++)
         {
@@ -385,7 +385,7 @@ public sealed partial class WorldSimulation
     private bool CanTarget(DefenseSatelliteState satellite)
     {
         var d = satellite.Kind;
-        if (Player.IsDestroyed || IsFriendly(satellite) || IsSafe(Player)) return false; // RT-F065: no fire into a safe zone
+        if (PlayerOutOfGame || IsFriendly(satellite) || IsSafe(Player)) return false; // RT-F065: no fire into a safe zone
         var range = MathF.Min(d.TrackingRadius, d.FireRadius);
         if (Vector2.DistanceSquared(Player.Position, satellite.Position) > range * range) return false;
         return !d.ObeyLos || Map is null || !MapCollision.Sweep(Map, satellite.Position, Player.Position, out _);

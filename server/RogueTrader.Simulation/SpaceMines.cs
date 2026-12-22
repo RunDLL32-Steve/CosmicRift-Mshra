@@ -114,7 +114,8 @@ public sealed partial class WorldSimulation
         }
     }
 
-    private IEnumerable<ShipState> Ships() => Targets.Prepend(Player);
+    // A spectator's ship is out of the game, so it neither sets a mine off nor takes its blast.
+    private IEnumerable<ShipState> Ships() => PlayerIsSpectator ? Targets : Targets.Prepend(Player);
 
     private void Detonate(MineState mine, string triggeredBy)
     {
