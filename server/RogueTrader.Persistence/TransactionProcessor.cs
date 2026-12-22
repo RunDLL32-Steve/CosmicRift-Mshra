@@ -129,6 +129,14 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         return ExecuteAsync(ctx, new Req(TransactionKind.Refine, r.TransactionId, r.ProfileId, r.StationId, r.RecipeId, null, r.Quantity, 0, null, shapeOk), ct);
     }
 
+    public Task<TransactionResult> ProduceAsync(TransactionContext ctx, ProduceRequest r, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(r);
+        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.StationId) && IdOk(r.ProductId);
+        return ExecuteAsync(ctx, new Req(TransactionKind.Produce, r.TransactionId, r.ProfileId, r.StationId, r.ProductId, null, 0, 0, null, shapeOk), ct);
+    }
+
     public Task<TransactionResult> GrantRewardAsync(TransactionContext ctx, GrantRewardRequest r, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);
@@ -486,6 +494,25 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     deltas[output] = q.Quantity;
                     currencyDelta = 0;
                     walletAfter = c.Wallet;
+                    increases = true;
+                    break;
+                }
+                case TransactionKind.Produce:
+                {
+                    if (!_prices.TryGetProduct(q.Place!, q.ItemId!, out var offer) || !IdOk(offer.InputItemId) || !IdOk(offer.OutputItemId)
+                        || offer.InputItemId == offer.OutputItemId || offer.InputQuantity <= 0 || offer.OutputQuantity <= 0) return RejectionReason.NotForSale;
+                    if (offer.Cost < 0) return RejectionReason.InvalidPrice;
+                    if (c.Wallet < offer.Cost) return RejectionReason.InsufficientFunds;
+                    inventory.TryGetValue(offer.InputItemId, out var held);
+                    if (held < offer.InputQuantity) return RejectionReason.InsufficientInventory;
+                    if (held == offer.InputQuantity) inventory.Remove(offer.InputItemId);
+                    else inventory[offer.InputItemId] = held - offer.InputQuantity;
+                    inventory.TryGetValue(offer.OutputItemId, out var made);
+                    inventory[offer.OutputItemId] = checked(made + offer.OutputQuantity);
+                    deltas[offer.InputItemId] = -offer.InputQuantity;
+                    deltas[offer.OutputItemId] = offer.OutputQuantity;
+                    currencyDelta = -offer.Cost;
+                    walletAfter = c.Wallet - offer.Cost;
                     increases = true;
                     break;
                 }

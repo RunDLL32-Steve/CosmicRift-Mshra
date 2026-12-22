@@ -87,7 +87,24 @@ public sealed class StationProfileSession
     public bool IsDocked(float shipX, float shipY) => Stations.IsDocked(Station.StationId, shipX, shipY);
 
     /// <summary>The site the ship is docked at (main station, refinery, Trading Post, Repair Dock or team store), or null.</summary>
-    public ServiceSite? DockedAt(float shipX, float shipY) => Station.DockedAt(shipX, shipY);
+    public ServiceSite? DockedAt(float shipX, float shipY) =>
+        Station.DockedAt(shipX, shipY) ?? _builtSites.FirstOrDefault(s => Docking.IsDocked(s.Site, shipX, shipY));
+
+    private IReadOnlyList<ServiceSite> _builtSites = [];
+
+    /// <summary>
+    /// The structures pilots have built that offer a service (RT-F055), from the authoritative world; the host sets it whenever one is
+    /// built or destroyed. A fixed site in the same place wins.
+    /// </summary>
+    public IReadOnlyList<ServiceSite> BuiltSites
+    {
+        get => _builtSites;
+        set
+        {
+            Stations.Built = value.Select(s => s.Site).ToArray();
+            _builtSites = value;
+        }
+    }
 
     /// <summary>
     /// The site a request for <paramref name="service"/> is sent to: the one the ship is docked at when it offers the service,
@@ -95,6 +112,7 @@ public sealed class StationProfileSession
     /// </summary>
     private string SiteFor(string service, float shipX, float shipY)
     {
+        if (DockedAt(shipX, shipY) is { } docked && docked.Service == service) return docked.StationId;
         var sites = Station.SitesOffering(service);
         return (sites.FirstOrDefault(s => Docking.IsDocked(s.Site, shipX, shipY)) ?? sites.FirstOrDefault())?.StationId ?? Station.StationId;
     }
@@ -414,9 +432,9 @@ public sealed class StationProfileSession
         RequireProfile();
         var profile = Profile;
         if (profile is null) return RejectionReason.ProfileNotOpen;
-        var trade = Station.Trade(tradeId);
-        if (trade is null) return RejectionReason.NotForSale;
+        if (Station.Trade(tradeId) is null) return RejectionReason.NotForSale;
         if (DockedAt(shipX, shipY) is not { Service: SiteServices.Trade } site) return RejectionReason.StationAccessDenied;
+        if (Station.TradesAt(site.StationId).FirstOrDefault(t => t.Id == tradeId) is not { } trade) return RejectionReason.NotForSale;
         var held = profile.Inventory.GetValueOrDefault(trade.InputItemId);
         if (held <= 0) return RejectionReason.InsufficientInventory;
         if (InputPromised(trade.InputItemId) || (trade.Duration > TimeSpan.Zero && TimedOrderPending)) return RejectionReason.SiteBusy;
@@ -449,6 +467,14 @@ public sealed class StationProfileSession
         if (!TradeOrderDue) return Refused(_tradeOrders[^1].TransactionId, RejectionReason.SiteBusy);
         return (await DeliverTradedAsync(ct).ConfigureAwait(false))!.Value.Result;
     }
+
+    /// <summary>
+    /// Has the structure the ship is docked at make one product (RT-F055, emulator ArenaComputer.produceRequest): its credits and items
+    /// are taken and the product put in the hold in one saved step.
+    /// </summary>
+    public Task<TransactionResult> ProduceAsync(string productId, float shipX, float shipY, CancellationToken ct = default) =>
+        _trading.ProduceAsync(RequireProfile(), shipX, shipY,
+            new ProduceRequest(NewId(), RequireProfile(), DockedAt(shipX, shipY)?.StationId ?? Station.StationId, productId), ct);
 
     public bool IsDockedAtRefinery(float shipX, float shipY) => DockedAt(shipX, shipY) is { Service: SiteServices.Refine };
 

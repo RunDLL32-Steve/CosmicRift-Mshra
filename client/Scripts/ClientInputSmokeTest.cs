@@ -214,7 +214,8 @@ public sealed class ClientInputSmokeTest(
     private static void WriteLegacyControls(Key forward, Key fire)
     {
         var legacy = new ConfigFile();
-        foreach (var binding in FlightInput.Bindings.Where(b => b.Action is not (FlightInput.HyperJumpAction or FlightInput.HyperRecallAction or FlightInput.MapAction)))
+        foreach (var binding in FlightInput.Bindings.Where(b => b.Action is not (FlightInput.HyperJumpAction or FlightInput.HyperRecallAction or FlightInput.MapAction
+            or FlightInput.BuildAction or FlightInput.NextKitAction)))
         {
             var keys = binding.Action == "flight_forward" ? [forward] : binding.Action == "flight_fire" ? [fire] : binding.Defaults;
             legacy.SetValue("controls", binding.Action, string.Join(',', keys.Select(key => ((long)key).ToString())));

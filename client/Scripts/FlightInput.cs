@@ -26,10 +26,16 @@ public static class FlightInput
         new(MapAction, "Sector map", [Key.M]),
         // RT-F054 (NEW keys; the archived keys.txt names none): J / K were free. The server decides every jump.
         new(HyperJumpAction, "Hyper Jump", [Key.J]),
-        new(HyperRecallAction, "Hyper Recall", [Key.K])
+        new(HyperRecallAction, "Hyper Recall", [Key.K]),
+        // RT-F055: the original news file names Home for placing a Trading Post (NWS 108); End, to choose among several kits, is NEW.
+        new(BuildAction, "Build structure", [Key.Home]),
+        new(NextKitAction, "Next structure kit", [Key.End])
     ];
     public const string HyperJumpAction = "hyper_jump";
     public const string HyperRecallAction = "hyper_recall";
+    /// <summary>Uses the selected structure kit where the ship is.</summary>
+    public const string BuildAction = "build_structure";
+    public const string NextKitAction = "next_kit";
     /// <summary>Opens and closes the full-screen sector map (NEW).</summary>
     public const string MapAction = "sector_map";
     public const string MineAction = "flight_mine";

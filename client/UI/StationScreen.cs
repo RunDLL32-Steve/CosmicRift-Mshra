@@ -32,6 +32,8 @@ public partial class StationScreen : CanvasLayer
     public event Action<string, int>? MunitionRequested;
     /// <summary>Why this mine cannot be bought now; null when it can.</summary>
     public Func<string, string?> BlockedMunition { get; set; } = _ => null;
+    /// <summary>The pilot asked the docked structure to make a product (RT-F055).</summary>
+    public event Action<string>? ProductRequested;
     public event Action<string>? BuyShipRequested;
     /// <summary>The pilot pressed FLY on an owned ship in the Hangar.</summary>
     public event Action<string>? SwitchShipRequested;
@@ -53,6 +55,7 @@ public partial class StationScreen : CanvasLayer
     private Label _title = null!;
     private string _service = SiteServices.Store;
     private string _siteName;
+    private string? _siteId;
     private TabContainer _tabs = null!;
 
     // Page order in the tab container.
@@ -137,8 +140,10 @@ public partial class StationScreen : CanvasLayer
     };
 
     /// <summary>Shows only the pages of the docked site's service and its name as the title.</summary>
-    public void SetMode(string service, string siteName)
+    /// <param name="siteId">The docked site, for a built structure's own recipes and products; null for the fixed sites' shared ones.</param>
+    public void SetMode(string service, string siteName, string? siteId = null)
     {
+        _siteId = siteId;
         _service = service;
         _siteName = siteName;
         if (_tabs is null) return;
@@ -174,9 +179,11 @@ public partial class StationScreen : CanvasLayer
         _revision.Text = $"Profile {profile.ProfileId}  ·  revision {profile.Revision}  ·  every purchase is saved before it is shown";
 
         Clear(_market);
-        _market.AddChild(FlightHud.Label("Original Trading Outpost recipes: every unit held is traded for its credits. Refined ore takes 1.5 s; one timed order at a time.", 12, FlightHud.Muted));
+        var trades = _station.TradesAt(_siteId);
+        _market.AddChild(FlightHud.Label("Original Trading Outpost recipes: every unit held is traded for its credits. "
+            + (trades.Any(t => t.Duration > TimeSpan.Zero) ? "Refined ore takes 1.5 s; one timed order at a time." : "Every trade here is instant."), 12, FlightHud.Muted));
         _market.AddChild(Row(Cell("RECIPE", 150, true), Cell("INPUT", 150, true), Cell("HELD", 50, true), Cell("CR / UNIT", 70, true), Cell("TIME", 60, true)));
-        foreach (var trade in _station.Trades)
+        foreach (var trade in trades)
         {
             var held = profile.Inventory.GetValueOrDefault(trade.InputItemId);
             var trading = IsTrading(trade.InputItemId);
@@ -185,9 +192,11 @@ public partial class StationScreen : CanvasLayer
                 Cell(trade.Duration > TimeSpan.Zero ? $"{trade.Duration.TotalSeconds:0.#} s" : "at once", 60),
                 ActionButton(trading ? "TRADING" : "TRADE", $"sellall:{trade.InputItemId}", held == 0 || trading, () => TradeRequested?.Invoke(trade.Id))));
         }
-        var untraded = profile.Inventory.Where(p => p.Value > 0 && _station.Trades.All(t => t.InputItemId != p.Key)).ToArray();
+        var untraded = profile.Inventory.Where(p => p.Value > 0 && trades.All(t => t.InputItemId != p.Key)).ToArray();
         if (untraded.Length > 0)
             _market.AddChild(FlightHud.Label("Not traded here: " + string.Join(", ", untraded.Select(p => $"{_station.NameOf(p.Key)} x{p.Value}")), 12, FlightHud.Muted));
+
+        AddProducts(_market, profile);
 
         Clear(_refinery);
         if (_station.Refinery is { } refinery)
@@ -291,6 +300,15 @@ public partial class StationScreen : CanvasLayer
             _upgrades.AddChild(FlightHud.Label(blocked is not null ? char.ToUpperInvariant(blocked[0]) + blocked[1..] + "." : $"Up to {m.MaxLivePerPlayer} at once, one every {m.DropIntervalSeconds:0.##} s; "
                 + $"goes off within {m.ProximityRadius:0} px, drains up to {m.ShieldDrainInner:0} shield and does up to {m.DamageInner:0} {m.DamageType} hull damage in {m.BlastRadius:0} px, lasts {m.LifetimeSeconds:0} s. Kept if the ship is destroyed.", 12, FlightHud.Muted));
         }
+        foreach (var kit in _station.Structures.Where(s => s.Buy > 0 || profile.Inventory.ContainsKey(s.Id)))
+        {
+            var held = profile.Inventory.GetValueOrDefault(kit.Id);
+            _upgrades.AddChild(FlightHud.Label($"STRUCTURE KIT  /  {FlightInput.Display(FlightInput.BuildAction)} IN FLIGHT TO BUILD", 11, FlightHud.Teal));
+            _upgrades.AddChild(Row(Cell(kit.Name, 130), Cell(kit.Buy > 0 ? $"{kit.Buy:N0} cr" : "not sold", 60), Cell($"held {held} / {kit.MaxCarried}", 100),
+                ActionButton("BUY 1", $"kit:{kit.Id}", kit.Buy == 0 || held >= kit.MaxCarried || profile.Wallet < kit.Buy, () => MunitionRequested?.Invoke(kit.Id, 1)),
+                ActionButton(kit.Buy > 0 ? $"SELL {kit.Sell:N0}" : "NO SALE", $"kitsell:{kit.Id}", held == 0 || kit.Buy == 0, () => MunitionRequested?.Invoke(kit.Id, -1))));
+            _upgrades.AddChild(FlightHud.Label($"Builds a {kit.Structure.Kind.Name} for your team where your ship is ({kit.Structure.Kind.MaximumHull:0} hull). Kept if the ship is destroyed.", 12, FlightHud.Muted));
+        }
         _upgrades.AddChild(FlightHud.Label("Original modules and prices. Effects are provisional; one active item per slot.", 12, FlightHud.Muted));
         foreach (var family in _station.Upgrades.GroupBy(u => u.Family))
         {
@@ -314,6 +332,22 @@ public partial class StationScreen : CanvasLayer
                 sell.TooltipText = upgrade.Sell is null ? "This module cannot be sold back." : "Sell the installed module back at its original resale price.";
                 _upgrades.AddChild(Row(Cell(upgrade.Name, 190), Cell($"{upgrade.Price:N0} cr", 80), effect, button, sell));
             }
+        }
+    }
+
+    /// <summary>What the docked structure makes: kits for more structures at a Rogue Trader Outpost.</summary>
+    private void AddProducts(VBoxContainer page, PlayerProfile profile)
+    {
+        if (_station.StructureAt(_siteId) is not { Products.Count: > 0 } structure) return;
+        page.AddChild(FlightHud.Label("BUILD  /  ORIGINAL PRODUCTS, MADE AT ONCE", 11, FlightHud.Teal));
+        foreach (var product in structure.Products)
+        {
+            var held = profile.Inventory.GetValueOrDefault(product.InputItemId);
+            var full = _station.Structures.FirstOrDefault(s => s.Id == product.OutputItemId) is { } kit && profile.Inventory.GetValueOrDefault(kit.Id) >= kit.MaxCarried;
+            var lacking = full || held < product.InputQuantity || profile.Wallet < product.Cost;
+            page.AddChild(Row(Cell(product.Name, 150), Cell($"{product.InputQuantity} {_station.NameOf(product.InputItemId)}", 150), Cell(held.ToString(), 50),
+                Cell($"{product.Cost:N0} cr", 70), Cell("at once", 60),
+                ActionButton(full ? "HELD" : "BUILD", $"product:{product.Id}", lacking, () => ProductRequested?.Invoke(product.Id))));
         }
     }
 

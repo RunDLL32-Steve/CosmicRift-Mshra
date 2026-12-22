@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RogueTrader.GameData;
+using RogueTrader.Persistence;
 using RogueTrader.Simulation;
 
 namespace RogueTrader.Trading;
@@ -201,6 +202,32 @@ public sealed record StationAmmo(string Id, string Name, long UnitWeight, long B
     public string Source { get; init; } = "";
 }
 
+/// <summary>One "Build" product of a structure (a VEH ComputerProduct block with a fixed input): credits and items in, items out.</summary>
+/// <param name="Time">Raw f+4; only 0 (at once) is implemented.</param>
+public sealed record StationProduct(string Id, string Name, string InputItemId, int InputQuantity, long Cost, string OutputItemId, int OutputQuantity, int Time);
+
+/// <summary>
+/// A kit a pilot buys or has built and then uses in space to build a structure for the team (RT-F055, RT-F056), with what the structure
+/// offers once it stands. A kit is a cargo item that stays with the pilot on destruction.
+/// </summary>
+/// <param name="Id">ITM id of the kit.</param>
+/// <param name="Buy">Raw f[8]; 0 means no store sells it.</param>
+/// <param name="MaxCarried">Most of these one hold carries (the magnitude of a negative f[13]).</param>
+public sealed record StationStructure(string Id, string Name, long UnitWeight, long Buy, long Sell, int MaxCarried, PlayerStructureDefinition Structure)
+{
+    /// <summary>The service of a structure a ship can dock at (<see cref="SiteServices"/>); null for one that offers none.</summary>
+    public string? Service { get; init; }
+    /// <summary>How close a pilot must be to use it (CFG ComputerProduceRadius).</summary>
+    public float DockRadius { get; init; }
+    /// <summary>The recipes a trading structure buys goods for, with its own times.</summary>
+    public IReadOnlyList<StationTrade> Trades { get; init; } = [];
+    public IReadOnlyList<StationProduct> Products { get; init; } = [];
+    public string Source { get; init; } = "";
+
+    /// <summary>Station id of every standing structure of this kind: price tables and ledgers name the kind, not the one structure.</summary>
+    [JsonIgnore] public string SiteId => $"built_{Id}";
+}
+
 /// <summary>
 /// Data-driven station offer for the testbed client: site, starting wallet, cargo rules, goods, Trading Outpost recipes,
 /// repairs and upgrades. <c>data/stations/trading_outpost.json</c> is derived from the pinned original files by
@@ -227,6 +254,8 @@ public sealed class StationDefinition
     public IReadOnlyList<StationAmmo> Ammunition { get; init; } = [];
     /// <summary>Space mines the home stores sell (RT-F038); each is also a cargo item that stays with the pilot on destruction.</summary>
     public IReadOnlyList<StationMunition> Munitions { get; init; } = [];
+    /// <summary>Kits for structures pilots build (RT-F055).</summary>
+    public IReadOnlyList<StationStructure> Structures { get; init; } = [];
     /// <summary>The hyperdrive abilities of the implemented HyperDrive Systems rows (RT-F054); each names an upgrade of <see cref="Upgrades"/>.</summary>
     public IReadOnlyList<WarpAbility> WarpAbilities { get; init; } = [];
     /// <summary>Hulls sold here; null (absent from the JSON) sells none.</summary>
@@ -275,11 +304,27 @@ public sealed class StationDefinition
     public CargoCatalog CreateCargoCatalog(long cargoCapacity) =>
         new(cargoCapacity, Goods.Select(g => new CargoItemDefinition(g.Id, g.UnitWeight))
             .Concat(Munitions.Select(m => new CargoItemDefinition(m.Id, m.UnitWeight) { MaxQuantity = m.MaxCarried, KeptOnDestruction = true }))
-            .Concat(Ammunition.Select(a => new CargoItemDefinition(a.Id, a.UnitWeight) { MaxQuantity = a.MaxCarried, KeptOnDestruction = true })),
+            .Concat(Ammunition.Select(a => new CargoItemDefinition(a.Id, a.UnitWeight) { MaxQuantity = a.MaxCarried, KeptOnDestruction = true }))
+            .Concat(Structures.Select(s => new CargoItemDefinition(s.Id, s.UnitWeight) { MaxQuantity = s.MaxCarried, KeptOnDestruction = true })),
             Collectibles);
 
     /// <summary>Every mine the stores sell.</summary>
     [JsonIgnore] public IReadOnlyList<MineDefinition> Mines => Munitions.Select(m => m.Mine).ToArray();
+
+    /// <summary>Every structure pilots can build, for the world.</summary>
+    [JsonIgnore] public IReadOnlyList<PlayerStructureDefinition> PlayerStructures => Structures.Select(s => s.Structure).ToArray();
+
+    /// <summary>The dockable sites among <paramref name="standing"/>: the built structures that offer a service.</summary>
+    public IReadOnlyList<ServiceSite> BuiltSites(IEnumerable<DefenseSatelliteState> standing) => standing
+        .Select(s => (State: s, Kit: s.IsBuilt ? Structures.FirstOrDefault(k => k.Structure.Kind.VehicleId == s.Kind.VehicleId) : null))
+        .Where(s => s.Kit?.Service is not null)
+        .Select(s => new ServiceSite(s.Kit!.SiteId, s.Kit.Structure.Kind.Name, s.Kit.Service!, s.State.Position.X, s.State.Position.Y, s.Kit.DockRadius)).ToArray();
+
+    /// <summary>The kit behind a built site's station id, or null for any other site.</summary>
+    public StationStructure? StructureAt(string? stationId) => Structures.FirstOrDefault(s => s.SiteId == stationId);
+
+    /// <summary>The trade recipes a site offers: a built structure's own, otherwise the Trading Posts'.</summary>
+    public IReadOnlyList<StationTrade> TradesAt(string? stationId) => StructureAt(stationId)?.Trades ?? Trades;
 
     /// <summary>The mines a hull can lay, in ITM order.</summary>
     public IReadOnlyList<MineDefinition> MinesFor(string hullId) => Munitions.Where(m => m.Hulls.Contains(hullId)).Select(m => m.Mine).ToArray();
@@ -290,7 +335,9 @@ public sealed class StationDefinition
     {
         string[] Ids(string service) => SitesOffering(service).Select(s => s.StationId).ToArray();
         var stores = Ids(SiteServices.Store);
-        return new StationPriceTable(Ids(SiteServices.Trade), Goods.Select(g =>
+        // Built structures price their services under the id of their kind; a ship is only docked there while one stands.
+        string[] WithBuilt(string service) => [.. Ids(service), .. Structures.Where(s => s.Service == service).Select(s => s.SiteId)];
+        var table = new StationPriceTable(WithBuilt(SiteServices.Trade), Goods.Select(g =>
                 (g.Id, g.Buy, Trades.FirstOrDefault(t => t.InputItemId == g.Id) is { } trade ? trade.CreditsPerUnit : g.Sell)))
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
             .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
@@ -298,10 +345,14 @@ public sealed class StationDefinition
             .WithUpgradePrices(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price)).Concat(Weapons.Select(w => (w.Id, w.Price))), stores)
             .WithUpgradeSellPrices(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell))).Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value)), stores)
             .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
-            .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)).Concat(Ammunition.Select(a => (a.Id, (long?)a.Buy, (long?)a.Sell))), stores)
+            .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)).Concat(Ammunition.Select(a => (a.Id, (long?)a.Buy, (long?)a.Sell)))
+                .Concat(Structures.Where(s => s.Buy > 0).Select(s => (s.Id, (long?)s.Buy, (long?)s.Sell))), stores)
             .WithShipPrices((Ships ?? []).Select(h => (h.HullId, h.Price)), stores)
             .WithShipRequirements((Ships ?? []).Where(h => h.RequiresOneOf is { Count: > 0 }).Select(h => (h.HullId, (IReadOnlyCollection<string>)h.RequiresOneOf!)), stores)
             .WithRefineRecipes(Ids(SiteServices.Refine), Refinery?.Recipes.Select(r => (r.Id, r.InputItemId, r.OutputItemId)) ?? []);
+        foreach (var structure in Structures)
+            table.WithProducts(structure.SiteId, structure.Products.Select(p => (p.Id, new ProductOffer(p.InputItemId, p.InputQuantity, p.Cost, p.OutputItemId, p.OutputQuantity))));
+        return table;
     }
 
     /// <summary>The repair service with this id, or null.</summary>
@@ -320,6 +371,7 @@ public sealed class StationDefinition
         Goods.FirstOrDefault(g => g.Id == itemId)?.Name
         ?? Munitions.FirstOrDefault(m => m.Id == itemId)?.Name
         ?? Ammunition.FirstOrDefault(a => a.Id == itemId)?.Name
+        ?? Structures.FirstOrDefault(s => s.Id == itemId)?.Name
         ?? Upgrades.FirstOrDefault(u => u.Id == itemId)?.Name
         ?? Weapons.FirstOrDefault(w => w.Id == itemId)?.Name
         ?? Repairs.FirstOrDefault(r => r.Id == itemId)?.Name
@@ -412,6 +464,7 @@ public sealed class StationDefinition
             if (outpost.Service == SiteServices.Refine && Refinery is null)
                 throw new InvalidDataException($"Refine outpost '{outpost.StationId}' needs the refinery's recipes.");
         }
+        var cargo = CreateCargoCatalog(long.MaxValue);
         _ = new StationDirectory(Sites); // duplicate ids, positions and radii
         foreach (var munition in Munitions)
         {
@@ -423,6 +476,24 @@ public sealed class StationDefinition
             try { munition.Mine.Validate(); }
             catch (ArgumentException e) { throw new InvalidDataException(e.Message, e); }
         }
+        foreach (var kit in Structures)
+        {
+            if (kit?.Structure is null || kit.Structure.ItemId != kit.Id) throw new InvalidDataException($"Structure kit '{kit?.Id}' needs the structure it builds.");
+            try { kit.Structure.Validate(); }
+            catch (ArgumentException e) { throw new InvalidDataException(e.Message, e); }
+            if (kit.MaxCarried < 1 || kit.Buy < 0 || kit.Sell < 0) throw new InvalidDataException($"Structure kit '{kit.Id}' needs a carry limit and prices.");
+            if (kit.Service is { } service && !SiteServices.IsKnown(service)) throw new InvalidDataException($"Structure kit '{kit.Id}' offers an unknown service '{service}'.");
+            // The trades differ from the Trading Posts' only in their time, so both sell through one price.
+            if (kit.Trades.Any(t => Trade(t.Id) is not { } post || t with { Time = post.Time } != post))
+                throw new InvalidDataException($"Structure kit '{kit.Id}' has a trade the Trading Posts do not offer.");
+            if (kit.Service is null ? kit.Products.Count + kit.Trades.Count > 0 : Sites.Any(s => s.StationId == kit.SiteId))
+                throw new InvalidDataException($"Structure kit '{kit.Id}' needs a service and its own site id.");
+            if (kit.Products.Any(p => p.Time != 0)) throw new InvalidDataException($"Structure kit '{kit.Id}' has a timed product, which is not implemented.");
+            if (kit.Service is not null) _ = new StationSite(kit.SiteId, 0, 0, kit.DockRadius);
+        }
+        foreach (var product in Structures.SelectMany(s => s.Products))
+            if (!cargo.IsKnown(product.InputItemId) || !cargo.IsKnown(product.OutputItemId))
+                throw new InvalidDataException($"Product '{product.Id}' uses or makes an item the station does not know.");
         foreach (var upgrade in Upgrades)
             if (upgrade.Effect is null) throw new InvalidDataException($"Upgrade '{upgrade.Id}' has no effect entry.");
         foreach (var ammo in Ammunition)
@@ -436,7 +507,6 @@ public sealed class StationDefinition
                 throw new InvalidDataException($"Weapon '{weapon.Id}' must name the hulls that can carry it, including the ones that start with it.");
         // Constructing the site, catalog and table runs their own checks (radius, weights, duplicates, negative prices).
         _ = Site;
-        _ = CreateCargoCatalog(long.MaxValue);
         _ = CreatePriceTable();
     }
 }

@@ -143,7 +143,8 @@ public partial class FlightHud : CanvasLayer
         _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}{(world.PlayerInSafeZone ? "   SAFE ZONE" : "")}{(world.DockTimeLeftTicks is { } dockLeft ? $"   STILL {Math.Ceiling(dockLeft / (double)WorldSimulation.TickRate):0} s LEFT" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}{AmmoText(world, catalog.Weapon)}{(player.Bomb is { } bomb ? $" + {bomb.Name}" : "")}  /  {world.Projectiles.Count} shots"
             + (world.PlayerMine is { } mine
                 ? $"\n{mine.Name} x{world.Cargo.Quantity(mine.ItemId)}  /  {world.LiveMines(mine)} of {mine.MaxLivePerPlayer} laid  ({FlightInput.Display(FlightInput.MineAction)})"
-                : "");
+                : "")
+            + (KitText.Length > 0 ? $"\n{KitText}" : "");
         var liveTargets = world.Targets.Count(target => !target.IsDestroyed);
         var respawnSeconds = world.TargetRespawnTick is { } respawnAt
             ? (int)Math.Ceiling((respawnAt - world.TickNumber) / (double)WorldSimulation.TickRate) : (int?)null;
@@ -161,6 +162,8 @@ public partial class FlightHud : CanvasLayer
 
     public string CreditsText => _credits.Text;
     public string CargoText => _cargo.Text;
+    /// <summary>The structure kit the build key would use, set by the client; empty when the hold has none.</summary>
+    public string KitText { get; set; } = "";
     public string TelemetryText => _telemetry.Text;
     public string NoticeText => _notice.Text;
 

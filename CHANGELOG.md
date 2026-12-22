@@ -1,5 +1,14 @@
 # Changelog
 
+## Pilots build a Rogue Trader Outpost and defense satellites — December 22, 2026
+
+-   RT-F055: home stores sell the Trading Post kit for its original 5,000 credits. Fly to where you want it and press Home, the key the original news file names, and a Rogue Trader Outpost with 500 hull stands there for your team. It buys refined ore, Alloy and Wreckage at the Trading Posts' prices, but at once, and it shoots at other teams.
+-   RT-F056: the outpost builds a GunSat (10 Alloy and 200 credits) or a BeamSat (20 Alloy and 400 credits). The new satellite is a kit in your hold, placed with Home as well. End (NEW key) changes between kits. A hold takes one kit of each kind, and kits stay with you when the ship is destroyed.
+-   The original team limits apply: one outpost, eight GunSats and eight BeamSats, with at most four of a kind within 3,500 pixels. The satellites a team's station already has count too.
+-   Built structures are saved with the sector, with their team, builder and damage. A kit is taken from the profile once, after the sector that holds the structure is saved, so a relaunch neither loses the structure nor gives the kit back.
+-   While the sector map is open, Home still centres the map and builds nothing.
+-   Still open: the outpost fires one of its cannon's two barrels (the offsets are undecoded), its kits for the Micro Refinery and Micro Repair Dock, stealing an outpost at 10% hull (RT-F058), and the original art.
+
 ## Moltor and Bio Mines — December 22, 2026
 
 -   RT-F090 and RT-F126: home stores sell the Moltor Mine to the four Grazi hulls and the Bio Mine to the four Skithzar hulls, at the original 25 credits, bought back for 25, up to ten in the hold. Both work like the Plasma Mine; the Bio Mine does Explosive hull damage instead of Energy, and they take 1.75 and 2 seconds between drops instead of 1.5.
