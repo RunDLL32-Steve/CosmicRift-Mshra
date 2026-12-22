@@ -22,6 +22,8 @@ public partial class StationScreen : CanvasLayer
     /// <summary>True while a Repair Dock order is still being worked on; set by the client from the session.</summary>
     public Func<bool> IsRepairing { get; set; } = () => false;
     public event Action<string>? UpgradeRequested;
+    /// <summary>The pilot pressed SELL on an installed upgrade or armour (resale at its original ITM f[15] price, RT-F049).</summary>
+    public event Action<string>? SellUpgradeRequested;
     /// <summary>The pilot asked the refinery to refine all of a recipe's input (the original refines every unit held).</summary>
     public event Action<string>? RefineRequested;
     /// <summary>True while an order for this input item is still being refined; set by the client from the session.</summary>
@@ -271,7 +273,10 @@ public partial class StationScreen : CanvasLayer
                     effect.TooltipText = ArmorDetail(upgrade.Effect.Armor) + "\n" + Summary(upgrade.Effect with { Armor = null });
                     effect.MouseFilter = Control.MouseFilterEnum.Pass;
                 }
-                _upgrades.AddChild(Row(Cell(upgrade.Name, 190), Cell($"{upgrade.Price:N0} cr", 80), effect, button));
+                var resale = upgrade.Sell is { } credits ? $"SELL {credits:N0}" : "NO SALE";
+                var sell = ActionButton(resale, $"sellupgrade:{upgrade.Id}", !owned || upgrade.Sell is null, () => SellUpgradeRequested?.Invoke(upgrade.Id));
+                sell.TooltipText = upgrade.Sell is null ? "This module cannot be sold back." : "Sell the installed module back at its original resale price.";
+                _upgrades.AddChild(Row(Cell(upgrade.Name, 190), Cell($"{upgrade.Price:N0} cr", 80), effect, button, sell));
             }
         }
     }

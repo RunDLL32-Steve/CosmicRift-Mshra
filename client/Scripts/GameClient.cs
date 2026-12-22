@@ -188,6 +188,8 @@ public partial class GameClient : Node2D
                     : s.SellMunitionAsync(item, -quantity, PlayerX, PlayerY),
                 quantity > 0 ? $"Bought {quantity} {_stationDefinition.NameOf(item)}." : $"Sold {-quantity} {_stationDefinition.NameOf(item)}.");
             _stationScreen.UpgradeRequested += upgrade => StationTransaction(s => s.BuyUpgradeAsync(upgrade, PlayerX, PlayerY), $"Installed {_stationDefinition.NameOf(upgrade)}.");
+            _stationScreen.SellUpgradeRequested += upgrade => StationTransaction(s => s.SellUpgradeAsync(upgrade, PlayerX, PlayerY),
+                $"Sold {_stationDefinition.NameOf(upgrade)} for {_session?.UpgradeResale(upgrade) ?? 0:N0} credits.");
             _stationScreen.RepairRequested += OrderRepair;
             _stationScreen.IsRepairing = () => _session?.RepairOrders.Count > 0;
             _stationScreen.BuyShipRequested += hull => StationTransaction(s => s.BuyShipAsync(hull, PlayerX, PlayerY),
@@ -1309,6 +1311,9 @@ public partial class GameClient : Node2D
         RejectionReason.InsufficientInventory => "not enough cargo to sell.",
         RejectionReason.CargoCapacityExceeded => "the hold is full.",
         RejectionReason.UpgradeAlreadyOwned => "upgrade already installed.",
+        RejectionReason.UpgradeNotOwned => "that module is not installed.",
+        RejectionReason.UpgradeNotSellable => "that module cannot be sold back.",
+        RejectionReason.MaxAllowedExceeded => "you already hold the maximum of that item.",
         RejectionReason.StationAccessDenied => "you are no longer docked.",
         RejectionReason.NotForSale => "not traded here.",
         RejectionReason.UpgradeHasNoEffect => "this upgrade has no effect yet; nothing was charged.",
