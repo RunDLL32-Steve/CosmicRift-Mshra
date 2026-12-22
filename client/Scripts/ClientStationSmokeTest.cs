@@ -413,6 +413,26 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 $"{fired} shots must use {fired} {rounds.Name} once, got {readWorld().Cargo.Quantity(rounds.Id)} aboard and {session.Profile!.Inventory.GetValueOrDefault(rounds.Id)} saved.");
             Require(hud.TelemetryText.Contains($"{ammoGun.Name} x{50 - fired}"), $"The HUD must show the rounds left, got '{hud.TelemetryText}'.");
             GD.Print($"STATION SMOKE PASS: the {ammoGun.Name} fired {fired} {rounds.Name}; the use was saved once and shown on the HUD");
+
+            // A round fired in the last second is owed too: neither rebuilding the hold nor relaunching may give it back.
+            foreach (var (what, act) in new (string, Action)[] { ("a profile reload", client.ReloadProfile), ("a relaunch", client.ReopenProfileFromDisk) })
+            {
+                var aboard = readWorld().Cargo.Quantity(rounds.Id);
+                shotsBefore = readWorld().ShotsFired;
+                SendKey(Key.Space, true);
+                for (var frame = 0; frame < 60 && readWorld().ShotsFired == shotsBefore; frame++) await nextPhysicsFrame();
+                SendKey(Key.Space, false);
+                fired = (int)(readWorld().ShotsFired - shotsBefore);
+                Require(fired > 0 && readWorld().UnrecordedAmmo.Count > 0, $"A shot must still be unrecorded before {what}, got {fired} fired.");
+                act();
+                session = client.Session!;
+                Require(readWorld().Cargo.Quantity(rounds.Id) == aboard - fired, $"After {what} the hold must have {aboard - fired} {rounds.Name}, got {readWorld().Cargo.Quantity(rounds.Id)}.");
+                for (var frame = 0; frame < 180 && client.PendingPickups > 0; frame++) await nextPhysicsFrame();
+                Require(session.Profile!.Inventory.GetValueOrDefault(rounds.Id) == aboard - fired, $"After {what} {aboard - fired} {rounds.Name} must be saved, got {session.Profile.Inventory.GetValueOrDefault(rounds.Id)}.");
+                readWorld().RestorePlayer(open, readWorld().Player.Heading, readWorld().Player.Hull);
+            }
+            minesBefore = readWorld().MinesLaid;
+            GD.Print($"STATION SMOKE PASS: a {rounds.Name} fired just before a profile reload or a relaunch stays used");
             SendKey(Key.Tab, true);
             for (var frame = 0; frame < 10 && readWorld().MinesLaid == minesBefore; frame++) await nextPhysicsFrame();
             SendKey(Key.Tab, false);
@@ -420,6 +440,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(readWorld().MinesLaid == minesBefore + 1 && readWorld().Mines.Count == 1 && readWorld().Cargo.Quantity(munition.Id) == 1
                 && session.Profile!.Inventory.GetValueOrDefault(munition.Id) == 1 && session.Profile.Ledger[^1].Kind == TransactionKind.UseItems,
                 $"Tab must lay one {munition.Name} and save its use, got {readWorld().MinesLaid - minesBefore} laid, {session.Profile!.Inventory.GetValueOrDefault(munition.Id)} held.");
+            for (var frame = 0; frame < 30 && !hud.TelemetryText.Contains($"{munition.Name} x1"); frame++) await nextPhysicsFrame(); // the HUD draws on its own frames
             Require(hud.TelemetryText.Contains($"{munition.Name} x1"), $"The HUD must show the mines left, got '{hud.TelemetryText}'.");
             GD.Print($"STATION SMOKE PASS: {munition.Name} bought at {munition.Buy} credits at {station.Name}, laid with Tab and its use saved once");
 
@@ -455,7 +476,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
                 && cargoPiles.Sum(c => c.Quantity) == lostUnits && cargoPiles.Select(c => c.ItemId).Order().SequenceEqual(lost.Keys.Order())
                 && wreck.All(c => System.Numerics.Vector2.Distance(c.Position, deathPoint) < WorldSimulation.WreckSpreadRadius + 1),
                 $"The destroyed ship's {lostUnits} cargo units and its hull's Wreckage must spill into space as expiring piles, got {wreck.Sum(c => c.Quantity)}.");
-            Require(afterDeath.Inventory.Count == 2 && afterDeath.Inventory.GetValueOrDefault(munition.Id) == 1 && afterDeath.Inventory.GetValueOrDefault(rounds.Id) == 50 - fired
+            Require(afterDeath.Inventory.Count == 2 && afterDeath.Inventory.GetValueOrDefault(munition.Id) == 1 && afterDeath.Inventory.GetValueOrDefault(rounds.Id) == beforeDeath.Inventory[rounds.Id]
                 && readWorld().Cargo.Quantity(munition.Id) == 1 && readWorld().Cargo.Quantity(pile.ItemId) == 0 && client.PendingPickups == 0
                 && afterDeath.Upgrades.SequenceEqual(beforeDeath.Upgrades)
                 && afterDeath.OwnedShips.Keys.SequenceEqual(beforeDeath.OwnedShips.Keys) && !client.DestructionPending,
