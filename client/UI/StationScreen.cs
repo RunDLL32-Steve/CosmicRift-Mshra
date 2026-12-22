@@ -19,6 +19,8 @@ public partial class StationScreen : CanvasLayer
     /// <summary>True while an order for this input item is still being traded; set by the client from the session.</summary>
     public Func<string, bool> IsTrading { get; set; } = _ => false;
     public event Action<string>? RepairRequested;
+    /// <summary>True while a Repair Dock order is still being worked on; set by the client from the session.</summary>
+    public Func<bool> IsRepairing { get; set; } = () => false;
     public event Action<string>? UpgradeRequested;
     /// <summary>The pilot asked the refinery to refine all of a recipe's input (the original refines every unit held).</summary>
     public event Action<string>? RefineRequested;
@@ -194,12 +196,20 @@ public partial class StationScreen : CanvasLayer
 
         Clear(_repairs);
         var canRepair = hull > 0 && hull < maximumHull;
+        var repairing = IsRepairing();
         _repairs.AddChild(FlightHud.Label(canRepair
-            ? "Original repair rows; the raw amount is read as hull points and the price is provisional."
+            ? "Original Repair Dock services: each takes 1.5 s, one at a time. Full Repair is Steve's addition."
             : hull <= 0 ? "The ship is destroyed; it respawns once the loss is saved." : "Hull is at maximum: nothing to repair.", 12, FlightHud.Muted));
         foreach (var repair in _station.Repairs)
-            _repairs.AddChild(Row(Cell(repair.Name, 200), Cell(repair.RestoresFullHull ? "full hull" : $"+{repair.HullPoints:0} hull", 100), Cell($"{repair.Price:N0} cr", 90),
-                ActionButton("REPAIR", $"repair:{repair.Id}", !canRepair, () => RepairRequested?.Invoke(repair.Id))));
+        {
+            var armour = repair.RemovesUpgrade ? _station.RemovalOrder(repair).FirstOrDefault(profile.Upgrades.Contains) : null;
+            var usable = repair.RemovesUpgrade ? armour is not null && hull > 0 : canRepair;
+            var effect = repair.RemovesUpgrade ? (armour is null ? "no armour fitted" : $"removes {_station.NameOf(armour)}")
+                : repair.RestoresFullHull ? "full hull" : $"+{repair.HullPoints:0} hull";
+            _repairs.AddChild(Row(Cell(repair.Name, 200), Cell(effect, 160), Cell($"{repair.Price:N0} cr", 70),
+                Cell(repair.Duration > TimeSpan.Zero ? $"{repair.Duration.TotalSeconds:0.#} s" : "at once", 60),
+                ActionButton(repairing ? "WORKING" : "REPAIR", $"repair:{repair.Id}", !usable || repairing, () => RepairRequested?.Invoke(repair.Id))));
+        }
 
         Clear(_hulls);
         _hulls.AddChild(FlightHud.Label("Original hull exchanges. You keep every ship you own, one of each; change ships in the Hangar or when the game loads. A hull needs one you own of the same race.", 12, FlightHud.Muted));

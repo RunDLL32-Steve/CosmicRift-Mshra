@@ -14,6 +14,17 @@ public interface IPriceSource
         return false;
     }
 
+    /// <summary>
+    /// Upgrades a repair service takes off (RT-F047 Remove Armor, the original UpgradeItem 41): the core removes the first of
+    /// <paramref name="upgradeIds"/> the pilot owns and refuses the repair when none is owned. False means the repair removes
+    /// nothing, which is the default.
+    /// </summary>
+    bool TryGetRepairRemovals(string stationId, string repairId, out IReadOnlyList<string> upgradeIds)
+    {
+        upgradeIds = [];
+        return false;
+    }
+
     /// <summary>Input and output item of one refinery recipe; false means the recipe is not offered here. Not offered unless a source overrides it.</summary>
     bool TryGetRefineRecipe(string stationId, string recipeId, out string inputItemId, out string outputItemId)
     {
