@@ -29,6 +29,7 @@ public sealed class PersistedProgressionTests(ITestOutputHelper output)
         PlayerProfile beforeExit;
         Vector2 savedPosition;
         float savedHull;
+        float baseSpeed, upgradedSpeed = 0;
         long reward;
         string sector;
         TargetKill kill;
@@ -65,13 +66,17 @@ public sealed class PersistedProgressionTests(ITestOutputHelper output)
             run.ReconcileHold();
             Assert.Equal(start + reward + pile.Quantity * trade.CreditsPerUnit, run.Profile.Wallet);
 
-            // 4. Back at the Cold Harbor store, buy the cheapest affordable speed upgrade and apply it to the flying ship.
+            // 4. Back at the Cold Harbor store, buy the cheapest affordable upgrade that changes top speed (this fixture ship has no Shift boost, so the
+            // AfterBurners' f[43] boost-only speed would not show; with the original f[42] values that is Maxilite Armor, -5%) and apply it to the flying ship.
             run.World.RestorePlayer(cold, run.World.Player.Heading, run.World.Player.Hull);
-            var upgrade = content.Station.Upgrades.Where(u => u.Effect.MaximumSpeed > 0 && u.Price <= run.Profile.Wallet
+            baseSpeed = run.World.Player.Definition.Physics.MaximumSpeed;
+            var upgrade = content.Station.Upgrades.Where(u => u.Effect.MaximumSpeed != 0 && u.Price <= run.Profile.Wallet
                 && run.Session.UpgradeRefusal(u.Id) == RejectionReason.None).OrderBy(u => u.Price).First();
             Assert.Equal(TransactionStatus.Applied, (await run.Session.BuyUpgradeAsync(upgrade.Id, run.X, run.Y)).Status);
             run.ApplyUpgrades();
-            Assert.True(run.World.Player.Definition.Physics.MaximumSpeed > content.Catalog.Ship.Physics.MaximumSpeed);
+            Assert.Equal(baseSpeed * (1 + upgrade.Effect.MaximumSpeed), run.World.Player.Definition.Physics.MaximumSpeed, 3);
+            upgradedSpeed = run.World.Player.Definition.Physics.MaximumSpeed;
+            Assert.NotEqual(baseSpeed, upgradedSpeed);
 
             // 5. Repair. Nothing in the sector damages the ship yet, so the damage is a NEW test fixture.
             var maximumHull = run.World.Player.Definition.Defense.MaximumHull;
@@ -100,7 +105,7 @@ public sealed class PersistedProgressionTests(ITestOutputHelper output)
             Assert.Equal(savedPosition, relaunch.World.Player.Position);
             Assert.Equal(savedHull, relaunch.World.Player.Hull);
             Assert.Equal(Vector2.Zero, relaunch.World.Player.Velocity); // velocity is not saved (schema 3)
-            Assert.True(relaunch.World.Player.Definition.Physics.MaximumSpeed > content.Catalog.Ship.Physics.MaximumSpeed, "The upgrade effect must survive relaunch.");
+            Assert.Equal(upgradedSpeed, relaunch.World.Player.Definition.Physics.MaximumSpeed, 3); // the upgrade effect survives relaunch
             Assert.Equal(after.Inventory.Where(e => e.Value > 0), relaunch.World.Cargo.Items.OrderBy(e => e.Key, StringComparer.Ordinal));
 
             // Duplicates after relaunch: the persisted idempotency window recognises the old kill, and committed cargo is not re-granted.
