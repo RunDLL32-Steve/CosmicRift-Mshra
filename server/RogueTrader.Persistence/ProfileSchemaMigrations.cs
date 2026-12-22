@@ -61,7 +61,13 @@ public static class ProfileSchemaMigrations
     /// </summary>
     public static IProfileMigration V7ToV8 { get; } = new Step(7, static p => (JsonObject)p.DeepClone());
 
-    public static IReadOnlyList<IProfileMigration> BuiltIn { get; } = [V1ToV2, V2ToV3, V3ToV4, V4ToV5, V5ToV6, V6ToV7, V7ToV8];
+    /// <summary>
+    /// Schema 9 adds the optional <c>chosenTeam</c> (RT-F053 Free Traders). Older payloads lack it, which reads as the balanced
+    /// militia rule, so the step only advances the version; an older build then refuses a schema 9 file as newer.
+    /// </summary>
+    public static IProfileMigration V8ToV9 { get; } = new Step(8, static p => (JsonObject)p.DeepClone());
+
+    public static IReadOnlyList<IProfileMigration> BuiltIn { get; } = [V1ToV2, V2ToV3, V3ToV4, V4ToV5, V5ToV6, V6ToV7, V7ToV8, V8ToV9];
 
     private sealed class Step(int from, Func<JsonObject, JsonObject> migrate) : IProfileMigration
     {
