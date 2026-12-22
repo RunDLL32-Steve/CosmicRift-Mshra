@@ -165,6 +165,16 @@ public sealed partial class WorldSimulation
         Player.Energy = MathF.Min(Player.Energy, definition.Reactor.MaximumEnergy);
     }
 
+    /// <summary>
+    /// Fits another gun to the player's ship in place (after a purchase or a profile reload). Shots already in flight keep the
+    /// weapon they were fired from, and the delay after the last shot still has to run out.
+    /// </summary>
+    public void ApplyPlayerWeapon(WeaponDefinition weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        Player.Weapon = weapon;
+    }
+
     // NEW practice-range rule: the whole group comes back together, at its configured positions, as the next wave.
     private void RespawnTargets()
     {
@@ -352,7 +362,9 @@ public sealed partial class WorldSimulation
             {
                 projectile.Position = Vector2.Lerp(projectile.Position, end, hitFraction);
                 if (hitShip is not null)
-                    ApplyDamage(hitShip, projectile);
+                    ApplyDamage(hitShip, projectile, projectile.Damage, projectile.ShieldDrain);
+                if (projectile.Blast is { } blast)
+                    ApplyBlast(projectile, blast, hitShip);
                 _projectiles.RemoveAt(index);
             }
             else if (projectile.AgeTicks >= projectile.LifetimeTicks)
@@ -365,12 +377,30 @@ public sealed partial class WorldSimulation
         }
     }
 
-    private void ApplyDamage(ShipState target, ProjectileState projectile)
+    /// <summary>
+    /// The blast of a shot that hit something, on every ship it did not strike. The falloff is the emulator's; like it, walls do
+    /// not shield a ship. The firing ship is never hurt, and neither is a ship in a safe zone. A shot whose lifetime runs out
+    /// vanishes without a blast (NWS row 421: the Fusion Torch "no longer explodes at the end of it's lifetime").
+    /// </summary>
+    private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck)
+    {
+        foreach (var target in Targets)
+        {
+            if (ReferenceEquals(target, struck) || target.IsDestroyed || target.Id == projectile.OwnerShipId || IsSafe(target)) continue;
+            var distance = MathF.Max(0, Vector2.Distance(projectile.Position, target.Position) - target.Radius);
+            if (distance > blast.Reach) continue;
+            var damage = WeaponBlast.At(distance, blast.HullRadius, projectile.Damage, blast.HullOuter);
+            var drain = projectile.ShieldDrain is { } inner ? WeaponBlast.At(distance, blast.DrainRadius, inner, blast.DrainOuter) : (float?)null;
+            if (damage > 0 || drain > 0) ApplyDamage(target, projectile, damage, drain);
+        }
+    }
+
+    private void ApplyDamage(ShipState target, ProjectileState projectile, float damage, float? shieldDrain)
     {
         // Armour stops part of the hull damage by type (RT-F041); the shield drain is untouched (every armour's energy-drain
         // protection, ITM f[62..63], is 0).
-        var hullDamage = ShipArmor.HullDamage(projectile.Damage, projectile.DamageType, target.Definition.Defense.Armor);
-        if (projectile.ShieldDrain is { } drain)
+        var hullDamage = ShipArmor.HullDamage(damage, projectile.DamageType, target.Definition.Defense.Armor);
+        if (shieldDrain is { } drain)
         {
             // For a ship whose energy is its shield, the shield is energy.
             var (shield, hull) = ShieldRule.Hit(target.ShieldLeft, target.Hull, drain, hullDamage);
@@ -380,9 +410,9 @@ public sealed partial class WorldSimulation
         }
         else
         {
-            var absorbed = MathF.Min(target.Shield, projectile.Damage);
+            var absorbed = MathF.Min(target.Shield, damage);
             target.Shield -= absorbed;
-            target.Hull = MathF.Max(0, target.Hull - ShipArmor.HullDamage(projectile.Damage - absorbed, projectile.DamageType, target.Definition.Defense.Armor));
+            target.Hull = MathF.Max(0, target.Hull - ShipArmor.HullDamage(damage - absorbed, projectile.DamageType, target.Definition.Defense.Armor));
         }
         target.LastDamagedByShipId = projectile.OwnerShipId;
         target.LastDamageWeaponId = projectile.WeaponId;

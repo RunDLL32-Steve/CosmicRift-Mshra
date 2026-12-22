@@ -10,6 +10,7 @@
     "Trading Outpost pays the credit item's raw f[31] value per input unit; recipe quantities and f+4 undecoded.",
     "Repair raw f[33] amount read as hull points; price 10 credits per point (original buy is 0). Full Repair (500 credits, Steve's price) restores the whole hull.",
     "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille) and its f[42..44] penalty applies like the other blocks; HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
+    "Guns: sold at every home store for their raw price f[8]. The highest-priced gun the pilot owns and the flown hull can carry is fitted; the gun a hull comes with counts as owned. Guns are kept when the ship is destroyed. The ammunition guns and the beams (inheritedSpeed -550, meaning open) are not sold yet.",
     "Collectible piles: placement (offsets from the station) and quantities.",
     "Refinery: placed at LIO row 13 'RefineryA' (actor -400, LIO 10752, 624; map 10704, 576 after the LVL offset); the second refinery (row 14) is not placed yet; dock radius 150 map pixels; each recipe turns one input unit into one output unit for free (RT-F044 quantities, costs and f+4 undecoded)."
   ],
@@ -955,6 +956,112 @@
         }
       },
       "effectBasis": "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+    }
+  ],
+  "weapons": [
+    {
+      "id": "1004",
+      "name": "Plasma Cannon",
+      "price": 2000,
+      "heldCategory": 5,
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009"
+      ],
+      "startsOn": [
+        "2002",
+        "2011",
+        "2012",
+        "2000"
+      ],
+      "source": "ITM/Rogue_mp.itm row 1 (id 1004) f[8]=2000, f[20]=5, f[5]=\"\""
+    },
+    {
+      "id": "1084",
+      "name": "Meson Cannon",
+      "price": 9000,
+      "heldCategory": 5,
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 12 (id 1084) f[8]=9000, f[20]=5, f[5]=\"!%1\""
+    },
+    {
+      "id": "1036",
+      "name": "Bio Cannon",
+      "price": 2000,
+      "heldCategory": 5,
+      "hulls": [
+        "2001",
+        "2004",
+        "2010",
+        "2003"
+      ],
+      "startsOn": [
+        "2001",
+        "2004",
+        "2010",
+        "2003"
+      ],
+      "source": "ITM/Rogue_mp.itm row 50 (id 1036) f[8]=2000, f[20]=5, f[5]=\"(1|3|4|11)!%1\""
+    },
+    {
+      "id": "1041",
+      "name": "D-Cannon",
+      "price": 5000,
+      "heldCategory": 5,
+      "hulls": [
+        "2005",
+        "2006",
+        "2008",
+        "2009"
+      ],
+      "startsOn": [
+        "2005",
+        "2006",
+        "2008",
+        "2009"
+      ],
+      "source": "ITM/Rogue_mp.itm row 55 (id 1041) f[8]=5000, f[20]=5, f[5]=\"(5|6|9|10)!%1\""
+    },
+    {
+      "id": "1085",
+      "name": "Fusion Torch",
+      "price": 5500,
+      "heldCategory": 5,
+      "hulls": [
+        "2011",
+        "2000",
+        "2001",
+        "2004",
+        "2005",
+        "2009"
+      ],
+      "startsOn": [],
+      "source": "ITM/Rogue_mp.itm row 175 (id 1085) f[8]=5500, f[20]=5, f[5]=\"5|10|1|4|8|15\""
     }
   ],
   "ships": [

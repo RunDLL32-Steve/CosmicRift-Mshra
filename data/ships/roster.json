@@ -68,6 +68,14 @@
       "definition": "original_d_cannon.json"
     },
     {
+      "weaponId": "1084",
+      "definition": "original_meson_cannon.json"
+    },
+    {
+      "weaponId": "1085",
+      "definition": "original_fusion_torch.json"
+    },
+    {
       "weaponId": "plasma_cannon",
       "definition": "plasma_cannon.json"
     }

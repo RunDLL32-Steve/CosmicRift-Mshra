@@ -7,7 +7,7 @@ public sealed class ShipState
 {
     public string Id { get; }
     public ShipDefinition Definition { get; internal set; }
-    public WeaponDefinition Weapon { get; }
+    public WeaponDefinition Weapon { get; internal set; }
     public Vector2 Position { get; internal set; }
     public Vector2 Velocity { get; internal set; }
     public float Heading { get; internal set; }
@@ -87,6 +87,8 @@ public sealed class ProjectileState
     public float? ShieldDrain { get; }
     /// <summary>The weapon's hull damage type, which the target's armour protects against; null for an untyped weapon.</summary>
     public DamageType? DamageType { get; }
+    /// <summary>The blast that reaches other ships where the shot hits; null for a shot that only hurts the ship it strikes.</summary>
+    public WeaponBlast? Blast { get; }
     public int AgeTicks { get; internal set; }
     public int LifetimeTicks { get; }
 
@@ -101,6 +103,7 @@ public sealed class ProjectileState
         Damage = owner.Weapon.Damage;
         ShieldDrain = owner.Weapon.ShieldDrain;
         DamageType = owner.Weapon.DamageType;
+        Blast = owner.Weapon.Blast;
         LifetimeTicks = Math.Max(1, (int)MathF.Ceiling(owner.Weapon.LifetimeSeconds * WorldSimulation.TickRate));
     }
 }

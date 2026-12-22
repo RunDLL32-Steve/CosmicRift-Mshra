@@ -7,8 +7,8 @@ namespace RogueTrader.Client;
 
 /// <summary>
 /// Queue M8 provisional station screen. It shows the pages of the one service the docked site offers (Steve, Nov 4 2026):
-/// the Trading Outpost page at a Trading Post, Repairs at a Repair Dock, the Refinery page at a refinery, and Upgrades, Ship
-/// Hulls and the Hangar (change ships) at a team's home store. It only raises requests and renders the authoritative profile it
+/// the Trading Outpost page at a Trading Post, Repairs at a Repair Dock, the Refinery page at a refinery, and Upgrades, Weapons,
+/// Ship Hulls and the Hangar (change ships) at a team's home store. It only raises requests and renders the authoritative profile it
 /// is given; it never changes wallet, cargo, upgrades or ships itself. Layout and wording are NEW testbed UI, not the native
 /// store (RT-F025/F026 stay open).
 /// </summary>
@@ -33,6 +33,7 @@ public partial class StationScreen : CanvasLayer
     private VBoxContainer _repairs = null!;
     private VBoxContainer _upgrades = null!;
     private VBoxContainer _refinery = null!;
+    private VBoxContainer _weapons = null!;
     private VBoxContainer _hulls = null!;
     private VBoxContainer _hangar = null!;
     private Label _title = null!;
@@ -41,7 +42,7 @@ public partial class StationScreen : CanvasLayer
     private TabContainer _tabs = null!;
 
     // Page order in the tab container.
-    private const int MarketTab = 0, RepairsTab = 1, UpgradesTab = 2, RefineryTab = 3, HullsTab = 4, HangarTab = 5;
+    private const int MarketTab = 0, RepairsTab = 1, UpgradesTab = 2, RefineryTab = 3, HullsTab = 4, HangarTab = 5, WeaponsTab = 6;
 
     public void ShowTab(int index) => _tabs.CurrentTab = Math.Clamp(index, 0, _tabs.GetTabCount() - 1);
 
@@ -98,6 +99,7 @@ public partial class StationScreen : CanvasLayer
         _refinery = Page(_tabs, "Refinery");
         _hulls = Page(_tabs, "Ship Hulls");
         _hangar = Page(_tabs, "Hangar");
+        _weapons = Page(_tabs, "Weapons");
         SetMode(_service, _siteName);
 
         _status = FlightHud.Label("", 14, FlightHud.TextColor);
@@ -117,7 +119,7 @@ public partial class StationScreen : CanvasLayer
         SiteServices.Trade => [MarketTab],
         SiteServices.Repair => [RepairsTab],
         SiteServices.Refine => [RefineryTab],
-        _ => [UpgradesTab, HullsTab, HangarTab],
+        _ => [UpgradesTab, WeaponsTab, HullsTab, HangarTab],
     };
 
     /// <summary>Shows only the pages of the docked site's service and its name as the title.</summary>
@@ -146,8 +148,11 @@ public partial class StationScreen : CanvasLayer
     /// <summary>Rebuilds every row from the authoritative profile, the ship's hull and the active upgrade set.</summary>
     /// <param name="blockedUpgrade">Why an unowned upgrade cannot become active (null when it can); such rows are disabled.</param>
     /// <param name="canFly">Whether this build can fly a hull (the Hangar disables the others).</param>
+    /// <param name="fittedWeapon">The id of the gun the ship flies with.</param>
+    /// <param name="weapon">The definition of a gun the stores sell.</param>
     public void Refresh(PlayerProfile profile, long cargoWeight, long cargoCapacity, float hull, float maximumHull, IReadOnlySet<string> activeUpgrades,
-        Func<string, string?> blockedUpgrade, Func<string, bool> canFly)
+        Func<string, string?> blockedUpgrade, Func<string, bool> canFly,
+        string fittedWeapon, Func<string, WeaponDefinition> weapon)
     {
         _credits.Text = $"CREDITS  {profile.Wallet:N0}";
         _cargo.Text = $"CARGO  {cargoWeight:N0} / {cargoCapacity:N0}";
@@ -216,6 +221,25 @@ public partial class StationScreen : CanvasLayer
             var fly = ActionButton(flying ? "FLYING" : "FLY", $"hangar:{hullId}", flying || !canFly(hullId), () => SwitchShipRequested?.Invoke(hullId));
             _hangar.AddChild(Row(Cell(names.GetValueOrDefault(hullId, hullId), 160), Cell(condition, 120),
                 Cell(flying ? "flying now" : canFly(hullId) ? "parked" : "not flyable in this build yet", 170), fly));
+        }
+
+        Clear(_weapons);
+        _weapons.AddChild(FlightHud.Label("Original guns and prices. A ship has one gun slot: the highest-priced gun you own that the ship can carry is fitted.", 12, FlightHud.Muted));
+        foreach (var gun in _station.Weapons)
+        {
+            var stats = weapon(gun.Id);
+            var fitted = gun.Id == fittedWeapon;
+            var owned = profile.Upgrades.Contains(gun.Id);
+            var blocked = owned || fitted ? null : blockedUpgrade(gun.Id);
+            var button = ActionButton(fitted ? "FITTED" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
+                fitted || owned || blocked is not null, () => UpgradeRequested?.Invoke(gun.Id));
+            button.TooltipText = blocked ?? "";
+            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s", 250);
+            summary.TooltipText = $"{stats.DamageType} hull damage. Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
+                + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge." : "");
+            summary.MouseFilter = Control.MouseFilterEnum.Pass;
+            _weapons.AddChild(Row(Cell(gun.Name, 130), Cell($"{gun.Price:N0} cr", 80), summary, button));
+            if (blocked is not null) _weapons.AddChild(FlightHud.Label($"    {blocked}", 11, FlightHud.Muted));
         }
 
         Clear(_upgrades);

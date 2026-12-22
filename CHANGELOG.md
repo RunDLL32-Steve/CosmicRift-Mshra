@@ -1,5 +1,12 @@
 # Changelog
 
+## Home stores sell original guns — December 22, 2026
+
+-   Every home store has a Weapons page with five original guns at their original prices: Plasma Cannon 2,000, Bio Cannon 2,000, D-Cannon 5,000, Fusion Torch 5,500 and Meson Cannon 9,000 (`ITM/Rogue_mp.itm` rows 1, 50, 55, 175 and 12). Until now every ship could only fire the cannon it started with.
+-   A ship has one gun slot. The original hull rules decide who can carry what: any hull takes the Meson Cannon, six take the Fusion Torch, and the Bio and D-Cannon stay with their races. NEW: the highest-priced gun you own that the ship can carry is fitted, guns are kept when the ship is destroyed, and a gun that would not be fitted is refused without charge.
+-   Meson Cannon and Fusion Torch shots explode where they hit and hurt ships close by, with less damage farther out (radius 60 and 16, falloff RECONSTRUCTED from the emulator). The ship that fired is never hurt.
+-   Not sold yet: guns that need ammunition, and the beam weapons, whose negative inherited speed is undecoded. No parity box is ticked.
+
 ## The hangar keeps working after a failed save — November 16, 2026
 
 -   Fixed: one failed profile write while flying (a periodic ship save, for example) left the save core refusing every later ship save until the game was relaunched. The Hangar and the ship picker then refused every ship change ("could not be saved (ProfileNotOpen)"), and the damage taken after the failure was never saved, so a relaunch brought back the older, healthier hull. A ship save that hits such a refusal now reads the profile back from disk once and saves the same condition again, so the next save after the disk recovers goes through and the hangar parks the ship exactly as it docked. Covered by `OwnedShipSessionTests.TheHangar_StillSwitchesAfterAFailedShipSave_AndParksTheLatestHull` (fails on main with `ProfileNotOpen`).

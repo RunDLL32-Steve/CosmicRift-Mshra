@@ -205,6 +205,29 @@ public sealed record ShipReactor
     public float EnergyRegenerationPerSecond { get; init; } = 20;
 }
 
+/// <summary>
+/// How a shot's damage falls off around the point where it explodes, for a weapon whose blast reaches ships it did not strike.
+/// Each radius is in pixels from the ship's edge. Damage falls in a straight line from the weapon's own value at the edge to the
+/// outer value at the radius, and a ship farther away takes none (the InfantryOnline emulator's
+/// <c>Vehicle.applyExplosionDamage</c>, bb97579).
+/// </summary>
+public sealed record WeaponBlast
+{
+    public float HullRadius { get; init; }
+    /// <summary>Hull damage at <see cref="HullRadius"/>.</summary>
+    public float HullOuter { get; init; }
+    public float DrainRadius { get; init; }
+    /// <summary>Shield drain at <see cref="DrainRadius"/>.</summary>
+    public float DrainOuter { get; init; }
+
+    /// <summary>The farthest distance from a ship's edge at which the blast does anything.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public float Reach => MathF.Max(HullRadius, DrainRadius);
+
+    /// <summary>The value at <paramref name="distance"/> pixels: <paramref name="inner"/> at 0, <paramref name="outer"/> at the radius, 0 beyond it.</summary>
+    public static float At(float distance, float radius, float inner, float outer) =>
+        radius <= 0 || distance > radius ? 0 : (inner - outer) * (1 - distance / radius) + outer;
+}
+
 public sealed record WeaponDefinition
 {
     public string Id { get; init; } = "plasma_cannon";
@@ -226,6 +249,8 @@ public sealed record WeaponDefinition
     public float EnergyCost { get; init; } = 6;
     public float LifetimeSeconds { get; init; } = 2.5f;
     public bool InheritsShipVelocity { get; init; } = true;
+    /// <summary>The blast that reaches other ships where a shot hits something; null for a weapon that only hurts the ship it strikes.</summary>
+    public WeaponBlast? Blast { get; init; }
     /// <summary>Where the values come from (derived original weapons name their ITM row; null for hand-written fixtures).</summary>
     public string? Source { get; init; }
     /// <summary>Values that are placeholders rather than original data, one note each.</summary>

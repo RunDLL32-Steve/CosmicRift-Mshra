@@ -29,8 +29,8 @@ public sealed class OriginalShipTests
         var write = Environment.GetEnvironmentVariable("RT_WRITE_DERIVED_SHIPS") == "1";
         var expected = Hulls.Hulls.Select(h => (OriginalShipBuilder.FileName(h), OriginalShipBuilder.ToJson(OriginalShipBuilder.Ship(h, Items))))
             .Append(("roster.json", OriginalShipBuilder.ToJson(OriginalShipBuilder.Roster(Hulls, Items)))).ToArray();
-        var weapons = OriginalWeaponBuilder.StartingWeapons(Hulls, Items)
-            .Select(w => (Path.Combine(WeaponsDir(), OriginalWeaponBuilder.FileName(w)), OriginalWeaponBuilder.ToJson(OriginalWeaponBuilder.Weapon(w))));
+        var weapons = OriginalWeaponBuilder.AllWeapons(Hulls, Items)
+            .Select(w => (Path.Combine(WeaponsDir(), OriginalWeaponBuilder.FileName(w)), OriginalWeaponBuilder.ToJson(OriginalWeaponBuilder.Definition(w, Hulls, Items))));
         foreach (var (file, json) in expected.Select(e => (Path.Combine(ShipsDir(), e.Item1), e.Item2)).Concat(weapons))
         {
             var path = file;

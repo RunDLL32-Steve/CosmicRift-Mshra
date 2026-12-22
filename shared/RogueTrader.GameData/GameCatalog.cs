@@ -34,6 +34,16 @@ public sealed class GameCatalog
     /// <summary>Reads a ship definition alone (for example to find the weapon it starts with); validated when a catalog is built.</summary>
     public static ShipDefinition ShipFromJson(string json) => Deserialize<ShipDefinition>(json);
 
+    /// <summary>Reads a weapon definition alone (for example a gun the ship can be refitted with); validated when a catalog is built.</summary>
+    public static WeaponDefinition WeaponFromJson(string json) => Deserialize<WeaponDefinition>(json);
+
+    /// <summary>The same ship and sector with another gun fitted.</summary>
+    public GameCatalog WithWeapon(WeaponDefinition weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        return new GameCatalog(Ship with { WeaponId = weapon.Id }, weapon, Sector);
+    }
+
     private static T Deserialize<T>(string json) =>
         JsonSerializer.Deserialize<T>(json, JsonOptions) ?? throw new JsonException($"Empty {typeof(T).Name} definition.");
 
@@ -113,6 +123,16 @@ public sealed class GameCatalog
         Positive(Weapon.CooldownSeconds, "cooldown");
         Nonnegative(Weapon.EnergyCost, "energy cost");
         Positive(Weapon.LifetimeSeconds, "projectile lifetime");
+        if (Weapon.Blast is { } blast)
+        {
+            Nonnegative(blast.HullRadius, "blast hull radius");
+            Nonnegative(blast.HullOuter, "blast outer hull damage");
+            Nonnegative(blast.DrainRadius, "blast drain radius");
+            Nonnegative(blast.DrainOuter, "blast outer drain");
+            Positive(blast.Reach, "blast radius");
+            if (blast.DrainRadius > 0 && Weapon.ShieldDrain is null)
+                throw new ArgumentException($"Weapon '{Weapon.Id}' has a blast drain radius but no shield drain.");
+        }
         // Finite individual JSON values can still overflow the arithmetic used by simulation.
         FiniteDerived(Ship.Physics.ForwardThrust / Ship.Physics.Mass, "forward acceleration");
         FiniteDerived(Ship.Physics.ReverseThrust / Ship.Physics.Mass, "reverse acceleration");
