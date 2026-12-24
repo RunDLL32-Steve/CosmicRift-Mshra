@@ -8,9 +8,12 @@ public sealed record ShipRosterEntry(string HullId, string Definition);
 /// <summary>One weapon a ship can carry, as its starting gun or bought at a store: the weapon id and its definition file (relative to <c>data/weapons/</c>).</summary>
 public sealed record WeaponRosterEntry(string WeaponId, string Definition);
 
+/// <summary>A ship a new pilot may start in: its hull id, the race it belongs to and the original description.</summary>
+public sealed record StartingShip(string HullId, string Race, string Description);
+
 /// <summary>
 /// The hulls the client can fly (owned ships, Steve, Nov 3 2026), read from <c>data/ships/roster.json</c>. A player owns at most
-/// one of each; <see cref="StarterHullId"/> is the hull a new profile starts with. A hull is listed here only once its ship
+/// one of each; a new pilot starts in one of <see cref="StartingShips"/>. A hull is listed here only once its ship
 /// definition exists, so an owned hull without one is shown in the picker but cannot be flown yet.
 /// </summary>
 public sealed class ShipRoster
@@ -22,7 +25,10 @@ public sealed class ShipRoster
         ReadCommentHandling = JsonCommentHandling.Skip,
     };
 
+    /// <summary>The hull flown while no profile is open, and by fixtures that do not choose a ship.</summary>
     public string StarterHullId { get; init; } = "";
+    /// <summary>The ships a new pilot chooses from, once; every later ship is bought (RT-F035).</summary>
+    public IReadOnlyList<StartingShip> StartingShips { get; init; } = [];
     public IReadOnlyList<ShipRosterEntry> Ships { get; init; } = [];
     /// <summary>
     /// The weapon definitions the hulls start with and the stores sell. A ship definition names its weapon by <see cref="ShipDefinition.WeaponId"/>;
@@ -65,6 +71,15 @@ public sealed class ShipRoster
                 throw new ArgumentException($"Definition '{ship.Definition}' must be a .json file name in data/ships.");
         }
         if (!seen.Contains(StarterHullId)) throw new ArgumentException($"The starter hull '{StarterHullId}' is not on the roster.");
+        if (StartingShips is null) throw new ArgumentException("The roster's starting ship list is missing.");
+        var starting = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var ship in StartingShips)
+        {
+            if (ship is null || string.IsNullOrEmpty(ship.Race) || string.IsNullOrEmpty(ship.Description))
+                throw new ArgumentException("A starting ship needs a race and a description.");
+            if (!seen.Contains(ship.HullId)) throw new ArgumentException($"Starting ship '{ship.HullId}' is not on the roster.");
+            if (!starting.Add(ship.HullId)) throw new ArgumentException($"Starting ship '{ship.HullId}' is listed twice.");
+        }
         if (Weapons is null) throw new ArgumentException("The roster's weapon list is missing.");
         var weapons = new HashSet<string>(StringComparer.Ordinal);
         foreach (var weapon in Weapons)

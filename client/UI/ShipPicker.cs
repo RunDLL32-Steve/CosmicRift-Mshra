@@ -15,6 +15,8 @@ public partial class ShipPicker : CanvasLayer
 
     private VBoxContainer _rows = null!;
     private Label _status = null!;
+    private Label _title = null!;
+    private Label _subtitle = null!;
 
     public ShipPicker() => Layer = 6;
 
@@ -32,14 +34,17 @@ public partial class ShipPicker : CanvasLayer
         root.AddChild(shade);
         var box = FlightHud.Panel();
         box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        box.OffsetLeft = -330;
-        box.OffsetRight = 330;
+        box.OffsetLeft = -390;
+        box.OffsetRight = 390;
         box.OffsetTop = -220;
         box.OffsetBottom = 220;
         root.AddChild(box);
         var column = FlightHud.Column(box);
-        column.AddChild(FlightHud.Label("CHOOSE YOUR SHIP", 26, FlightHud.TextColor));
-        column.AddChild(FlightHud.Label("Ships you own are saved to your account. Each one stays exactly as you left it.", 12, FlightHud.Teal));
+        _title = FlightHud.Label("", 26, FlightHud.TextColor);
+        column.AddChild(_title);
+        _subtitle = FlightHud.Label("", 12, FlightHud.Teal);
+        _subtitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        column.AddChild(_subtitle);
         column.AddChild(new HSeparator());
         _rows = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         _rows.AddThemeConstantOverride("separation", 8);
@@ -55,8 +60,7 @@ public partial class ShipPicker : CanvasLayer
     /// <param name="definitionOf">The flyable ship definition of a hull, or null when it has none yet.</param>
     public void Show(PlayerProfile profile, ShipRoster roster, Func<string, ShipDefinition?> definitionOf, string activeHullId)
     {
-        foreach (var child in _rows.GetChildren()) { _rows.RemoveChild(child); child.QueueFree(); }
-        _status.Text = "";
+        Clear("CHOOSE YOUR SHIP", "Ships you own are saved to your account. Each one stays exactly as you left it.");
         // Roster order first, then any owned hull this build cannot fly yet.
         var order = roster.Ships.Select(s => s.HullId).Where(profile.OwnedShips.ContainsKey)
             .Concat(profile.OwnedShips.Keys.Where(h => roster.Find(h) is null)).ToArray();
@@ -90,6 +94,52 @@ public partial class ShipPicker : CanvasLayer
         }
         Visible = true;
         focus?.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    /// <summary>
+    /// A new pilot's one choice (RT-F035, NWS/Rogue.nws 26-29): the starting ships in a column per race. Later ships are bought
+    /// and must be of the same race, so the screen says so before the choice is made.
+    /// </summary>
+    public void ShowStartingShips(ShipRoster roster, Func<string, ShipDefinition?> definitionOf)
+    {
+        Clear("CHOOSE YOUR FIRST SHIP", "You choose once, and it is free. It sets your race: the ships you can buy later, and many weapons, are for that race only.");
+        OfferedHulls = roster.StartingShips.Select(s => s.HullId).ToArray();
+        var races = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        races.AddThemeConstantOverride("separation", 18);
+        _rows.AddChild(races);
+        Button? focus = null;
+        foreach (var race in roster.StartingShips.GroupBy(s => s.Race))
+        {
+            var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            column.AddThemeConstantOverride("separation", 6);
+            races.AddChild(column);
+            column.AddChild(FlightHud.Label(race.Key.ToUpperInvariant(), 16, FlightHud.Teal));
+            foreach (var ship in race)
+            {
+                var definition = definitionOf(ship.HullId);
+                var choose = FlightHud.Button(definition?.Name ?? ship.HullId);
+                choose.Name = $"Fly_{ship.HullId}";
+                choose.Disabled = definition is null;
+                var chosen = ship.HullId;
+                choose.Pressed += () => ShipChosen?.Invoke(chosen);
+                column.AddChild(choose);
+                var about = FlightHud.Label(ship.Description, 11, FlightHud.Muted);
+                about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                about.CustomMinimumSize = new Vector2(200, 0);
+                column.AddChild(about);
+                if (definition is not null) focus ??= choose;
+            }
+        }
+        Visible = true;
+        focus?.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    private void Clear(string title, string subtitle)
+    {
+        foreach (var child in _rows.GetChildren()) { _rows.RemoveChild(child); child.QueueFree(); }
+        _title.Text = title;
+        _subtitle.Text = subtitle;
+        _status.Text = "";
     }
 
     /// <summary>Presses the FLY button of a hull, as a player would (acceptance fixture).</summary>

@@ -1,5 +1,67 @@
 {
   "starterHullId": "2002",
+  "startingShips": [
+    {
+      "hullId": "2002",
+      "race": "Terran",
+      "description": "Terran Special Ops AeroSpace Fighter"
+    },
+    {
+      "hullId": "2011",
+      "race": "Terran",
+      "description": "Terran Heavy Fighter"
+    },
+    {
+      "hullId": "2012",
+      "race": "Terran",
+      "description": "Terran Heavy Bomber"
+    },
+    {
+      "hullId": "2000",
+      "race": "Terran",
+      "description": "Terran Space Superiority Fighter"
+    },
+    {
+      "hullId": "2001",
+      "race": "Skithzar",
+      "description": "Skithzar Heavy Fighter"
+    },
+    {
+      "hullId": "2004",
+      "race": "Skithzar",
+      "description": "Skithzar Space Superiority Fighter"
+    },
+    {
+      "hullId": "2010",
+      "race": "Skithzar",
+      "description": "Skithzar Special Ops Fighter"
+    },
+    {
+      "hullId": "2003",
+      "race": "Skithzar",
+      "description": "Skithzar Heavy Bomber"
+    },
+    {
+      "hullId": "2005",
+      "race": "Grazi",
+      "description": "Grazi Space Superiority Fighter"
+    },
+    {
+      "hullId": "2006",
+      "race": "Grazi",
+      "description": "Grazi Special Operations Fighter"
+    },
+    {
+      "hullId": "2008",
+      "race": "Grazi",
+      "description": "Grazi Heavy Bomber"
+    },
+    {
+      "hullId": "2009",
+      "race": "Grazi",
+      "description": "Grazi Heavy Fighter"
+    }
+  ],
   "ships": [
     {
       "hullId": "2002",

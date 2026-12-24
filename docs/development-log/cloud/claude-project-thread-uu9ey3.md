@@ -35,3 +35,18 @@ Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not 
 Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
 
 Resume point: independent review.
+
+## December 24, 2026: starting ship choice (RT-F035)
+
+The branch now holds `claude/project-thread-uu9ey3-mines` (#156) and merges after it. Details and sources: [plan entry](../../../server/RogueTrader.Trading/plan.d/rt-f035.md).
+
+-   A pilot without a save chooses one of the twelve original hulls; the server creates the profile in it.
+-   Answers finding R2-1 of #156: the Grazi and Skithzar hulls, and what only they can carry, had no route from the Asp.
+
+-   Review finding R1-1 of #157: a check or capture run without a save now uses a throwaway folder, so it no longer takes the pilot's one choice. Checked with empty user folders: `--capture`, `--capture-station` and `--verify-original-input` (which stops at startup here, without staged content) left no profile, and a mistyped flag or a later plain run still offered the choice.
+
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): client build 0 warnings; `dotnet test tests/Unit` with pinned assets at `eb1514e`, 1,599 passed, 0 failed, 5 existing skips; 6 integration tests passed; Godot `--smoke-test` passed with a new step that offers the twelve ships, leaves without choosing, chooses the Rak'Kir, checks the Grazi mines and relaunches; the choice screen was checked in a rendered capture (`--capture-starting-ships`); `format-check.py` and `check-trackers.py` pass.
+
+Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
+
+Resume point: independent review.
