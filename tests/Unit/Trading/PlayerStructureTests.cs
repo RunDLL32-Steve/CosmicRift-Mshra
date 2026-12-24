@@ -10,7 +10,7 @@ using RogueTrader.UnitTests.Persistence;
 namespace RogueTrader.UnitTests.Trading;
 
 /// <summary>
-/// RT-F055 Rogue Trader Outpost the RT-F056 structures it makes kits for (Micro Refinery, GunSat, BeamSat, Micro Repair Dock) and the RT-F057 Missile and Defense Manufactories, over the shipped derived data. The placement order and
+/// RT-F055 Rogue Trader Outpost the RT-F056 structures it makes kits for (Micro Refinery, GunSat, BeamSat, Micro Repair Dock) the RT-F057 Defense Manufactory and the RT-F264 Missile Manufactory, over the shipped derived data. The placement order and
 /// limits are the emulator's <c>handlePlayerMakeVehicle</c>, the products its <c>produceRequest</c>. Positions and wallets are NEW fixtures.
 /// </summary>
 public sealed class PlayerStructureTests
