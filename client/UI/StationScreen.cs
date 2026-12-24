@@ -266,7 +266,7 @@ public partial class StationScreen : CanvasLayer
             var button = ActionButton(fitted ? "FITTED" : empty ? "NO AMMO" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
                 fitted || owned || blocked is not null, () => UpgradeRequested?.Invoke(gun.Id));
             button.TooltipText = blocked ?? "";
-            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 280);
+            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 290);
             summary.TooltipText = $"{stats.DamageType} hull damage. Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
                 + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
             summary.MouseFilter = Control.MouseFilterEnum.Pass;

@@ -75,6 +75,27 @@ public sealed class MissileTests
     }
 
     [Fact]
+    public void TheStateHashCoversTheMissileDelay_AndTellsItFromABombDelay()
+    {
+        var launcher = Weapon(Tachyon);
+        // The same shot each time: only the delay it leaves behind, or the slot that waits, differs.
+        var hash = Fired(launcher, asBomb: false);
+        Assert.Equal(hash, Fired(launcher, asBomb: false));
+        Assert.NotEqual(hash, Fired(launcher with { CooldownSeconds = 2 }, asBomb: false));
+        Assert.NotEqual(hash, Fired(launcher, asBomb: true));
+
+        static ulong Fired(WeaponDefinition weapon, bool asBomb)
+        {
+            var world = World(weapon, 2);
+            world.ApplyPlayerMissile(asBomb ? null : weapon);
+            world.ApplyPlayerBomb(asBomb ? weapon : null);
+            world.Tick(new ShipInput(0, 0, false, Bomb: asBomb, Missile: !asBomb));
+            Assert.Equal(1, world.ShotsFired);
+            return WorldStateHasher.Hash(world);
+        }
+    }
+
+    [Fact]
     public void WithoutALauncherTheKeyDoesNothing()
     {
         var world = World(Weapon(Tachyon), 1);
