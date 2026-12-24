@@ -24,9 +24,22 @@ public sealed partial class WorldSimulation
         var ahead = Direction(heading);
         var right = new Vector2(-ahead.Y, ahead.X); // y points down the screen, so a growing heading turns right
         foreach (var shot in shots)
+        {
+            var from = InFrontOfWall(origin, ahead * shot.Forward + right * shot.Right);
             for (var i = 0; i < shot.Count; i++)
-                Launch(into, shot.Projectile, ownerId, origin + ahead * shot.Forward + right * shot.Right,
-                    heading + shot.AngleDegrees * MathF.PI / 180, carrierVelocity);
+                Launch(into, shot.Projectile, ownerId, from, heading + shot.AngleDegrees * MathF.PI / 180, carrierVelocity);
+        }
+    }
+
+    /// <summary>
+    /// The point <paramref name="offset"/> away from an open <paramref name="origin"/>, or just in front of the first wall between the two, so
+    /// that nothing starts inside a wall or on its far side.
+    /// </summary>
+    private Vector2 InFrontOfWall(Vector2 origin, Vector2 offset)
+    {
+        if (offset == Vector2.Zero || Map is null || Map.IsBlocked(origin) || !MapCollision.Sweep(Map, origin, origin + offset, out var wall)) return origin + offset;
+        var length = offset.Length();
+        return origin + offset / length * MathF.Max(0, wall * length - SurfaceGap);
     }
 
     private void Launch(List<ProjectileState> into, WeaponDefinition weapon, string ownerId, Vector2 origin, float heading, Vector2 carrierVelocity)
@@ -104,7 +117,7 @@ public sealed partial class WorldSimulation
     {
         foreach (var ship in Ships())
         {
-            if (ship.IsDestroyed || IsSafe(ship) || ReferenceEquals(ship, Player) && PlayerOutOfGame) continue;
+            if (ship.IsDestroyed || IsSafe(ship)) continue;
             if (ship.Id == ownerId && !affectsOwner) continue;
             if (MathF.Max(0, Vector2.Distance(at, ship.Position) - ship.Radius) > off.Radius) continue;
             if (off.RechargeSeconds > 0) ship.RechargeOffUntil = Until(off.RechargeSeconds);

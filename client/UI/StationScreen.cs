@@ -292,14 +292,14 @@ public partial class StationScreen : CanvasLayer
                 var (least, most) = (burst.Min(s => s.Projectile.ShieldDrain ?? 0), burst.Max(s => s.Projectile.ShieldDrain ?? 0));
                 drain = least == most ? $"{most:0}" : $"{least:0}-{most:0}";
             }
-            var summary = Cell($"{(pieces > 1 ? $"{pieces} x " : "")}hull {stats.Damage:0.#}  drain {drain}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 290);
+            var summary = Cell($"{(pieces > 1 ? $"{pieces} x " : "")}hull {stats.Damage:0.#}  drain {drain}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 352);
             summary.TooltipText = $"{(stats.DamageType is { } type ? $"{type} hull damage." : "No hull damage.")} Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
                 + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
             summary.TooltipText += FlightText(stats);
             summary.MouseFilter = Control.MouseFilterEnum.Pass;
             if (gun.AmmoItemId is { } ammoId) summary.TooltipText += $" Uses {_station.NameOf(ammoId)}.";
             var sell = ActionButton(gun.Sell is { } credits ? $"SELL {credits:N0}" : "NO SALE", $"sellupgrade:{gun.Id}", !owned || gun.Sell is null, () => SellUpgradeRequested?.Invoke(gun.Id));
-            _weapons.AddChild(Row(Cell(gun.Name, 180), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
+            _weapons.AddChild(Row(Cell(gun.Name, 200), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
             if (blocked is not null) _weapons.AddChild(FlightHud.Label($"    {blocked}", 11, FlightHud.Muted));
         }
 

@@ -17,12 +17,12 @@
         -   A duration of n ticks covers exactly the n ticks after the hit.
         -   While recharge is off, the terrain's own energy rate still applies and the Shift boost still costs energy. While thrust is off, the ship drifts on and can turn, and the boost cannot engage. While fire is off, the gun, bomb and missile slots do not fire and use no energy, ammunition or clip.
         -   Ships in a safe zone, destroyed ships and spectators are spared. Structures and defense satellites are not affected.
-        -   A respawned target and a rebuilt world start with every system on. An upgrade does not switch a system back on. The replay hash covers all four end times.
+        -   A reset, relaunch or upgrade does not switch a system back on: the sector save keeps the ticks left, as it does for the clips. A ship that comes back after its destruction starts with every system on, and so does a practice target. The replay hash covers all four end times.
         -   The flight HUD shows a small line above the status text, such as "THRUST OFF 2 s" or "ENERGY RECHARGE OFF 4 s", while one of the player's systems is off.
     -   **Open:**
         -   The Disabler's item text f[6] says it disables "thrust and maneuver thrusters", but its turn field f[138] is 0. The field is followed, so the ship can still turn.
         -   The Disruptor Projector's energy cost in terrain 3 is f[39]=-1, as on the Bio Cannon and the D-Cannon. The game uses the terrain 0 cost everywhere, and what -1 means is not known.
-        -   Whether a pilot with fire switched off can still lay a mine or mine a rock is not known; both still work.
+        -   Whether a pilot with fire switched off can still mine a rock is not known; it still works. Mines cannot be laid ([disruptor-and-shard-mines.md](../../RogueTrader.Simulation/plan.d/disruptor-and-shard-mines.md)).
         -   The end times count simulation ticks, like the weapon delays, so they wait while the game is paused or the ship is docked.
         -   Proximity radius f[108] (24, 56 and 32), recoil f[66] (250, 400 and 250), explosion recoil f[120..128], trails and sounds are not used yet.
     -   Evidence: `tests/Unit/Trading/DisablingWeaponTests.cs`. The client station smoke test buys a BioPulse Bomb, fires it at a wall and checks the HUD line while the ship is caught and after; the line was also seen in a rendered capture.

@@ -45,6 +45,23 @@ public sealed class VolleyLauncherTests
 
     private static float Degrees(Vector2 v) => MathF.Atan2(v.Y, v.X) * 180 / MathF.PI;
 
+    [Fact]
+    public void AShotFliesThroughAnEnemyStructureUntilItIsArmed()
+    {
+        float Hull(float armSeconds)
+        {
+            var kind = new DefenseSatelliteDefinition("410", "GunSat", 50, 36, 1, 1, 15, 5, 90, 0, 0, 5, true, null);
+            var spawn = new DefenseSatelliteSpawnDefinition("93", "Sat", 1, 400, 200, 0, 0, 600_000, 600_000, MaxInArea: 1);
+            var shot = new WeaponDefinition { Id = "shot", MuzzleVelocity = 300, LifetimeSeconds = 5, Damage = 10, ArmSeconds = armSeconds };
+            var world = new WorldSimulation(TestWorld.Catalog(new ShipDefinition(), shot, new SectorDefinition { PlayerSpawn = new SpawnDefinition { X = 200, Y = 200, Heading = 0 } }),
+                satellites: new DefenseSatelliteCatalog(kind, [spawn], 7)) { PlayerTeam = 0 };
+            world.Tick(new ShipInput(0, 0, true));
+            TestWorld.Tick(world, 200, default);
+            return Assert.Single(world.DefenseSatellites).Hull;
+        }
+        Assert.Equal((40f, 50f), (Hull(0), Hull(4)));
+    }
+
     // ---- The original rows -------------------------------------------------------------------------------------------------------
 
     [RequiresOriginalAssetsTheory]

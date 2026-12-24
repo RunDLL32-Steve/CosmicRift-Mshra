@@ -331,18 +331,23 @@ public sealed class DualGunTests
 
     // ----- a wall beside the ship -----
 
-    [Theory]
-    [InlineData(DualLight)]
-    [InlineData(DualMoltor)]
-    [InlineData(DualBio)]
-    [InlineData(DualLaser)]
-    public void AShotWhoseMuzzleIsInAWallEndsThereAndTheOtherFliesOn(string id)
+    [Fact]
+    public void NoShotStartsInOrBehindAWallBesideTheShip_ForEveryWeaponWithSideShots()
     {
-        // The ship flies at y = 200; tile row 13 (y 208 to 224) is a wall and the right muzzle is at 220.
-        var world = World(Gun(id), map: Map(Row(13)));
-        world.Tick(Fire);
-        Assert.Equal((1L, MaximumEnergy - Gun(id).EnergyCost), (world.ShotsFired, world.Player.Energy)); // the pull is paid for as usual
-        Assert.Equal(180, Assert.Single(world.Projectiles).Position.Y, 0.01f);
+        var grouped = Roster.Weapons.Select(w => Gun(w.WeaponId)).Where(w => w.Shots?.Any(s => s.Right != 0) == true).ToArray();
+        Assert.Equal(new[] { "3003", "3005", "3006", "3010", "3013", "3016", "3017" }, grouped.Select(w => w.Id).Order());
+        foreach (var weapon in grouped)
+        {
+            // The ship flies along a wall one tile thick (y 208 to 224); a target stands right behind it. No blast: it would reach past the wall.
+            var side = weapon with { Shots = weapon.Shots!.Select(s => s with { Projectile = s.Projectile with { Blast = null, Curve = null, Spread = null } }).ToArray() };
+            var world = World(side, map: Map(Row(13)), targets: Target(300, 246));
+            world.RestorePlayer(new Vector2(200, 206), 0, 100);
+            world.Tick(Fire);
+            Assert.Equal(weapon.Shots!.Sum(s => s.Count), world.Projectiles.Count);
+            Assert.All(world.Projectiles, shot => Assert.InRange(shot.Position.Y, 206 - 21, 208));
+            TestWorld.Tick(world, 120, default);
+            Assert.Equal(500, world.Targets[0].Hull);
+        }
     }
 
     // ----- fitting -----

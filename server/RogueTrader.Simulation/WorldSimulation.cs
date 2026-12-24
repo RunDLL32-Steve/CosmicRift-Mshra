@@ -322,10 +322,8 @@ public sealed partial class WorldSimulation
         if (weapon.Ammo is { } ammo && !TryUseAmmo(ammo)) return null;
         Player.Energy -= weapon.EnergyCost;
         clip.Spend(weapon.Clip, TickNumber);
-        var position = Player.Position + Direction(Player.Heading) * (Player.Radius + weapon.ProjectileRadius + 1);
         // With the nose at a wall the muzzle lies inside it: the shot starts in front of the wall, so it bounces or bursts on the near side.
-        if (Map is not null && !Map.IsBlocked(Player.Position) && MapCollision.Sweep(Map, Player.Position, position, out var wall))
-            position = Vector2.Lerp(Player.Position, position, wall) - Direction(Player.Heading) * SurfaceGap;
+        var position = InFrontOfWall(Player.Position, Direction(Player.Heading) * (Player.Radius + weapon.ProjectileRadius + 1));
         if (weapon.Shots is { } shots)
             Launch(_projectiles, shots, Player.Id, position, Player.Heading, Player.Velocity);
         else

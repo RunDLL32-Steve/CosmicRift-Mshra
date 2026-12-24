@@ -403,7 +403,7 @@ public sealed class DisablingWeaponTests
     }
 
     [Fact]
-    public void ANewWorldStartsWithEverySystemOn_ButAnUpgradeDoesNotSwitchOneBackOn()
+    public void AnUpgradeOrARebuiltWorldKeepsThePlayersSystemsOff_AndATargetStartsWithAllOn()
     {
         var target = Target("t", 280, 200);
         var world = World(Weapon(BioPulse), targets: target);
@@ -417,6 +417,44 @@ public sealed class DisablingWeaponTests
         rebuilt.CarryTargetsFrom(world);
         Assert.Equal(world.Targets[0].Hull, rebuilt.Targets[0].Hull);
         Assert.Equal((AllOn, AllOn), (OffUntil(rebuilt.Player), OffUntil(rebuilt.Targets[0])));
+        Assert.True(rebuilt.RestoreSector(world.CaptureSector()));
+        Assert.Equal((off.Recharge - world.TickNumber, 0L, off.Thrust - world.TickNumber, 0L), OffUntil(rebuilt.Player));
+    }
+
+    [Fact]
+    public void AResetOrRelaunchKeepsTheTicksLeftOfEverySystem_ButNotForADestroyedShip()
+    {
+        var world = Caught(Weapon(Disabler) with { Disables = new WeaponDisable(64, 1, 2, 3, 4) });
+        TestWorld.Tick(world, 10, default);
+        var off = OffUntil(world.Player);
+        // Through the same JSON as the saved sector.
+        SectorSnapshot Saved() => System.Text.Json.JsonSerializer.Deserialize<SectorSnapshot>(System.Text.Json.JsonSerializer.Serialize(world.CaptureSector()))!;
+        var next = World(Weapon(Disabler));
+        Assert.True(next.RestoreSector(Saved()));
+        var gone = world.TickNumber - next.TickNumber;
+        Assert.Equal((off.Recharge - gone, off.Fire - gone, off.Thrust - gone, off.Turn - gone), OffUntil(next.Player));
+        Assert.All(new[] { off.Recharge, off.Fire, off.Thrust, off.Turn }, until => Assert.True(until > world.TickNumber));
+
+        // Two hits of 60 on 100 hull: the first switches the systems off, the second destroys the ship while they still are.
+        world = World(Weapon(Disabler) with { Damage = 60, ShieldDrain = null, CooldownSeconds = 0.1f, Blast = new WeaponBlast { HullRadius = 64, HullOuter = 60, HurtsOwner = true }, Disables = new WeaponDisable(64, 9, 0, 9, 9) },
+            260, ship: Ship() with { Defense = new ShipDefense { MaximumHull = 100, MaximumShield = 0 } });
+        FireAndExplode(world);
+        Assert.NotNull(Saved().SystemsOff);
+        FireAndExplode(world);
+        Assert.True(world.Player.IsDestroyed && world.Player.RechargeOffUntil > world.TickNumber);
+        Assert.Null(Saved().SystemsOff);
+        var respawned = World(Weapon(Disabler));
+        Assert.True(respawned.RestoreSector(Saved()));
+        Assert.Equal(AllOn, OffUntil(respawned.Player));
+    }
+
+    [Fact]
+    public void ASnapshotNamesNoSystemsWhenAllWork_AndAnOddOneCannotLockThem()
+    {
+        var world = World(Weapon(Disabler));
+        Assert.Null(world.CaptureSector().SystemsOff);
+        Assert.True(world.RestoreSector(world.CaptureSector() with { SystemsOff = new(long.MaxValue, long.MinValue, -1, 5) }));
+        Assert.Equal((3600L, 0L, 0L, 5L), OffUntil(world.Player)); // at most a minute
     }
 
     [Fact]

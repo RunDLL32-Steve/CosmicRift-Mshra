@@ -7,12 +7,12 @@
 -   **Rocket Pods:** they fire three shots, then wait for a refill that comes 2 seconds after the first. The Heavy Mass Driver has a clip too. Changing weapons, resetting or relaunching never refills a clip early.
 -   **X-Laser:** a beam for the bomb slot that passes through walls and rocks and explodes on the first enemy ship or structure.
 -   **Bounces:** the Reflex Bomb bounces four times and explodes on the next hit; its blast can hurt your own ship. Other weapons bounce as often as their original rows say.
--   **Disabling weapons:** the Disruptor Projector, BioPulse Bomb and Disabler switch off energy recharge or thrust on ships they catch, your own included. The flight display says which systems are off and for how long.
+-   **Disabling weapons:** the Disruptor Projector, BioPulse Bomb and Disabler switch off energy recharge or thrust on ships they catch, your own included. The flight display says which systems are off and for how long. A reset or relaunch does not switch them on early.
 -   **Shrapnel:** the Shrapnel Missile Launcher and BioShrapnel Bomb burst into ten bouncing pieces on impact or after 20 seconds.
 -   **Splitting missiles:** the MIRV and BioMissile Storm launchers fire a carrier that splits into six turning missiles.
 -   **Moltor Shower Launcher:** its stone bursts into five pieces, and each of those into five more.
 -   **Mines:** stores sell the Disruptor Mine, which shuts down enemy ships for 1.5 seconds, and the Terran Shard Mine, which bursts into ten bouncing shards. A disrupted ship cannot lay mines.
--   Shots that fly into terrain that deletes weapons now disappear without exploding. A shot fired with the ship's nose at a wall starts in front of the wall.
+-   Shots that fly into terrain that deletes weapons now disappear without exploding. A shot whose muzzle lies in or behind a wall, at the nose or at the ship's side, starts in front of the wall.
 -   The Missile Manufactory offers all nine of its original products.
 
 ## Pilots build a Missile Manufactory — December 24, 2026

@@ -12,6 +12,9 @@ namespace RogueTrader.Client;
 /// </summary>
 public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Func<WorldSimulation> readWorld, Action resetSector, Func<Task> nextPhysicsFrame)
 {
+    /// <summary>The Weapons page of the home store.</summary>
+    private const int WeaponsTab = 6;
+
     public async Task<bool> RunAsync()
     {
         try
@@ -675,6 +678,14 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             var loaded = gunner.Profile!.Inventory.GetValueOrDefault(rockets.Id);
             Require(loaded > 1 && readWorld().Player.Missile?.Id == launcher.Id && FindAction($"weapon:{launcher.Id}").Text == "FITTED",
                 $"Buying {rockets.Name} must fit the {launcher.Name} to the ship being flown, got {loaded} aboard and '{readWorld().Player.Missile?.Name}'.");
+            client.Station.ShowTab(WeaponsTab);
+            for (var frame = 0; frame < 3; frame++) await nextPhysicsFrame();
+            foreach (var column in new[] { "weapon:", "sellupgrade:" })
+            {
+                var edges = station.Weapons.Select(w => (w.Name, Left: FindAction(column + w.Id).GlobalPosition.X)).ToArray();
+                Require(edges.All(e => Math.Abs(e.Left - edges[0].Left) < 0.5f && e.Left > 0),
+                    $"Every '{column}' button must start at the same place, got {string.Join(", ", edges.Select(e => $"{e.Name} {e.Left:0}"))}.");
+            }
             await Undock();
             Teleport(open);
             await FireMissile(loaded - 1);

@@ -31,5 +31,5 @@
         -   A terrain that deletes shots (CFG `DeleteLiveWeapons`, terrains 10 and 15) deletes the carrier with its pieces. A safe terrain that keeps shots (9) lets it split, but neither the pieces nor their blasts reach a ship in a safe zone.
         -   The game makes one BioStorm Missile from one ore at a time, where the original's -1 names all the ore held.
         -   The store page shows a launcher as 6 x its pieces' hull damage, with their lowest and highest drain and their blast.
-    -   **Open:** the sign of f[94]=-550; the unit of the turn fields; proximityRadius f[108]=40; f[99]=-5 and f[100]=5 on the four cloud pieces, whose names are not recorded here; recoil f[66]=400; explosion fields f[119..129]; the pieces' own energy cost f[36]=350000 on 1045, 1046, 1048 and 1049, which is not charged; whether other shots should explode at the edge of a terrain that deletes them, as they do now.
+    -   **Open:** the sign of f[94]=-550; the unit of the turn fields; proximityRadius f[108]=40; f[99]=-5 and f[100]=5 on the four cloud pieces, whose names are not recorded here; recoil f[66]=400; explosion fields f[119..129]; the pieces' own energy cost f[36]=350000 on 1045, 1046, 1048 and 1049, which is not charged.
     -   Evidence: `tests/Unit/Trading/SplittingMissileTests.cs`.

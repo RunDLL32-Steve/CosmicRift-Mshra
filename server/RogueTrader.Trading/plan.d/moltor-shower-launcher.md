@@ -18,5 +18,5 @@
         -   A burst at a wall starts just in front of it, however shallow the angle at which the shot met it.
         -   Projectile radius 3.
     -   **Not the hazard:** the sector's meteor showers (VEH 402 with ITM 1007) share only the word. Firing the launcher changes neither their timing nor their meteors.
-    -   **Open:** the proximity radius f[108] (56, and 4 on the pieces), the recoil f[66]=400, the explosion recoil fields f[119] to f[129], the fire delay f[55]=150 beside f[54], whether a stone that enters terrain which deletes live weapons should burst (it does now) or vanish, and the graphics, trails and sounds of the three stones.
+    -   **Open:** the proximity radius f[108] (56, and 4 on the pieces), the recoil f[66]=400, the explosion recoil fields f[119] to f[129], the fire delay f[55]=150 beside f[54], whether a stone that enters terrain which deletes live weapons should burst or vanish (it vanishes now, like every shot), and the graphics, trails and sounds of the three stones.
     -   Evidence: `tests/Unit/Trading/MoltorShowerLauncherTests.cs`.

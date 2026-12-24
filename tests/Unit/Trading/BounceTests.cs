@@ -75,6 +75,25 @@ public sealed class BounceTests
     private static IEnumerable<WeaponDefinition> WithParts(WeaponDefinition weapon) =>
         (weapon.Shots ?? []).Concat(weapon.Fragments ?? []).SelectMany(s => WithParts(s.Projectile)).Prepend(weapon);
 
+    [Fact]
+    public void ABounceOffARockBesideAWallNeverPutsTheShotInTheWall()
+    {
+        // The shot flies right, 0.02 px above a wall (y 208), and meets a rock above its course that throws it down towards the wall.
+        const float y = 207.98f, rockRadius = 20;
+        var shot = Shot(bounces: 2);
+        var reach = rockRadius + shot.ProjectileRadius;
+        var rock = new AsteroidDefinition { Id = "rock", X = 400, Y = y - reach * 0.8f, Radius = rockRadius };
+        var world = World(shot, Map((_, ty) => ty == 13), 200, y, 0, [rock]);
+        var fired = Fired(world);
+        UntilBounce(world, fired);
+        Assert.True(fired.Velocity.Y > 0);
+        Assert.False(world.Map!.IsBlocked(fired.Position));
+        Assert.True(fired.Position.X < 400 - reach * 0.6f);
+        world.Tick(default);
+        Assert.Equal(0, fired.BouncesLeft); // it then bounces off the wall as well, from the near side
+        Assert.True(fired.Position.Y < 208);
+    }
+
     // The original data.
 
     [RequiresOriginalAssetsFact]
