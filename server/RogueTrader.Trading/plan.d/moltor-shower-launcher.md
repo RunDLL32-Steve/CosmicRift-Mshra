@@ -1,0 +1,22 @@
+-   Moltor Shower Launcher, a playable slice of RT-F217 (branch `ag-09-shower`, December 24, 2026; review pending, no parity box ticked). One stone bursts into five pieces, and each of those bursts into five more.
+    -   **ORIGINAL (`ITM/Rogue_mp.itm`, 0-based f[n]):**
+        -   Row 147 (id 1072, Moltor Shower Launcher): price f[8]=17000, resale f[15]=6000, licence f[5]=`10|9` (hulls 2008 and 2009), held category f[20]=9, the missile slot. A shot costs f[36]=150000, which is 150 energy, and one (f[32]) Moltor Stone (f[31]=2017). The fire delay f[54]=400 is 4 s, the speed f[101]=3500 is 350 px/s, the alive time f[110]=-85 is 0.85 s and the inactive time f[115]=50 is 0.5 s. Its explosive damage is 20 (f[156]) inside 150 px (f[155]) and its energy drain 550 (f[172]) inside 200 px (f[171]); both outer values (f[157], f[173]) are 0. The damage mode f[116] is 0. The clip size f[33] is 0, so its reload times f[60] and f[61] of 150 have nothing to refill.
+        -   Row 148 (id 2017, Moltor Stones): buy f[8]=95, sell f[15]=85, no weight, at most four carried (f[13]=-4).
+        -   The launcher's explode item f[142]=3015 is row 146 (MoltorClusterMd, type 8). From f[97] it lists id 1071 five times, and every offset, height, angle and link mode is 0.
+        -   Row 144 (id 1071, MoltorShowerMd-Child): speed f[101]=2200 (220 px/s), alive time f[110]=-80 (0.8 s), inactive time f[115]=10 (0.1 s), scatter f[97] to f[98] of -65 to 65, explosive damage 6 inside 10 px falling to 2 at the edge (f[156], f[155], f[157]), drain 250 inside 10 px (f[172], f[171]), damage mode f[116]=2. Its explode item f[142]=3014 is row 145 (MoltorClusterSm, type 8), which lists id 1070 five times, again with zeros.
+        -   Row 143 (id 1070, MoltorShowerSm-Child): the same speed, damage, drain and damage mode, alive time f[110]=-550 (5.5 s), no inactive time, scatter f[97] to f[98] of 0 to 359, and no explode item, so the chain ends there. One shot becomes 1, 5 and then 25 projectiles.
+    -   **RECONSTRUCTED:**
+        -   The speed and time units are the emulator's (G10 W2 and W3).
+        -   A shot explodes where it hits, and also when its lifetime runs out if f[110] is negative, as it is on all three rows. `NWS/Rogue.nws` line 421 supports the reading of the sign.
+        -   Until the inactive time f[115] has passed, a shot flies through ships and structures. This is read from the field's name and from how a mine is unarmed.
+        -   The blast falls off in a straight line from the inner to the outer value, by the emulator's `Vehicle.applyExplosionDamage`. Damage mode 0 has no filter, so the stone's own blast also hurts the pilot. Damage mode 2 spares the pilot from all the smaller pieces.
+        -   The scatter f[97] to f[98] is in degrees and evenly drawn.
+    -   **NEW:**
+        -   Walls and rocks also set off a shot that is not yet armed.
+        -   The scatter is measured from the course of the shot that burst. Pieces take 55% (f[94]=550) of that shot's velocity, not of the ship's. The launcher's own f[94]=-550 is read as the same 55% of the ship's velocity; the sign is unexplained.
+        -   The pieces belong to the pilot who fired, who gets their kills. They cost no energy or ammunition, and their angles depend only on the shot ids, so a recording replays them exactly.
+        -   A burst at a wall starts just in front of it, however shallow the angle at which the shot met it.
+        -   Projectile radius 3.
+    -   **Not the hazard:** the sector's meteor showers (VEH 402 with ITM 1007) share only the word. Firing the launcher changes neither their timing nor their meteors.
+    -   **Open:** the proximity radius f[108] (56, and 4 on the pieces), the recoil f[66]=400, the explosion recoil fields f[119] to f[129], the fire delay f[55]=150 beside f[54], whether a stone that enters terrain which deletes live weapons should burst (it does now) or vanish, and the graphics, trails and sounds of the three stones.
+    -   Evidence: `tests/Unit/Trading/MoltorShowerLauncherTests.cs`.
