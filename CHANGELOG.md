@@ -1,12 +1,5 @@
 # Changelog
 
-## Start over with another ship — December 24, 2026
-
--   RT-F035: the pause menu has START OVER, the original's `?wipecharacter`. It offers the twelve starting ships again. The ship you choose replaces your pilot for good: credits, cargo, upgrades, weapons, ships, team, bounty and reputation are gone, and you begin like a new pilot. So a pilot can now change race.
--   It asks twice: press a ship, then press it again. KEEP MY PILOT or Escape leaves everything as it was.
--   Everything changes in one save, so a failed save or a closed game keeps the old pilot. Rewards already paid to the old pilot cannot be paid to the new one.
--   Structures the old pilot built stay in the sector for their team.
-
 ## Pilots build a Missile Manufactory — December 24, 2026
 
 -   RT-F264: home stores sell the Missile Manufactory kit for its original 1,200 credits. Like the Defense Manufactory it needs a Nanobot Control System in your hold, and a team may have one.
@@ -18,6 +11,13 @@
 -   A missile costs no energy, only a round. It explodes on contact with a wide blast: 15 hull damage for a Tachyon Rocket and 25 for a Moltor Crystal. The Moltor Crystal's blast also hurts your own ship.
 -   NEW: missiles keep 55% of your ship's speed, like the beams, and last 20 seconds.
 -   Not sold: launchers whose missiles split in flight, the double launchers and the Rocket Pod, whose rules are not known.
+
+## Start over with another ship — December 24, 2026
+
+-   RT-F035: the pause menu has START OVER, the original's `?wipecharacter`. It offers the twelve starting ships again. The ship you choose replaces your pilot for good: credits, cargo, upgrades, weapons, ships, team, bounty and reputation are gone, and you begin like a new pilot. So a pilot can now change race.
+-   It asks twice: press a ship, then press it again. KEEP MY PILOT or Escape leaves everything as it was.
+-   Everything changes in one save, so a failed save or a closed game keeps the old pilot. Rewards already paid to the old pilot cannot be paid to the new one.
+-   Structures the old pilot built stay in the sector for their team.
 
 ## Home stores sell beam weapons — December 24, 2026
 
