@@ -100,9 +100,11 @@ Scope: dual guns, volley launchers, Rocket Pods and clips, the X-Laser, wall bou
 
 -   Ten agents checked one feature each against its item rows. Combining them needed one decision: a shot whose muzzle lies in a wall starts in front of the wall, so it bounces instead of exploding at once.
 -   Terrain that deletes weapons removes a shot without a blast or pieces, for every weapon.
+-   The station smoke test buys a BioPulse Bomb, is caught by its blast off a wall and checks the flight display's systems-off line; the line was also seen in a rendered capture.
+-   README, CONTINUATION, PROGRESS and the folder plans describe the new weapons. The original item rows now playable say In progress; no parity box changed.
 
 Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): 2,120 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the first rows of the Weapons and Upgrades pages checked in rendered captures; `format-check.py` and `check-trackers.py` pass.
 
-Not verified: the flight display's disabled-systems warning in a running client, the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
+Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
 
 Resume point: independent review.

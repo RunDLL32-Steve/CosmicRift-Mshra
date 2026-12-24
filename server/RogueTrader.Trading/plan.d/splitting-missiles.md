@@ -1,4 +1,4 @@
--   Splitting missiles: the MIRV Missile Launcher and the BioMissile Storm Launcher (branch `ag-08-mirv`, December 24, 2026; review pending, no parity box ticked). Fields are 0-based; times are 10 ms units.
+-   Splitting missiles: the MIRV Missile Launcher and the BioMissile Storm Launcher (December 24, 2026; review pending, no parity box ticked). Fields are 0-based; times are 10 ms units.
 
     -   **ORIGINAL (`ITM/Rogue_mp.itm`), the launchers:**
         -   Row 6, id 1047, MIRV Missile Launcher: price f[8]=14000, resale f[15]=5000, hulls f[5]=`16|15` (Ravager and Excelsior), ammunition f[31]=2002, burst f[142]=3008.

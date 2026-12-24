@@ -1,4 +1,4 @@
--   Disabling weapons, a playable slice of RT-F039 (branch `ag-06-disable`, December 24, 2026; review pending, no parity box ticked): the Disruptor Projector, the BioPulse Bomb and the Disabler.
+-   Disabling weapons, a playable slice of RT-F039 (December 24, 2026; review pending, no parity box ticked): the Disruptor Projector, the BioPulse Bomb and the Disabler.
     -   **ORIGINAL:** `ITM/Rogue_mp.itm` row 104 (id 1051, Disruptor Projector), row 105 (id 1053, BioPulse Bomb) and row 156 (id 1076, Disabler).
         -   Price f[8] is 5,000, 6,000 and 9,000 credits, and resale f[15] is 3,500, 4,000 and 7,000. All three have held category f[20]=6, the bomb slot.
         -   Hulls f[5]: `(6|11|2)&!%1` for 1051 and 1076 (hulls 2002, 2006 and 2010), `(3|1)&!%1` for 1053 (hulls 2001 and 2003). The legacy starter Interceptor counts as hull 2002.
@@ -25,4 +25,4 @@
         -   Whether a pilot with fire switched off can still lay a mine or mine a rock is not known; both still work.
         -   The end times count simulation ticks, like the weapon delays, so they wait while the game is paused or the ship is docked.
         -   Proximity radius f[108] (24, 56 and 32), recoil f[66] (250, 400 and 250), explosion recoil f[120..128], trails and sounds are not used yet.
-    -   Evidence: `tests/Unit/Trading/DisablingWeaponTests.cs`. The HUD line is built but has not been seen in a running client.
+    -   Evidence: `tests/Unit/Trading/DisablingWeaponTests.cs`. The client station smoke test buys a BioPulse Bomb, fires it at a wall and checks the HUD line while the ship is caught and after; the line was also seen in a rendered capture.
