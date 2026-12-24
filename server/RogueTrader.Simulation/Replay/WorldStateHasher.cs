@@ -47,6 +47,8 @@ public static class WorldStateHasher
             hash = Add(hash, projectile.Damage);
             hash = Add(hash, projectile.AgeTicks);
             hash = Add(hash, projectile.LifetimeTicks);
+            // Named and hashed only once one is used, so older digests are unchanged; the full count follows from the weapon.
+            if (projectile.BouncesLeft != (projectile.Weapon.Bounces ?? 0)) hash = Add(Add(hash, "bounces left"), projectile.BouncesLeft);
         }
         // Cargo contents and the piles still in space are authoritative since queue M2; Items is in ordinal id order.
         hash = Add(hash, world.Cargo.TotalWeight);

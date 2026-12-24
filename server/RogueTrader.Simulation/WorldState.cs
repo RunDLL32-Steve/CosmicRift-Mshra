@@ -169,12 +169,16 @@ public sealed class ProjectileState
         if (turn != 0) Own = Vector2.Transform(Own, Matrix3x2.CreateRotation(turn));
     }
 
-    /// <summary>Throws the shot back off a surface: <paramref name="reflect"/> turns each part of its velocity.</summary>
+    /// <summary>
+    /// Throws the shot back off a surface: <paramref name="reflect"/> turns each part of its velocity, and both keep the weapon's
+    /// <see cref="WeaponDefinition.BounceSpeedShare"/>.
+    /// </summary>
     internal void Bounce(Func<Vector2, Vector2> reflect)
     {
         BouncesLeft--;
-        Own = reflect(Own);
-        Drift = reflect(Drift);
+        var kept = Weapon.BounceSpeedShare ?? 1;
+        Own = reflect(Own) * kept;
+        Drift = reflect(Drift) * kept;
     }
 }
 
