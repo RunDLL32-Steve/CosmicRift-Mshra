@@ -388,8 +388,14 @@ public sealed partial class WorldSimulation
             {
                 var start = projectile.Position;
                 projectile.Position = Vector2.Lerp(start, end, hitFraction);
-                if (hitShip is null && hitSatellite is null && TryBounce(projectile, start, hitAsteroid))
+                if (hitShip is null && hitSatellite is null && TryBounce(projectile, start, end, hitAsteroid))
                 {
+                    if (projectile.AgeTicks >= projectile.LifetimeTicks) // its time ran out on the bounce
+                    {
+                        if (projectile.Weapon.ExplodesAtEnd == true) Explode(projectile, null, null);
+                        _projectiles.RemoveAt(index);
+                        continue;
+                    }
                     index++;
                     continue;
                 }

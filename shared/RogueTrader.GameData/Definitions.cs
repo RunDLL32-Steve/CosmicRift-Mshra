@@ -304,6 +304,8 @@ public sealed record WeaponDefinition
     public float? ArmSeconds { get; init; }
     /// <summary>How many times the shot bounces off walls and rocks before it explodes on one; null is never.</summary>
     public int? Bounces { get; init; }
+    /// <summary>The share of its speed a shot keeps at each bounce; null is all of it.</summary>
+    public float? BounceSpeedShare { get; init; }
     /// <summary>True for a shot that flies through walls and rocks; it still ends on a ship or structure.</summary>
     public bool? PassesThrough { get; init; }
     public WeaponDisable? Disables { get; init; }

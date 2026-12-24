@@ -49,48 +49,38 @@ public sealed partial class WorldSimulation
     }
 
     /// <summary>
-    /// Bounces the shot off the wall or rock it stands at when it has bounces left, keeping its speed (f[103] is 1000, all of it, on every
-    /// weapon). A wall turns round the part of the velocity that crossed a tile edge, as it does for a ship. A terrain that deletes shots
+    /// Bounces the shot off the wall or rock it stands at when it has bounces left. A wall turns round the part of the velocity that crossed a tile edge, as it does for a ship. A terrain that deletes shots
     /// is no surface: the shot ends there.
     /// </summary>
-    private bool TryBounce(ProjectileState shot, Vector2 start, AsteroidState? asteroid)
+    private bool TryBounce(ProjectileState shot, Vector2 start, Vector2 end, AsteroidState? asteroid)
     {
         if (shot.BouncesLeft <= 0 || shot.Velocity == Vector2.Zero) return false;
-        var course = Vector2.Normalize(shot.Velocity);
+        var off = shot.Position;
         if (asteroid is not null)
         {
             var normal = shot.Position - asteroid.Position;
-            if (normal == Vector2.Zero || Vector2.Dot(normal, course) >= 0) return false; // fired from inside the rock
+            if (Touches(asteroid, start, shot.Radius) || Vector2.Dot(normal, shot.Velocity) >= 0) return false; // fired from inside the rock
             normal = Vector2.Normalize(normal);
-            shot.Position += normal * SurfaceGap;
+            off += normal * SurfaceGap;
             shot.Bounce(v => Vector2.Reflect(v, normal));
-            return true;
-        }
-        if (Map is null || Map.IsBlocked(start)) return false;
-        var before = shot.Position - course * SurfaceGap;
-        var after = shot.Position + course * SurfaceGap;
-        var (fromX, fromY) = SectorMap.TileOf(before);
-        var (toX, toY) = SectorMap.TileOf(after);
-        bool flipX, flipY;
-        if (fromX != toX && fromY != toY)
-        {
-            // Through a corner: a wall beside the shot turns only the part that runs into it.
-            bool sideX = Map.IsBlockedTile(toX, fromY), sideY = Map.IsBlockedTile(fromX, toY);
-            if (!sideX && !sideY && !Map.IsBlockedTile(toX, toY)) return false;
-            flipX = sideX || !sideY;
-            flipY = sideY || !sideX;
         }
         else
         {
-            if (!Map.IsBlockedTile(toX, toY)) return false;
-            flipX = fromX != toX;
-            flipY = fromY != toY;
+            if (Map is null) return false;
+            MapCollision.WallFaces(Map, start, end, out var column, out var row);
+            if (!column && !row) return false;
+            // The edge it struck is the tile line nearest to it; it goes just to the side it came from.
+            if (column) off.X = MathF.Round(off.X / SectorMap.TileSize) * SectorMap.TileSize - MathF.Sign(shot.Velocity.X) * SurfaceGap;
+            if (row) off.Y = MathF.Round(off.Y / SectorMap.TileSize) * SectorMap.TileSize - MathF.Sign(shot.Velocity.Y) * SurfaceGap;
+            shot.Bounce(v => new Vector2(column ? -v.X : v.X, row ? -v.Y : v.Y));
         }
-        if (!flipX && !flipY || Map.IsBlocked(before)) return false;
-        shot.Position = before;
-        shot.Bounce(v => new Vector2(flipX ? -v.X : v.X, flipY ? -v.Y : v.Y));
+        // Beside a second wall or rock the gap can reach into it; where the step began is always open.
+        shot.Position = Map?.IsBlocked(off) == true || Asteroids.Any(a => Touches(a, off, shot.Radius)) ? start : off;
         return true;
     }
+
+    private static bool Touches(AsteroidState asteroid, Vector2 at, float radius) =>
+        CircleCollision.Sweep(at, at, asteroid.Position, radius + asteroid.Radius, out _);
 
     /// <summary>The shot goes off where it is: its blast, the systems it switches off and what it bursts into.</summary>
     private void Explode(ProjectileState shot, ShipState? struck, DefenseSatelliteState? struckSatellite)

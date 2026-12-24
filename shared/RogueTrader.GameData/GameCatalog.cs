@@ -92,6 +92,7 @@ public sealed class GameCatalog
         }
         if (weapon.ArmSeconds is { } arm) Nonnegative(arm, "arm time");
         if (weapon.Bounces is < 0) throw new ArgumentException($"Weapon '{weapon.Id}' cannot bounce a negative number of times.");
+        if (weapon.BounceSpeedShare is { } kept && !(kept is >= 0 and <= 1)) throw new ArgumentException($"Weapon '{weapon.Id}' must keep between none and all of its speed at a bounce.");
         if (weapon.Disables is { } off)
         {
             Positive(off.Radius, "disable radius");
