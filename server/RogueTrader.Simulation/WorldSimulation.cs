@@ -196,26 +196,24 @@ public sealed partial class WorldSimulation
 
     /// <summary>
     /// Fits another gun to the player's ship in place (after a purchase or a profile reload). Shots already in flight keep the
-    /// weapon they were fired from, and the delay after the last shot still has to run out.
+    /// weapon they were fired from, and the delay after the last shot still has to run out. The slot's clip stays as far spent as it was,
+    /// so changing the weapon never refills it early (NEW).
     /// </summary>
     public void ApplyPlayerWeapon(WeaponDefinition weapon)
     {
         ArgumentNullException.ThrowIfNull(weapon);
-        if (weapon.Id != Player.Weapon.Id) Player.GunClip.Refill();
         Player.Weapon = weapon;
     }
 
     /// <summary>Fits a bomb projector to the player's ship in place, or takes it off (null).</summary>
     public void ApplyPlayerBomb(WeaponDefinition? bomb)
     {
-        if (bomb?.Id != Player.Bomb?.Id) Player.BombClip.Refill();
         Player.Bomb = bomb;
     }
 
     /// <summary>Fits a missile launcher to the player's ship in place, or takes it off (null).</summary>
     public void ApplyPlayerMissile(WeaponDefinition? launcher)
     {
-        if (launcher?.Id != Player.Missile?.Id) Player.MissileClip.Refill();
         Player.Missile = launcher;
     }
 

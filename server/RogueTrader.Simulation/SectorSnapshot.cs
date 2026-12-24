@@ -64,10 +64,18 @@ public sealed record SectorSnapshot(
 {
     /// <summary>Space mines still lying in the sector (RT-F038); null in snapshots saved before mines existed.</summary>
     public IReadOnlyList<MineSnapshot>? Mines { get; init; }
+    /// <summary>What the pilot's weapon slots still wait for, so a reset or relaunch cannot reload them early; null when nothing is pending.</summary>
+    public IReadOnlyList<WeaponSlotSnapshot>? WeaponSlots { get; init; }
 }
+
+/// <summary>One weapon slot of the pilot's ship: the ticks until it may fire, the shots spent from its clip and the ticks until that refills.</summary>
+public sealed record WeaponSlotSnapshot(string Slot, long TicksUntilFire, int ClipUsed, long TicksUntilFull);
 
 public sealed partial class WorldSimulation
 {
+    /// <summary>The longest wait a snapshot may impose, so an odd file cannot lock a slot; the original rows stay far below it.</summary>
+    private const int MaximumWeaponWaitTicks = 60 * TickRate;
+
     /// <summary>Captures the sector state that must survive this world (see <see cref="SectorSnapshot"/>).</summary>
     public SectorSnapshot CaptureSector()
     {
@@ -97,6 +105,7 @@ public sealed partial class WorldSimulation
         satelliteShotsInFlight)
         {
             Mines = CaptureMines(),
+            WeaponSlots = CaptureWeaponSlots(),
         };
     }
 
@@ -194,7 +203,43 @@ public sealed partial class WorldSimulation
             (DefenseSatellitePrefix, SatelliteCannonOf, snapshot.SatelliteShotsInFlight));
         // Mines laid before a map change are not moved: they are short-lived and their old coordinates mean nothing here.
         RestoreMines(legacy ? null : snapshot.Mines);
+        RestoreWeaponSlots(snapshot.WeaponSlots);
         return true;
+    }
+
+    private WeaponSlotSnapshot[]? CaptureWeaponSlots()
+    {
+        var slots = new[]
+        {
+            Slot("gun", Player.NextFireTick, Player.GunClip),
+            Slot("bomb", Player.NextBombTick, Player.BombClip),
+            Slot("missile", Player.NextMissileTick, Player.MissileClip),
+        }.Where(s => s.TicksUntilFire > 0 || s.ClipUsed > 0).ToArray();
+        return slots.Length > 0 ? slots : null;
+
+        WeaponSlotSnapshot Slot(string name, long readyTick, ClipState clip)
+        {
+            var (used, left) = clip.SpentAt(TickNumber);
+            return new(name, Math.Max(0, readyTick - TickNumber), used, left);
+        }
+    }
+
+    private void RestoreWeaponSlots(IReadOnlyList<WeaponSlotSnapshot>? slots)
+    {
+        foreach (var saved in slots ?? [])
+        {
+            if (saved is null) continue;
+            var ready = TickNumber + Math.Clamp(saved.TicksUntilFire, 0, MaximumWeaponWaitTicks);
+            ClipState clip;
+            switch (saved.Slot)
+            {
+                case "gun": (Player.NextFireTick, clip) = (ready, Player.GunClip); break;
+                case "bomb": (Player.NextBombTick, clip) = (ready, Player.BombClip); break;
+                case "missile": (Player.NextMissileTick, clip) = (ready, Player.MissileClip); break;
+                default: continue;
+            }
+            if (saved.ClipUsed > 0 && saved.TicksUntilFull > 0) clip.Restore(saved.ClipUsed, TickNumber + Math.Min(saved.TicksUntilFull, MaximumWeaponWaitTicks));
+        }
     }
 
     private IReadOnlyList<HazardProjectileSnapshot> CaptureHazardProjectiles(string ownerPrefix) =>
