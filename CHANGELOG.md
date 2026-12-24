@@ -1,5 +1,9 @@
 # Changelog
 
+## Structure kits: what changing team costs — December 24, 2026
+
+-   Changing team takes every structure kit in your hold, including a 5,000-credit Trading Post kit you have not built yet. This is the original's rule; build or sell your kits first. Kits still stay with you when the ship is destroyed or you become a spectator.
+
 ## Home stores sell beam weapons — December 24, 2026
 
 -   The Weapons page has three more original guns: Laser Cannon 2,000, HEL Cannon 3,000 and Particle Beam 5,000 credits. Every ship can carry them and they use no ammunition. Their shots fly almost twice as fast as a cannon's (400 against 220 pixels per second) but cost more energy.
