@@ -449,6 +449,53 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(hud.TelemetryText.Contains($"{munition.Name} x1"), $"The HUD must show the mines left, got '{hud.TelemetryText}'.");
             GD.Print($"STATION SMOKE PASS: {munition.Name} bought at {munition.Buy} credits at {station.Name}, laid with Tab and its use saved once");
 
+            // RT-F055: a Trading Post kit from the store is used with Home, and the outpost it builds trades and builds satellites.
+            var kit = station.Structures.First(s => s.Buy > 0);
+            var product = kit.Products[0];
+            var satelliteKit = station.Structures.Single(s => s.Id == product.OutputItemId);
+            for (var wave = 3000; session.Profile!.Wallet < kit.Buy + product.Cost; wave++)
+                Require((await session.GrantKillRewardAsync("smoke-weapon", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                    "The smoke credits must be saved before the Trading Post kit is bought.");
+            await DockAt(station.SitesOffering(SiteServices.Store).First(s => s.StationId == station.StationId));
+            Press($"kit:{kit.Id}");
+            Require(session.Profile!.Inventory.GetValueOrDefault(kit.Id) == 1 && FindAction($"kit:{kit.Id}").Disabled, $"The store must sell one {kit.Name}, got '{client.Station.StatusText}'.");
+            await Undock();
+            readWorld().RestorePlayer(open, readWorld().Player.Heading, readWorld().Player.Hull);
+            await nextPhysicsFrame();
+            await nextPhysicsFrame();
+            Require(hud.TelemetryText.Contains($"{kit.Name} x1"), $"The HUD must show the kit held, got '{hud.TelemetryText}'.");
+            Tap(Key.M);
+            await nextPhysicsFrame();
+            Tap(Key.Home);
+            Require(!readWorld().BuiltStructures.Any(), "Home must only centre the sector map while it is open.");
+            Tap(Key.M);
+            await nextPhysicsFrame();
+            Tap(Key.Home);
+            for (var frame = 0; frame < 60 && client.PendingPickups > 0; frame++) await nextPhysicsFrame();
+            Require(readWorld().BuiltStructures.Count() == 1 && !session.Profile!.Inventory.ContainsKey(kit.Id) && readWorld().Cargo.Quantity(kit.Id) == 0,
+                $"Home must build the {kit.Structure.Kind.Name} and use up the kit once, got '{hud.NoticeText}'.");
+            await DockAt(session.BuiltSites.Single());
+            Require(FindAction($"product:{product.Id}").Disabled, "A product must wait for its Alloy.");
+            await session.GrantPickupAsync("smoke-structure", new CargoPickup(1, "smoke-alloy", product.InputItemId, product.InputQuantity, 0));
+            await Undock();
+            client.ReloadProfile();
+            await DockAt(session.BuiltSites.Single());
+            walletBefore = session.Profile!.Wallet;
+            Press($"product:{product.Id}");
+            Require(session.Profile!.Wallet == walletBefore - product.Cost && session.Profile.Inventory.GetValueOrDefault(satelliteKit.Id) == 1 && !session.Profile.Inventory.ContainsKey(product.InputItemId),
+                $"{product.Name} must take {product.InputQuantity} Alloy and {product.Cost} credits, got '{client.Station.StatusText}'.");
+            await Undock();
+            for (var frame = 0; frame < 40; frame++) await nextPhysicsFrame();
+            Tap(Key.Home);
+            for (var frame = 0; frame < 60 && client.PendingPickups > 0; frame++) await nextPhysicsFrame();
+            Require(readWorld().BuiltStructures.Count() == 2, $"Home must build the {satelliteKit.Name}, got '{hud.NoticeText}'.");
+            client.ReopenProfileFromDisk();
+            session = client.Session!;
+            await nextPhysicsFrame();
+            Require(readWorld().BuiltStructures.Count() == 2 && session.BuiltSites.Count == 1 && !session.Profile!.Inventory.ContainsKey(satelliteKit.Id),
+                "A relaunch must keep both structures and must not give the kits back.");
+            GD.Print($"STATION SMOKE PASS: a {kit.Name} kit bought for {kit.Buy:N0} credits built a {kit.Structure.Kind.Name} with Home; it built a {satelliteKit.Name}, and both stand after a relaunch");
+
             // A destroyed ship costs 20% of the credits held, saved once, then respawns at the spawn with a full hull, keeping
             // weapons and upgrades; the cargo in the hold leaves the profile and spills into space where the ship died (Steve, Nov 3-4 2026).
             // Load the hold first through the same server grant a pickup uses, so there is cargo to lose.
@@ -666,6 +713,12 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
         client.Station.FindChildren("*", "Button", true, false).Cast<Button>()
             .Where(button => !button.IsQueuedForDeletion())
             .Single(button => button.HasMeta("station_action") && button.GetMeta("station_action").AsString() == action);
+
+    private static void Tap(Key key)
+    {
+        SendKey(key, true);
+        SendKey(key, false);
+    }
 
     private static void SendKey(Key key, bool pressed)
     {

@@ -144,7 +144,7 @@ public static class OriginalDefenseSatelliteBuilder
             [.. NewRules, .. nulls is null ? [] : NullRules, .. mold is null ? [] : MoldRules], Seed, derived, others, spawns);
     }
 
-    private static DerivedDefenseSatellite DeriveKind(OriginalComputerRecord record, OriginalItem weapon, OriginalProjectile projectile,
+    internal static DerivedDefenseSatellite DeriveKind(OriginalComputerRecord record, OriginalItem weapon, OriginalProjectile projectile,
         OriginalInt reloadDelay, OriginalItem referenceCannon, OriginalHullCatalog hulls)
     {
         if (record.Destroyable.Value != 1)
@@ -219,7 +219,7 @@ public static class OriginalDefenseSatelliteBuilder
     }
 
     /// <summary>A structure with no weapon: hull, size and repair only.</summary>
-    private static DerivedDefenseSatellite DeriveUnarmed(OriginalComputerRecord record)
+    internal static DerivedDefenseSatellite DeriveUnarmed(OriginalComputerRecord record)
     {
         if (record.Destroyable.Value != 1)
             throw new OriginalDataException($"VEH {record.Id} Destroyable={record.Destroyable.Value}; the builder reads a destroyable structure.");

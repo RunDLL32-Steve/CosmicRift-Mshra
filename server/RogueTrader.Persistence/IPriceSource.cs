@@ -52,6 +52,13 @@ public interface IPriceSource
         return false;
     }
 
+    /// <summary>One product made at this station (RT-F055); false means it is not made here. Not offered unless a source overrides it.</summary>
+    bool TryGetProduct(string stationId, string productId, out ProductOffer offer)
+    {
+        offer = default;
+        return false;
+    }
+
     /// <summary>Price of one hull at this station (schema 6); false means the hull is not sold here. Not sold unless a source overrides it.</summary>
     bool TryGetShipPrice(string stationId, string hullId, out long price)
     {

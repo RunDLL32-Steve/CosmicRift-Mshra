@@ -17,6 +17,8 @@ public interface ITransactionProcessor
 
     Task<TransactionResult> RepairAsync(TransactionContext ctx, RepairRequest r, CancellationToken ct = default);
     Task<TransactionResult> RefineAsync(TransactionContext ctx, RefineRequest r, CancellationToken ct = default);
+    /// <summary>Makes one product at a station out of credits and items (RT-F055).</summary>
+    Task<TransactionResult> ProduceAsync(TransactionContext ctx, ProduceRequest r, CancellationToken ct = default);
     Task<TransactionResult> GrantRewardAsync(TransactionContext ctx, GrantRewardRequest r, CancellationToken ct = default);
 
     /// <summary>Takes items the ship used in space (a laid space mine) out of the hold; no station needed.</summary>

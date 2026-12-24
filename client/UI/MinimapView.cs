@@ -57,7 +57,7 @@ public partial class MinimapView : Control
     }
 
     /// <summary>Trading Posts, Repair Docks and the other teams' stores.</summary>
-    public IReadOnlyList<(System.Numerics.Vector2 Position, float DockRadius, string Name, Color Color)> Outposts { get; init; } = [];
+    public IReadOnlyList<(System.Numerics.Vector2 Position, float DockRadius, string Name, Color Color)> Outposts { get; set; } = [];
 
     public void Update(WorldSimulation world)
     {

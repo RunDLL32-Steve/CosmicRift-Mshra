@@ -40,6 +40,12 @@ public sealed class TradingService(ITransactionProcessor processor, StationDirec
         return _processor.RefineAsync(new TransactionContext(authenticatedProfileId, _stations.IsDocked(request.StationId, shipX, shipY)), request, ct);
     }
 
+    public Task<TransactionResult> ProduceAsync(string authenticatedProfileId, float shipX, float shipY, ProduceRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return _processor.ProduceAsync(new TransactionContext(authenticatedProfileId, _stations.IsDocked(request.StationId, shipX, shipY)), request, ct);
+    }
+
     public Task<TransactionResult> BuyUpgradeAsync(string authenticatedProfileId, float shipX, float shipY, BuyUpgradeRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);

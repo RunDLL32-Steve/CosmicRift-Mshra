@@ -24,6 +24,7 @@ public sealed class StationPriceTable : IPriceSource
     private readonly Dictionary<(string Station, string Hull), long> _ship = new();
     private readonly Dictionary<(string Station, string Hull), IReadOnlyCollection<string>> _shipRequirement = new();
     private readonly Dictionary<(string Station, string Recipe), (string Input, string Output)> _refine = new();
+    private readonly Dictionary<(string Station, string Product), ProductOffer> _products = new();
 
     /// <summary>
     /// The original ITM categories that hold installable upgrade modules (RT-F048). The catalog names five groups here, not six:
@@ -215,6 +216,24 @@ public sealed class StationPriceTable : IPriceSource
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(input) || string.IsNullOrEmpty(output) || !seen.Add(id) || _refine.ContainsKey((refineryId, id)))
                 throw new ArgumentException($"Invalid or duplicate refinery recipe '{id}'.", nameof(recipes));
         foreach (var (id, input, output) in batch) _refine[(refineryId, id)] = (input, output);
+        return this;
+    }
+
+    public bool TryGetProduct(string stationId, string productId, out ProductOffer offer) =>
+        _products.TryGetValue((stationId, productId), out offer);
+
+    /// <summary>Adds products made at <paramref name="stationId"/> (RT-F055); a repeated id or an empty input or output is refused. Returns this table.</summary>
+    public StationPriceTable WithProducts(string stationId, IEnumerable<(string ProductId, ProductOffer Offer)> products)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(stationId);
+        ArgumentNullException.ThrowIfNull(products);
+        var batch = products.ToArray();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, offer) in batch)
+            if (string.IsNullOrEmpty(id) || !seen.Add(id) || _products.ContainsKey((stationId, id)) || string.IsNullOrEmpty(offer.InputItemId)
+                || string.IsNullOrEmpty(offer.OutputItemId) || offer.InputItemId == offer.OutputItemId || offer.InputQuantity <= 0 || offer.OutputQuantity <= 0 || offer.Cost < 0)
+                throw new ArgumentException($"Invalid or duplicate product '{id}'.", nameof(products));
+        foreach (var (id, offer) in batch) _products[(stationId, id)] = offer;
         return this;
     }
 

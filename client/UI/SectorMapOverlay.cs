@@ -41,7 +41,7 @@ public partial class SectorMapOverlay : Control
     }
 
     /// <summary>Trading Posts, Repair Docks and the other teams' stores.</summary>
-    public IReadOnlyList<(System.Numerics.Vector2 Position, float DockRadius, string Name, Color Color)> Outposts { get; init; } = [];
+    public IReadOnlyList<(System.Numerics.Vector2 Position, float DockRadius, string Name, Color Color)> Outposts { get; set; } = [];
 
     /// <summary>False in the open practice sector, which has no map to show.</summary>
     public bool Available => _map is not null;

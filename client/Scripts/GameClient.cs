@@ -206,6 +206,8 @@ public partial class GameClient : Node2D
                     ? s.BuyMunitionAsync(item, quantity, PlayerX, PlayerY)
                     : s.SellMunitionAsync(item, -quantity, PlayerX, PlayerY),
                 quantity > 0 ? $"Bought {quantity} {_stationDefinition.NameOf(item)}." : $"Sold {-quantity} {_stationDefinition.NameOf(item)}.");
+            _stationScreen.ProductRequested += OrderProduct;
+            _stationScreen.IsProducing = () => _session?.ProductOrders.Count > 0;
             _stationScreen.UpgradeRequested += upgrade => StationTransaction(s => s.BuyUpgradeAsync(upgrade, PlayerX, PlayerY), $"Installed {_stationDefinition.NameOf(upgrade)}.");
             _stationScreen.SellUpgradeRequested += upgrade => StationTransaction(s => s.SellUpgradeAsync(upgrade, PlayerX, PlayerY),
                 $"Sold {_stationDefinition.NameOf(upgrade)} for {_session?.UpgradeResale(upgrade) ?? 0:N0} credits.");
@@ -331,6 +333,7 @@ public partial class GameClient : Node2D
             {
                 var input = FlightInput.Capture();
                 _world.Tick(input);
+                RefreshStructures();
                 _view.InputState = input;
                 AnnounceMeteorShowers();
                 AnnounceSatelliteKills();
@@ -365,6 +368,7 @@ public partial class GameClient : Node2D
         if (_session is { RefineOrderDue: true }) DeliverRefined();
         if (_session is { TradeOrderDue: true }) DeliverTraded();
         if (_session is { RepairOrderDue: true }) DeliverRepaired();
+        if (_session is { ProductOrderDue: true }) DeliverProduced();
         RefreshProfileViews();
         if (_noticeExpiresMs != 0 && Time.GetTicksMsec() >= _noticeExpiresMs)
         {
@@ -451,6 +455,18 @@ public partial class GameClient : Node2D
             UseHyperDrive(input.IsActionPressed(FlightInput.HyperJumpAction) ? WarpAbility.JumpId : WarpAbility.RecallId);
             GetViewport().SetInputAsHandled();
         }
+        else if (!_paused && input.IsActionPressed(FlightInput.BuildAction))
+        {
+            BuildStructure();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (!_paused && input.IsActionPressed(FlightInput.NextKitAction))
+        {
+            var kits = HeldKits();
+            _selectedKit = kits.Count == 0 ? null : kits[(kits.FindIndex(k => k.Id == SelectedKit()?.Id) + 1) % kits.Count].Id;
+            Notice(SelectedKit() is { } kit ? $"{kit.Name} selected." : "You hold no structure kit.", warning: kits.Count == 0);
+            GetViewport().SetInputAsHandled();
+        }
         else if (input.IsActionPressed("flight_reset"))
         {
             ResetSector();
@@ -477,6 +493,63 @@ public partial class GameClient : Node2D
         if (result.Succeeded) SaveShip();
     }
 
+    // RT-F055, RT-F056: structures built from kits in the hold.
+    private string? _selectedKit;
+    private StationProfileSession? _builtSitesSession;
+    private string[] _builtSitesShown = [];
+
+    private List<StationStructure> HeldKits() => _stationDefinition.Structures.Where(s => _world.Cargo.Quantity(s.Id) > 0).ToList();
+
+    /// <summary>The kit the build key uses: the one chosen with the next-kit key, else the first held.</summary>
+    private StationStructure? SelectedKit() => HeldKits() is var kits ? kits.FirstOrDefault(k => k.Id == _selectedKit) ?? kits.FirstOrDefault() : null;
+
+    /// <summary>Asks the world to build the selected kit where the ship is; every rule is checked in <see cref="WorldSimulation.BuildStructure"/>.</summary>
+    private void BuildStructure()
+    {
+        if (SelectedKit() is not { } kit)
+        {
+            Notice("You hold no structure kit.", warning: true);
+            return;
+        }
+        var name = kit.Structure.Kind.Name;
+        var result = _world.BuildStructure(kit.Id);
+        Notice(result.Refusal switch
+        {
+            StructureRefusal.None => $"{name} built for {_team?.Name ?? "your team"}.",
+            StructureRefusal.NoKit => $"You hold no {kit.Name}.",
+            StructureRefusal.OutOfGame => "You are not in the game.",
+            StructureRefusal.NoTeam => "You need a team to build for.",
+            StructureRefusal.WrongHull => $"The {_catalog.Ship.Name} cannot use the {kit.Name}.",
+            StructureRefusal.NeedsItem => $"The {kit.Name} needs a {_stationDefinition.NameOf(kit.Structure.RequiredItemId!)} in your hold.",
+            StructureRefusal.TooSoon => "Wait a moment before building again.",
+            StructureRefusal.PilotKindLimit => $"You cannot own another {name}.",
+            StructureRefusal.TeamLimit => "Your team cannot have more structures.",
+            StructureRefusal.TeamKindLimit => $"Your team cannot have more than {kit.Structure.MaxOfKindPerTeam} {name}{(kit.Structure.MaxOfKindPerTeam == 1 ? "" : "s")}.",
+            StructureRefusal.NearbyLimit => "Your team has too many structures in this area.",
+            _ => $"Your team has too many {name}s in this area.",
+        }, warning: !result.Succeeded);
+        if (!result.Succeeded) return;
+        RefreshStructures();
+        CommitPickups(force: true); // the sector with the structure is saved first, then the used kit is charged
+    }
+
+    /// <summary>
+    /// Keeps the HUD's kit line, the dockable sites and the map markers in step with the structures that stand. Runs every tick; the
+    /// sites are only rebuilt when a structure was built or lost, or the profile session is another one.
+    /// </summary>
+    private void RefreshStructures()
+    {
+        _hud.KitText = SelectedKit() is { } kit
+            ? $"{kit.Name} x{_world.Cargo.Quantity(kit.Id)}  ({FlightInput.Display(FlightInput.BuildAction)} to build{(HeldKits().Count > 1 ? $", {FlightInput.Display(FlightInput.NextKitAction)} next" : "")})" : "";
+        var standing = _world.BuiltStructures.Select(s => s.Id).ToArray();
+        if (ReferenceEquals(_builtSitesSession, _session) && standing.SequenceEqual(_builtSitesShown)) return;
+        (_builtSitesSession, _builtSitesShown) = (_session, standing);
+        var sites = _stationDefinition.BuiltSites(_world.BuiltStructures);
+        if (_session is not null) _session.BuiltSites = sites;
+        _view.Outposts = _minimap.Outposts = _sectorMap.Outposts = _stationDefinition.Outposts.Concat(sites)
+            .Select(o => (new System.Numerics.Vector2(o.X, o.Y), o.DockRadius, o.Name, WorldView.ServiceColor(o.Service))).ToArray();
+    }
+
     /// <summary>Keys the open sector map takes: its own key or Escape close it, +/- and PageUp/PageDown zoom, Home centres.
     /// Flight keys are not taken, so the ship keeps flying under the map.</summary>
     private bool SectorMapKey(InputEventKey key, InputEvent input)
@@ -487,7 +560,9 @@ public partial class GameClient : Node2D
             return true;
         }
         // A key the player bound to another action keeps doing that action under the map (#119 review R1-1).
-        if (key.PhysicalKeycode != Key.Escape && FlightInput.IsBound(key.PhysicalKeycode)) return false;
+        // Home, which also builds a structure, only centres the map while it is open, so nobody builds by looking around.
+        if (key.PhysicalKeycode != Key.Escape && FlightInput.IsBound(key.PhysicalKeycode)
+            && !(key.PhysicalKeycode == Key.Home && input.IsActionPressed(FlightInput.BuildAction))) return false;
         switch (key.PhysicalKeycode)
         {
             case Key.Escape:
@@ -869,7 +944,7 @@ public partial class GameClient : Node2D
         _satelliteAnnouncementsSeen = 0;
         // The hold is the saved inventory plus the pickups still owed to the profile.
         var hold = _pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()), _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId));
-        var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map, meteors: meteors, satellites: satellites,
+        var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map, meteors: meteors, satellites: satellites, structures: _stationDefinition.PlayerStructures,
             playerMines: _stationDefinition.MinesFor(ActiveHullId), mineKinds: _stationDefinition.Mines)
         {
             // The pilot's own team's satellites hold their fire and let the pilot's shots through (emulator isValidTarget).
@@ -957,7 +1032,7 @@ public partial class GameClient : Node2D
                 continue;
             }
             var team = _teams?.Teams.FirstOrDefault(t => t.Index == kill.Team)?.Name ?? $"team {kill.Team}";
-            Notice($"Destroyed a {team} defense satellite.");
+            Notice(kill.StructureName is { } structure ? $"Destroyed {team}'s {structure}." : $"Destroyed a {team} defense satellite.");
         }
     }
 
@@ -1416,13 +1491,14 @@ public partial class GameClient : Node2D
                 _profileStatus = $"Station services are offline: {_profileOutcome}";
                 return;
             }
+            RefreshStructures();
             if (_session.DockedAt(PlayerX, PlayerY) is not { } site) return;
             SetSectorMapVisible(false);
             _dockedSite = site;
             // Save the rounds fired on the way here, then refit: a gun that has run out gives way to the next best one.
             CommitPickups(force: true);
             ApplyUpgrades();
-            _stationScreen.SetMode(site.Service, site.Name);
+            _stationScreen.SetMode(site.Service, site.Name, site.StationId);
             _stationScreen.SetStatus($"Welcome to {site.Name}. {ServiceHint(site.Service)}");
         }
         _stationVisible = visible;
@@ -1437,6 +1513,7 @@ public partial class GameClient : Node2D
         SiteServices.Trade => "Goods and recipes trade here.",
         SiteServices.Repair => "Repairs are sold here.",
         SiteServices.Refine => "Ore is refined here.",
+        SiteServices.Build => "Products are made here from what you carry.",
         _ => "Weapons, upgrades, hulls and your hangar are here. Goods sell at the Trading Posts and repairs at the Repair Docks.",
     };
 
@@ -1517,6 +1594,31 @@ public partial class GameClient : Node2D
         }
     }
 
+    /// <summary>Orders a product at the docked structure (RT-F055); it is delivered from _Process when due.</summary>
+    private void OrderProduct(string productId)
+    {
+        if (_session is null) return;
+        var refusal = _session.OrderProduct(productId, PlayerX, PlayerY);
+        if (refusal != RejectionReason.None)
+            _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
+        else if (!_session.ProductOrderDue)
+            _stationScreen.SetStatus($"{_session.ProductOrders[^1].Product.Name}...");
+        DeliverProduced();
+        RefreshProfileViews(rebuildStation: true);
+    }
+
+    /// <summary>Commits products whose time has ended, whether or not the station screen is still open.</summary>
+    private void DeliverProduced()
+    {
+        while (_session is { ProductOrderDue: true } session)
+        {
+            var delivered = Await(session.DeliverProducedAsync());
+            if (delivered is not { } d) break;
+            var item = d.Order.Product.OutputItemId;
+            ShowTransaction(d.Result, $"{d.Order.Product.Name}: you hold {session.Profile?.Inventory.GetValueOrDefault(item)} {_stationDefinition.NameOf(item)}.", null);
+        }
+    }
+
     private void StationTransaction(Func<StationProfileSession, Task<TransactionResult>> run, string? success, string? repairId = null)
     {
         if (_session is null) return;
@@ -1579,7 +1681,7 @@ public partial class GameClient : Node2D
         RejectionReason.WeaponNotForHull => "the ship you are flying cannot use that weapon; nothing was charged.",
         RejectionReason.ShipAlreadyOwned => "you already own that hull.",
         RejectionReason.ShipRequirementNotMet => "you need a hull of the same race first.",
-        RejectionReason.SiteBusy => "the refinery or Trading Post is still working on an order.",
+        RejectionReason.SiteBusy => "another order is still being worked on.",
         RejectionReason.NothingToRepair => "nothing to repair: the hull is at maximum, the ship is destroyed or no armour is fitted; nothing was charged.",
         _ => reason.ToString(),
     };

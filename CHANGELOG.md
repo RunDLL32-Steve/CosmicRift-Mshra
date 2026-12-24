@@ -1,5 +1,26 @@
 # Changelog
 
+## Pilots build a Defense Manufactory — December 22, 2026
+
+-   RT-F057: home stores sell the Defense Manufactory kit for its original 750 credits, and the Nanobot Control System it needs for 5,000. The control system only has to be in your hold and is not used up.
+-   The manufactory makes a GunSat from 25 Alloy or a BeamSat from 35 Alloy, for no credits, in 1.5 seconds. Nothing is taken until the satellite is finished, so losing the manufactory first costs nothing. A team may have one.
+-   Not offered: the Munitions Manufactory, whose original kit excludes all twelve ships, and the Missile Manufactory, whose missiles no weapon in the game fires yet.
+
+## The outpost builds a Micro Refinery and a Micro Repair Dock — December 22, 2026
+
+-   RT-F056: a Rogue Trader Outpost also builds the Micro Refinery and the Micro Repair Dock, each for 20 Alloy and 500 credits. Both have 250 hull, carry no gun and are placed with Home like the other kits. Each kit weighs 2,000,000, most of a small ship's hold.
+-   The Micro Refinery refines like the original refineries. The Micro Repair Dock sells the Repair Docks' three services for half their price (5, 10 and 50 credits); it does not sell the Full Repair.
+-   A team may have two Micro Refineries and one Micro Repair Dock.
+
+## Pilots build a Rogue Trader Outpost and defense satellites — December 22, 2026
+
+-   RT-F055: home stores sell the Trading Post kit for its original 5,000 credits. Fly to where you want it and press Home, the key the original news file names, and a Rogue Trader Outpost with 500 hull stands there for your team. It buys refined ore, Alloy and Wreckage at the Trading Posts' prices, but at once, and it shoots at other teams.
+-   RT-F056: the outpost builds a GunSat (10 Alloy and 200 credits) or a BeamSat (20 Alloy and 400 credits). The new satellite is a kit in your hold, placed with Home as well. End (NEW key) changes between kits. A hold takes one kit of each kind, and kits stay with you when the ship is destroyed. Changing team takes every kit in your hold, the 5,000-credit outpost included, as in the original; build or sell your kits first. They stay with you when you become a spectator.
+-   The original team limits apply: one outpost, eight GunSats and eight BeamSats, with at most four of a kind within 3,500 pixels. The satellites a team's station already has count too.
+-   Built structures are saved with the sector, with their team, builder and damage. A kit is taken from the profile once, after the sector that holds the structure is saved, so a relaunch neither loses the structure nor gives the kit back.
+-   While the sector map is open, Home still centres the map and builds nothing.
+-   Still open: the outpost fires one of its cannon's two barrels (the offsets are undecoded), stealing an outpost at 10% hull (RT-F058), and the original art.
+
 ## New pilots choose their first ship — December 24, 2026
 
 -   RT-F035: a new pilot now chooses their first ship, free and once, from all twelve original hulls (four Terran, four Skithzar, four Grazi), as the original's game overview describes. Until now everyone started in the Terran Asp, so the eight other ships, and the guns, bombs and mines only they can carry, could not be reached.

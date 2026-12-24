@@ -26,6 +26,9 @@ public sealed record TradeOrder(string TransactionId, StationTrade Trade, string
 /// </summary>
 public sealed record RepairOrder(string TransactionId, StationRepair Repair, string DockId, float ShipX, float ShipY, DateTimeOffset ReadyAt);
 
+/// <summary>A product being made at the built structures of <see cref="StationId"/>, committed under <see cref="TransactionId"/> at <see cref="ReadyAt"/>.</summary>
+public sealed record ProductOrder(string TransactionId, StationProduct Product, string StationId, float ShipX, float ShipY, DateTimeOffset ReadyAt);
+
 /// <summary>Outcome of opening or reloading the session profile, phrased for a client status line.</summary>
 public sealed record ProfileOpenOutcome(bool Succeeded, bool Created, ProfileLoadStatus Status, long Revision, string Message);
 
@@ -88,7 +91,24 @@ public sealed class StationProfileSession
     public bool IsDocked(float shipX, float shipY) => Stations.IsDocked(Station.StationId, shipX, shipY);
 
     /// <summary>The site the ship is docked at (main station, refinery, Trading Post, Repair Dock or team store), or null.</summary>
-    public ServiceSite? DockedAt(float shipX, float shipY) => Station.DockedAt(shipX, shipY);
+    public ServiceSite? DockedAt(float shipX, float shipY) =>
+        Station.DockedAt(shipX, shipY) ?? _builtSites.FirstOrDefault(s => Docking.IsDocked(s.Site, shipX, shipY));
+
+    private IReadOnlyList<ServiceSite> _builtSites = [];
+
+    /// <summary>
+    /// The structures pilots have built that offer a service (RT-F055), from the authoritative world; the host sets it whenever one is
+    /// built or destroyed. A fixed site in the same place wins.
+    /// </summary>
+    public IReadOnlyList<ServiceSite> BuiltSites
+    {
+        get => _builtSites;
+        set
+        {
+            Stations.Built = value.Select(s => s.Site).ToArray();
+            _builtSites = value;
+        }
+    }
 
     /// <summary>
     /// The site a request for <paramref name="service"/> is sent to: the one the ship is docked at when it offers the service,
@@ -96,6 +116,7 @@ public sealed class StationProfileSession
     /// </summary>
     private string SiteFor(string service, float shipX, float shipY)
     {
+        if (DockedAt(shipX, shipY) is { } docked && docked.Service == service) return docked.StationId;
         var sites = Station.SitesOffering(service);
         return (sites.FirstOrDefault(s => Docking.IsDocked(s.Site, shipX, shipY)) ?? sites.FirstOrDefault())?.StationId ?? Station.StationId;
     }
@@ -153,11 +174,13 @@ public sealed class StationProfileSession
         MunitionRefusal(itemId) is var refusal && refusal != RejectionReason.None ? Task.FromResult(Refused(NewId(), refusal)) : _trading.BuyAsync(RequireProfile(), shipX, shipY, new BuyRequest(NewId(), RequireProfile(), SiteFor(SiteServices.Store, shipX, shipY), itemId, quantity), ct);
 
     /// <summary>
-    /// Why this mine cannot be bought now (<see cref="RejectionReason.None"/> when it can): the flown hull cannot lay it, or the pilot
+    /// Why this mine or structure kit cannot be bought now (<see cref="RejectionReason.None"/> when it can): the flown hull cannot use it, or the pilot
     /// holds another kind (CFG [HeldCategory] Limit7=1, the emulator's <c>Player.heldCategoryCheck</c>: one kind of item at a time).
     /// </summary>
     public RejectionReason MunitionRefusal(string itemId)
     {
+        if (Profile is { } pilot && Station.Structures.FirstOrDefault(s => s.Id == itemId) is { } kit)
+            return kit.Structure.Hulls.Count == 0 || kit.Structure.Hulls.Contains(pilot.ShipHullId ?? "") ? RejectionReason.None : RejectionReason.WeaponNotForHull;
         if (Profile is not { } profile || Station.Munitions.FirstOrDefault(m => m.Id == itemId) is not { } munition) return RejectionReason.None;
         if (!munition.Hulls.Contains(profile.ShipHullId ?? "")) return RejectionReason.WeaponNotForHull;
         return OtherMineHeld(itemId) is null ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
@@ -358,7 +381,7 @@ public sealed class StationProfileSession
     /// </summary>
     private bool TimedOrderPending =>
         _refineOrders.Any(o => o.Recipe.Duration > TimeSpan.Zero) || _tradeOrders.Any(o => o.Trade.Duration > TimeSpan.Zero)
-        || _repairOrders.Any(o => o.Repair.Duration > TimeSpan.Zero);
+        || _repairOrders.Any(o => o.Repair.Duration > TimeSpan.Zero) || _productOrders.Any(o => o.Product.Duration > TimeSpan.Zero);
 
     private readonly List<RepairOrder> _repairOrders = [];
 
@@ -381,9 +404,9 @@ public sealed class StationProfileSession
         RequireProfile();
         var profile = Profile;
         if (profile is null) return RejectionReason.ProfileNotOpen;
-        var repair = Station.Repair(repairId);
-        if (repair is null) return RejectionReason.NotForSale;
+        if (Station.Repair(repairId) is null) return RejectionReason.NotForSale;
         if (DockedAt(shipX, shipY) is not { Service: SiteServices.Repair } site) return RejectionReason.StationAccessDenied;
+        if (Station.RepairsAt(site.StationId).FirstOrDefault(r => r.Id == repairId) is not { } repair) return RejectionReason.NotForSale;
         if (repair.RemovesUpgrade ? !repair.RemovesUpgrades!.Any(profile.Upgrades.Contains) : !float.IsFinite(hull) || hull <= 0 || hull >= maximumHull)
             return RejectionReason.NothingToRepair;
         if (profile.Wallet < repair.Price) return RejectionReason.InsufficientFunds;
@@ -438,9 +461,9 @@ public sealed class StationProfileSession
         RequireProfile();
         var profile = Profile;
         if (profile is null) return RejectionReason.ProfileNotOpen;
-        var trade = Station.Trade(tradeId);
-        if (trade is null) return RejectionReason.NotForSale;
+        if (Station.Trade(tradeId) is null) return RejectionReason.NotForSale;
         if (DockedAt(shipX, shipY) is not { Service: SiteServices.Trade } site) return RejectionReason.StationAccessDenied;
+        if (Station.TradesAt(site.StationId).FirstOrDefault(t => t.Id == tradeId) is not { } trade) return RejectionReason.NotForSale;
         var held = profile.Inventory.GetValueOrDefault(trade.InputItemId);
         if (held <= 0) return RejectionReason.InsufficientInventory;
         if (InputPromised(trade.InputItemId) || (trade.Duration > TimeSpan.Zero && TimedOrderPending)) return RejectionReason.SiteBusy;
@@ -472,6 +495,58 @@ public sealed class StationProfileSession
         if (refusal != RejectionReason.None) return Refused(NewId(), refusal);
         if (!TradeOrderDue) return Refused(_tradeOrders[^1].TransactionId, RejectionReason.SiteBusy);
         return (await DeliverTradedAsync(ct).ConfigureAwait(false))!.Value.Result;
+    }
+
+    private readonly List<ProductOrder> _productOrders = [];
+
+    /// <summary>Products ordered and not yet delivered, oldest first.</summary>
+    public IReadOnlyList<ProductOrder> ProductOrders => _productOrders;
+
+    /// <summary>True when a product's time has ended, so <see cref="DeliverProducedAsync"/> has work to do.</summary>
+    public bool ProductOrderDue => _productOrders.Count > 0 && _productOrders[0].ReadyAt <= _time.GetUtcNow();
+
+    /// <summary>
+    /// Has the structure the ship is docked at make one product (RT-F055, emulator ArenaComputer.produceRequest). It waits like every
+    /// timed order: nothing is taken until <see cref="DeliverProducedAsync"/> commits it, so an order lost to a relaunch costs nothing.
+    /// </summary>
+    public RejectionReason OrderProduct(string productId, float shipX, float shipY)
+    {
+        RequireProfile();
+        if (Profile is not { } profile) return RejectionReason.ProfileNotOpen;
+        if (Station.Structures.All(s => s.Products.All(p => p.Id != productId))) return RejectionReason.NotForSale;
+        if (DockedAt(shipX, shipY) is not { } site) return RejectionReason.StationAccessDenied;
+        if (Station.StructureAt(site.StationId)?.Products.FirstOrDefault(p => p.Id == productId) is not { } product) return RejectionReason.NotForSale;
+        if (profile.Wallet < product.Cost) return RejectionReason.InsufficientFunds;
+        if (profile.Inventory.GetValueOrDefault(product.InputItemId) < product.InputQuantity) return RejectionReason.InsufficientInventory;
+        if (Station.MaxCarried(product.OutputItemId) is { } most && profile.Inventory.GetValueOrDefault(product.OutputItemId) + (long)product.OutputQuantity > most) return RejectionReason.MaxAllowedExceeded;
+        if (InputPromised(product.InputItemId) || (product.Duration > TimeSpan.Zero && TimedOrderPending)) return RejectionReason.SiteBusy;
+        _productOrders.Add(new ProductOrder(NewId(), product, site.StationId, shipX, shipY, _time.GetUtcNow() + product.Duration));
+        _productOrders.Sort((a, b) => a.ReadyAt.CompareTo(b.ReadyAt));
+        return RejectionReason.None;
+    }
+
+    /// <summary>
+    /// Commits the oldest product whose time has ended: its credits and items are taken and the product put in the hold in one saved
+    /// step. Refused, changing nothing, when the structure was destroyed meanwhile. Returns null when none is due.
+    /// </summary>
+    public async Task<(ProductOrder Order, TransactionResult Result)?> DeliverProducedAsync(CancellationToken ct = default)
+    {
+        if (!ProductOrderDue) return null;
+        var order = _productOrders[0];
+        _productOrders.RemoveAt(0);
+        var profileId = RequireProfile();
+        var result = await _trading.ProduceAsync(profileId, order.ShipX, order.ShipY,
+            new ProduceRequest(order.TransactionId, profileId, order.StationId, order.Product.Id), ct).ConfigureAwait(false);
+        return (order, result);
+    }
+
+    /// <summary>Orders a product and, when it is untimed, delivers it at once; a timed one is refused here as not yet due.</summary>
+    public async Task<TransactionResult> ProduceNowAsync(string productId, float shipX, float shipY, CancellationToken ct = default)
+    {
+        var refusal = OrderProduct(productId, shipX, shipY);
+        if (refusal != RejectionReason.None) return Refused(NewId(), refusal);
+        if (!ProductOrderDue) return Refused(_productOrders[^1].TransactionId, RejectionReason.SiteBusy);
+        return (await DeliverProducedAsync(ct).ConfigureAwait(false))!.Value.Result;
     }
 
     public bool IsDockedAtRefinery(float shipX, float shipY) => DockedAt(shipX, shipY) is { Service: SiteServices.Refine };

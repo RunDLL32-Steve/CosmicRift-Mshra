@@ -80,9 +80,12 @@ public static class OriginalStationBuilder
         var home = teams.FirstOrDefault(t => t.Index == OriginalMapBuilder.PilotTeam)?.Name;
         var produceRadius = OriginalCfg.LoadRogue(assetsRoot).Section("Vehicle").Int(ComputerProduceRadiusKey);
         var (refinery, moreRefineries) = Refineries(veh, lio, items, map, produceRadius);
-        return Build(items, OriginalTradingPost.FromRecords(veh, items), home ?? StationName(veh), refinery, OriginalRepairDock.FromRecords(veh, items),
+        var recipes = OriginalTradingPost.FromRecords(veh, items);
+        var repairDock = OriginalRepairDock.FromRecords(veh, items);
+        return Build(items, recipes, home ?? StationName(veh), refinery, repairDock,
             OriginalShipBuilder.StationShips(hulls, items), [.. moreRefineries, .. Outposts(veh, lio, map, teams, produceRadius)],
-            OriginalWeaponBuilder.StationWeapons(hulls, items), OriginalMineBuilder.StoreMines(hulls, items));
+            OriginalWeaponBuilder.StationWeapons(hulls, items), OriginalMineBuilder.StoreMines(hulls, items),
+            OriginalStructureBuilder.Build(assetsRoot, items, Trades(recipes), refinery.Recipes, Repairs(repairDock), produceRadius));
     }
 
     /// <summary>
@@ -168,7 +171,7 @@ public static class OriginalStationBuilder
     public static StationDefinition Build(OriginalItemCatalog items, IReadOnlyList<OriginalTradeRecipe> recipes, string stationName,
         RefineryDefinition? refinery = null, IReadOnlyList<OriginalRepairService>? repairDock = null, IReadOnlyList<StationShip>? ships = null,
         IReadOnlyList<ServiceSite>? outposts = null, IReadOnlyList<StationWeapon>? weapons = null,
-        IReadOnlyList<StationMunition>? mines = null)
+        IReadOnlyList<StationMunition>? mines = null, IReadOnlyList<StationStructure>? structures = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(recipes);
@@ -178,21 +181,7 @@ public static class OriginalStationBuilder
             Droppable = i.Droppable,
             MaxAllowed = i.MaxAllowed.Value,
         }).ToList();
-        var trades = recipes.Select(r => new StationTrade(
-            Slug(r.Name), r.Name, Key(r.InputItemId.Value), Key(r.CreditItemId.Value), r.CreditItem.Name, r.Cash.Value, r.Time.Value)
-        {
-            OutputQuantity = r.OutputQuantity.Value,
-            InputQuantity = r.InputQuantity.Value,
-            Cost = r.Cost.Value,
-        }).ToList();
-        var repairs = (repairDock ?? []).Select(r => new StationRepair(Key(r.ProductId.Value), r.Name, r.Cost.Value, r.HullPoints,
-                r.RemovesItemIds.Count > 0
-                    ? $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 15 UpgradeItem '{r.Product.Name}', removes {string.Join("/", r.RemovesItemIds)} for {r.ReplacementItemId}), Cost {r.Cost.Value}, Time {r.Time.Value}"
-                    : $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 1 MultiItem '{r.Product.Name}' f[33] Health {r.HullPoints}), Cost {r.Cost.Value}, Time {r.Time.Value}")
-            {
-                Time = r.Time.Value,
-                RemovesUpgrades = r.RemovesItemIds.Count > 0 ? r.RemovesItemIds.Select(Key).ToList() : null,
-            })
+        var repairs = Repairs(repairDock ?? [])
             // Steve (Nov 4 2026): the Full Repair costs 500 credits and fills the hull. NEW: the original dock does not sell it.
             .Concat(OriginalEffectAmountRow.All(items).Where(r => r.Item.Name == FullRepairName).Select(r => new StationRepair(Key(r.Item.Id), r.Item.Name,
                 FullRepairPrice, r.Amount.Value, $"ITM id {r.Item.Id} f[33]={r.Amount.Value}; NEW: not a VEH id 407 product, price {FullRepairPrice} set by Steve")
@@ -210,18 +199,20 @@ public static class OriginalStationBuilder
             Name = stationName,
             EvidenceClassification = "ORIGINAL+NEW",
             Source = $"Derived by OriginalStationBuilder from pinned {PinnedAssets.Itm.RelativePath} and {PinnedAssets.Veh.RelativePath} (VEH id {OriginalTradingPost.VehicleId}; refinery VEH id {OriginalRefinery.VehicleId} at {OriginalSafeZones.LioRogue.RelativePath} actor {RefineryActor}); regenerate, never hand-edit.",
-            NewValues = [.. NewValueNotes, .. mines.Select(OriginalMineBuilder.StationNote)],
+            NewValues = [.. NewValueNotes, .. mines.Select(OriginalMineBuilder.StationNote), .. structures is null ? [] : OriginalStructureBuilder.NewValueNotes],
             X = StationX,
             Y = StationY,
             DockRadius = DockRadius,
             StartingWallet = StartingWallet,
             Goods = goods,
-            Trades = trades,
+            Trades = Trades(recipes),
             Repairs = repairs,
             Upgrades = upgrades,
             Weapons = weapons ?? [],
             Ammunition = weapons is null ? [] : OriginalWeaponBuilder.StoreAmmunition(items),
             Munitions = mines,
+            Structures = structures ?? [],
+            Tools = structures is null ? [] : OriginalStructureBuilder.Tools(items),
             WarpAbilities = WarpAbilities(items),
             Collectibles =
             [
@@ -235,6 +226,24 @@ public static class OriginalStationBuilder
             Outposts = outposts ?? [],
         };
     }
+
+    private static List<StationTrade> Trades(IReadOnlyList<OriginalTradeRecipe> recipes) => recipes.Select(r => new StationTrade(
+        Slug(r.Name), r.Name, Key(r.InputItemId.Value), Key(r.CreditItemId.Value), r.CreditItem.Name, r.Cash.Value, r.Time.Value)
+    {
+        OutputQuantity = r.OutputQuantity.Value,
+        InputQuantity = r.InputQuantity.Value,
+        Cost = r.Cost.Value,
+    }).ToList();
+
+    private static List<StationRepair> Repairs(IReadOnlyList<OriginalRepairService> services) => services.Select(r => new StationRepair(
+        Key(r.ProductId.Value), r.Name, r.Cost.Value, r.HullPoints,
+        r.RemovesItemIds.Count > 0
+            ? $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 15 UpgradeItem '{r.Product.Name}', removes {string.Join("/", r.RemovesItemIds)} for {r.ReplacementItemId}), Cost {r.Cost.Value}, Time {r.Time.Value}"
+            : $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 1 MultiItem '{r.Product.Name}' f[33] Health {r.HullPoints}), Cost {r.Cost.Value}, Time {r.Time.Value}")
+    {
+        Time = r.Time.Value,
+        RemovesUpgrades = r.RemovesItemIds.Count > 0 ? r.RemovesItemIds.Select(Key).ToList() : null,
+    }).ToList();
 
     private static string? AbilityKindOf(int id) => id switch
     {
@@ -311,5 +320,5 @@ public static class OriginalStationBuilder
 
     private static string Key(int id) => id.ToString(CultureInfo.InvariantCulture);
 
-    private static string Slug(string name) => string.Concat(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_'));
+    internal static string Slug(string name) => string.Concat(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_'));
 }
