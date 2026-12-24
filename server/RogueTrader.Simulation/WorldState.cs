@@ -90,8 +90,11 @@ internal sealed class ClipState
         if (Used++ == 0) FullAt = tick + Math.Max(1, (int)MathF.Ceiling(clip.ReloadSeconds * WorldSimulation.TickRate));
     }
 
-    /// <summary>Another weapon in the slot comes with a full clip.</summary>
-    public void Refill() => Used = 0;
+    /// <summary>The shots spent and the ticks until the refill at <paramref name="tick"/>; both 0 for a full clip.</summary>
+    public (int Used, long TicksLeft) SpentAt(long tick) => Used > 0 && FullAt > tick ? (Used, FullAt - tick) : (0, 0);
+
+    /// <summary>Continues a clip that <see cref="SpentAt"/> described in another world.</summary>
+    public void Restore(int used, long fullAt) => (Used, FullAt) = (used, fullAt);
 }
 
 /// <summary>One target destruction: which target, which ship fired the destroying projectile, and the tick it happened on.</summary>
