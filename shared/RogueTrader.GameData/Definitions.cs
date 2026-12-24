@@ -17,14 +17,65 @@ public sealed record ShipDefinition
     /// </summary>
     public ShipHyper? Hyper { get; init; }
     /// <summary>
+    /// Flight inside map terrains other than open space (docks, trade zones), one entry per terrain the hull flies differently in;
+    /// null or a terrain left out means the ship flies with <see cref="Physics"/> and <see cref="Hyper"/> there.
+    /// </summary>
+    public IReadOnlyList<ShipTerrainFlight>? Terrains { get; init; }
+    /// <summary>
     /// Id of the weapon the hull starts with (a file <c>data/weapons/&lt;file&gt;</c> is named by the roster loader); null means the
     /// NEW Plasma cannon fixture (<c>plasma_cannon</c>).
     /// </summary>
     public string? WeaponId { get; init; }
+    /// <summary>
+    /// What the hull itself leaves where it is destroyed, next to the cargo it spills (original VEH f[68] DropItemId and f[69]
+    /// DropQuantity, RT-F043); null when the hull drops nothing.
+    /// </summary>
+    public ShipWreck? Wreck { get; init; }
     /// <summary>Where the values come from (derived original hulls name their source rows; null for hand-written fixtures).</summary>
     public string? Source { get; init; }
     /// <summary>Values that are placeholders rather than original data, one note each (null when there are none listed).</summary>
     public IReadOnlyList<string>? NewValues { get; init; }
+
+    /// <summary>The flight entry for map terrain <paramref name="terrain"/>, or null when the ship flies its open-space values there.</summary>
+    public ShipTerrainFlight? TerrainFlight(int terrain)
+    {
+        if (terrain == 0 || Terrains is null) return null;
+        foreach (var flight in Terrains)
+            if (flight.Terrain == terrain) return flight;
+        return null;
+    }
+}
+
+/// <summary>
+/// How a hull flies inside one map terrain (original VEH terrain speed block, F12). While the ship's centre is on a tile of
+/// <see cref="Terrain"/>, these values replace the hull's open-space <see cref="ShipDefinition.Physics"/> and
+/// <see cref="ShipDefinition.Hyper"/>, and the ship loses <see cref="FrictionPerTenMilliseconds"/> of its speed every 10 ms.
+/// </summary>
+public sealed record ShipTerrainFlight
+{
+    /// <summary>Map terrain number, 1..15 (0 is open space and always flies the hull's own values).</summary>
+    public int Terrain { get; init; }
+    public ShipPhysics Physics { get; init; } = new();
+    /// <summary>
+    /// Share of the speed taken away every 10 ms; 0 is no drag. A step of <c>s</c> milliseconds keeps
+    /// <c>1 − FrictionPerTenMilliseconds × s / 10</c> of the speed (the emulator's friction formula).
+    /// </summary>
+    public float FrictionPerTenMilliseconds { get; init; }
+    /// <summary>The boost inside this terrain; null means the boost does not work here.</summary>
+    public ShipHyper? Hyper { get; init; }
+    public string? Source { get; init; }
+}
+
+/// <summary>
+/// The item a destroyed hull leaves behind (RT-F043): every original player hull's VEH f[68..69] is 2008 x1, ITM row 87
+/// Wreckage, as NWS/Rogue.nws row 41 says ("leave a small piece of wreckage where you were").
+/// </summary>
+public sealed record ShipWreck
+{
+    /// <summary>Cargo item id of the dropped item (the ITM id as text, as the station's cargo catalog keys it).</summary>
+    public string ItemId { get; init; } = "";
+    public int Quantity { get; init; }
+    public string? Source { get; init; }
 }
 
 /// <summary>
@@ -60,6 +111,76 @@ public sealed record ShipDefense
     /// damage. Such a ship has no separate shield pool, so <see cref="MaximumShield"/> must be 0.
     /// </summary>
     public bool EnergyShield { get; init; }
+    /// <summary>Protection against each type of hull damage (RT-F041); null means none.</summary>
+    public ShipArmor? Armor { get; init; }
+}
+
+/// <summary>
+/// The three types of hull damage (NWS/Rogue.nws row 133: "All weapons will do one of 3 types of Hull Point Damage: Kinetic,
+/// Explosive or Energy"). Energy is the field the InfantryOnline emulator calls "electronic".
+/// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DamageType>))]
+public enum DamageType
+{
+    Kinetic,
+    Explosive,
+    Energy,
+}
+
+/// <summary>
+/// Protection against one damage type: <see cref="Ignore"/> hull points are taken off each hit first, then
+/// <see cref="Reduction"/> (a fraction from 0 to 1) of what is left is stopped. This is the order of the InfantryOnline
+/// emulator's vehicle armour (<c>(gross - SelfIgnore) * (1 - SelfReduction / 1000)</c>).
+/// </summary>
+public sealed record ArmorProtection
+{
+    public float Ignore { get; init; }
+    public float Reduction { get; init; }
+
+    public static ArmorProtection None { get; } = new();
+
+    public ArmorProtection Plus(ArmorProtection other) =>
+        new() { Ignore = Ignore + other.Ignore, Reduction = Reduction + other.Reduction };
+}
+
+/// <summary>A ship's protection against each type of hull damage (RT-F041).</summary>
+public sealed record ShipArmor
+{
+    public ArmorProtection Kinetic { get; init; } = ArmorProtection.None;
+    public ArmorProtection Explosive { get; init; } = ArmorProtection.None;
+    public ArmorProtection Energy { get; init; } = ArmorProtection.None;
+
+    public ArmorProtection For(DamageType type) => type switch
+    {
+        DamageType.Kinetic => Kinetic,
+        DamageType.Explosive => Explosive,
+        DamageType.Energy => Energy,
+        _ => ArmorProtection.None,
+    };
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsNone => Kinetic == ArmorProtection.None && Explosive == ArmorProtection.None && Energy == ArmorProtection.None;
+
+    /// <summary>Both protections added type by type (a hull's own armour plus an armour upgrade); null when both are null.</summary>
+    public static ShipArmor? Combine(ShipArmor? a, ShipArmor? b) =>
+        a is null ? b : b is null ? a : new ShipArmor
+        {
+            Kinetic = a.Kinetic.Plus(b.Kinetic),
+            Explosive = a.Explosive.Plus(b.Explosive),
+            Energy = a.Energy.Plus(b.Energy),
+        };
+
+    /// <summary>
+    /// The hull damage that gets through: <paramref name="damage"/> less the ignored points, less the reduced fraction of the rest,
+    /// never below 0 and never above <paramref name="damage"/>. An untyped weapon (null) or a ship with no armour takes it all.
+    /// </summary>
+    public static float HullDamage(float damage, DamageType? type, ShipArmor? armor)
+    {
+        if (type is not { } t || armor is null || damage <= 0) return damage;
+        var p = armor.For(t);
+        var reduction = Math.Clamp(p.Reduction, 0f, 1f);
+        return MathF.Min(damage, MathF.Max(0, damage - MathF.Max(0, p.Ignore)) * (1 - reduction));
+    }
 }
 
 /// <summary>
@@ -86,6 +207,34 @@ public sealed record ShipReactor
     public float EnergyRegenerationPerSecond { get; init; } = 20;
 }
 
+/// <summary>
+/// How a shot's damage falls off around the point where it explodes, for a weapon whose blast reaches ships it did not strike.
+/// Each radius is in pixels from the ship's edge. Damage falls in a straight line from the weapon's own value at the edge to the
+/// outer value at the radius, and a ship farther away takes none (the InfantryOnline emulator's
+/// <c>Vehicle.applyExplosionDamage</c>, bb97579).
+/// </summary>
+public sealed record WeaponBlast
+{
+    public float HullRadius { get; init; }
+    /// <summary>Hull damage at <see cref="HullRadius"/>.</summary>
+    public float HullOuter { get; init; }
+    public float DrainRadius { get; init; }
+    /// <summary>Shield drain at <see cref="DrainRadius"/>.</summary>
+    public float DrainOuter { get; init; }
+    /// <summary>Whether the blast also hurts the ship that fired (ITM damageMode 0, no target filter); mode 2 is enemies only.</summary>
+    public bool HurtsOwner { get; init; }
+
+    /// <summary>The farthest distance from a ship's edge at which the blast does anything.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public float Reach => MathF.Max(HullRadius, DrainRadius);
+
+    /// <summary>The value at <paramref name="distance"/> pixels: <paramref name="inner"/> at 0, <paramref name="outer"/> at the radius, 0 beyond it.</summary>
+    public static float At(float distance, float radius, float inner, float outer) =>
+        radius <= 0 || distance > radius ? 0 : (inner - outer) * (1 - distance / radius) + outer;
+}
+
+/// <summary>The carried item a weapon uses up (ITM f[31] and f[32]): <see cref="PerShot"/> units of it leave the hold with every shot.</summary>
+public sealed record WeaponAmmo(string ItemId, int PerShot);
+
 public sealed record WeaponDefinition
 {
     public string Id { get; init; } = "plasma_cannon";
@@ -101,14 +250,69 @@ public sealed record WeaponDefinition
     /// hull. Null keeps the NEW rule, where the shield absorbs <see cref="Damage"/> point for point and the rest reaches the hull.
     /// </summary>
     public float? ShieldDrain { get; init; }
+    /// <summary>The type of <see cref="Damage"/>, which armour protects against (RT-F041); null for an untyped NEW fixture.</summary>
+    public DamageType? DamageType { get; init; }
     public float CooldownSeconds { get; init; } = 0.2f;
     public float EnergyCost { get; init; } = 6;
     public float LifetimeSeconds { get; init; } = 2.5f;
     public bool InheritsShipVelocity { get; init; } = true;
+    /// <summary>The share of the ship's velocity a shot keeps when <see cref="InheritsShipVelocity"/> is on; null is all of it.</summary>
+    public float? InheritedVelocityShare { get; init; }
+    /// <summary>What each shot uses up; null for a weapon that only needs energy.</summary>
+    public WeaponAmmo? Ammo { get; init; }
+    /// <summary>The blast that reaches other ships where a shot hits something; null for a weapon that only hurts the ship it strikes.</summary>
+    public WeaponBlast? Blast { get; init; }
     /// <summary>Where the values come from (derived original weapons name their ITM row; null for hand-written fixtures).</summary>
     public string? Source { get; init; }
     /// <summary>Values that are placeholders rather than original data, one note each.</summary>
     public IReadOnlyList<string>? NewValues { get; init; }
+}
+
+/// <summary>
+/// A space mine (RT-F038): dropped where the ship is and left lying still, it goes off when another ship comes within
+/// <see cref="ProximityRadius"/> of it and drains shields and damages hulls inside <see cref="BlastRadius"/>, falling linearly from
+/// the inner value at its centre to the outer value at the blast's edge. <see cref="ItemId"/> names the cargo item each drop uses up.
+/// </summary>
+public sealed record MineDefinition
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>The cargo item one drop uses up (the mine is its own ammunition in the original data).</summary>
+    public string ItemId { get; init; } = "";
+    public float ProximityRadius { get; init; }
+    public float BlastRadius { get; init; }
+    public float ShieldDrainInner { get; init; }
+    public float ShieldDrainOuter { get; init; }
+    public float DamageInner { get; init; }
+    public float DamageOuter { get; init; }
+    /// <summary>Hull damage type (Kinetic, Explosive or Energy), which armour protects against by type (RT-F041).</summary>
+    public DamageType? DamageType { get; init; }
+    /// <summary>Seconds after the drop before the mine can go off (0: at once).</summary>
+    public float ArmSeconds { get; init; }
+    public float LifetimeSeconds { get; init; }
+    public float DropIntervalSeconds { get; init; }
+    /// <summary>Most mines of this mine's <see cref="LiveCategory"/> one pilot can have lying in space when they lay this one.</summary>
+    public int MaxLivePerPlayer { get; init; }
+    /// <summary>Mines with the same code count together towards <see cref="MaxLivePerPlayer"/> (ITM f[130]); 0 counts only its own kind.</summary>
+    public int LiveCategory { get; init; }
+    public string? Source { get; init; }
+    public IReadOnlyList<string>? NewValues { get; init; }
+
+    /// <summary>Throws when a value would break the simulation (no id, a negative or non-finite value, no life or no limit).</summary>
+    public void Validate()
+    {
+        if (string.IsNullOrEmpty(Id) || string.IsNullOrEmpty(ItemId)) throw new ArgumentException("A mine needs an id and an item id.");
+        foreach (var (value, what) in new[]
+                 {
+                     (ProximityRadius, "proximity radius"), (BlastRadius, "blast radius"), (ShieldDrainInner, "inner drain"),
+                     (ShieldDrainOuter, "outer drain"), (DamageInner, "inner damage"), (DamageOuter, "outer damage"), (ArmSeconds, "arm time"),
+                     (LifetimeSeconds, "lifetime"), (DropIntervalSeconds, "drop interval"),
+                 })
+            if (!float.IsFinite(value) || value < 0) throw new ArgumentException($"Mine '{Id}' {what} must be finite and not negative.");
+        if (ProximityRadius <= 0 || BlastRadius <= 0 || LifetimeSeconds <= 0)
+            throw new ArgumentException($"Mine '{Id}' needs a positive proximity radius, blast radius and lifetime.");
+        if (MaxLivePerPlayer < 1) throw new ArgumentException($"Mine '{Id}' needs a live limit of at least 1.");
+    }
 }
 
 public sealed record SectorDefinition
@@ -154,6 +358,14 @@ public sealed record TeamDefinition
     public SpawnDefinition Spawn { get; init; } = new();
     /// <summary>Station id of the team's home store (see the station data); null when it has none.</summary>
     public string? HomeStationId { get; init; }
+    /// <summary>
+    /// False for a team that pilots only join by choice (RT-F053: Free Traders). Steve's balance rule (first pilot Cold Harbor, then
+    /// the emptiest team) fills only teams where this is true. Defaults to true, so a team missing the key in older data is balanced.
+    /// </summary>
+    public bool AutoBalanced { get; init; } = true;
+    /// <summary>True when the team has a home station/store (CFG has a station for it); Free Traders have none (RT-F053).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasHomeStation => HomeStationId is not null;
 }
 
 public sealed record SpawnDefinition
@@ -174,6 +386,8 @@ public sealed record TargetDefinition
     public float Radius { get; init; } = 20;
     public float Hull { get; init; } = 100;
     public float Shield { get; init; } = 40;
+    /// <summary>The target's protection against each hull damage type (RT-F041); null means none.</summary>
+    public ShipArmor? Armor { get; init; }
 }
 
 public sealed record AsteroidDefinition

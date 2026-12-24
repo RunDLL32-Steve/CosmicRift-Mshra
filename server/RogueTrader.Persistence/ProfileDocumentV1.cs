@@ -21,6 +21,8 @@ internal sealed class ProfileDocumentV1
     public long Bounty { get; set; }
     /// <summary>Schema 5. Absent in older payloads (neutral standing).</summary>
     public Dictionary<string, long>? Reputation { get; set; }
+    /// <summary>Schema 9. Absent in older payloads (the balanced militia rule).</summary>
+    public int? ChosenTeam { get; set; }
     /// <summary>Schema 6. Every owned hull with its parked condition (null: at spawn, full hull). Migration V5ToV6 always writes it.</summary>
     [JsonRequired] public Dictionary<string, ShipConditionDto?> OwnedShips { get; set; } = new(StringComparer.Ordinal);
 
@@ -41,6 +43,8 @@ internal sealed class ProfileDocumentV1
         [JsonRequired] public float Heading { get; set; }
         /// <summary>Schema 7; absent in older payloads, which were all saved in the practice sector's coordinates.</summary>
         public int? CoordinateVersion { get; set; }
+        /// <summary>Schema 8; absent in older payloads (a ship that has just moved).</summary>
+        public DateTimeOffset? StillSinceUtc { get; set; }
     }
 
     internal sealed class AppliedTransactionDto
@@ -111,15 +115,16 @@ internal sealed class ProfileDocumentV1
         NextLedgerSequence = p.NextLedgerSequence,
         Ship = ToDto(p.Ship),
         Bounty = p.Bounty,
+        ChosenTeam = p.ChosenTeam,
         Reputation = p.Reputation.Count > 0 ? new Dictionary<string, long>(p.Reputation, StringComparer.Ordinal) : null,
         OwnedShips = p.OwnedShips.ToDictionary(o => o.Key, o => ToDto(o.Value), StringComparer.Ordinal),
     };
 
     private static ShipCondition FromDto(ShipConditionDto c) =>
-        new(c.Hull, c.X, c.Y, c.Heading, c.CoordinateVersion ?? ShipCondition.LegacyPracticeSector);
+        new(c.Hull, c.X, c.Y, c.Heading, c.CoordinateVersion ?? ShipCondition.LegacyPracticeSector, c.StillSinceUtc);
 
     private static ShipConditionDto? ToDto(ShipCondition? s) =>
-        s is null ? null : new ShipConditionDto { Hull = s.Hull, X = s.X, Y = s.Y, Heading = s.Heading, CoordinateVersion = s.CoordinateVersion };
+        s is null ? null : new ShipConditionDto { Hull = s.Hull, X = s.X, Y = s.Y, Heading = s.Heading, CoordinateVersion = s.CoordinateVersion, StillSinceUtc = s.StillSinceUtc };
 
     /// <summary>Maps to the immutable model; returns null and an error message when the document is structurally unmappable.</summary>
     public PlayerProfile? ToProfile(out string? error)
@@ -176,6 +181,7 @@ internal sealed class ProfileDocumentV1
             NextLedgerSequence = NextLedgerSequence,
             Ship = Ship is { } s ? FromDto(s) : null,
             Bounty = Bounty,
+            ChosenTeam = ChosenTeam,
             Reputation = ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, Reputation ?? []),
             OwnedShips = owned.ToImmutable(),
         };

@@ -62,10 +62,28 @@ public sealed class StationDirectory
 
     public IReadOnlyCollection<StationSite> Stations => _stations.Values;
 
+    /// <summary>
+    /// Sites that come and go, such as structures pilots built (RT-F055). Several may share one id, which then names the kind of
+    /// site: a ship is docked there when it is in range of any of them. An id of a fixed station is refused.
+    /// </summary>
+    public IReadOnlyList<StationSite> Built
+    {
+        get => _built;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (value.FirstOrDefault(s => _stations.ContainsKey(s.StationId)) is { } clash)
+                throw new ArgumentException($"Built site '{clash.StationId}' has the id of a fixed station.", nameof(value));
+            _built = value.ToArray();
+        }
+    }
+    private IReadOnlyList<StationSite> _built = [];
+
     public bool TryGet(string stationId, out StationSite station) =>
         _stations.TryGetValue(stationId ?? string.Empty, out station!);
 
     /// <summary>False for an unknown station id or a ship outside the dock radius.</summary>
     public bool IsDocked(string stationId, float shipX, float shipY) =>
-        TryGet(stationId, out var station) && Docking.IsDocked(station, shipX, shipY);
+        TryGet(stationId, out var station) ? Docking.IsDocked(station, shipX, shipY)
+            : _built.Any(s => s.StationId == stationId && Docking.IsDocked(s, shipX, shipY));
 }

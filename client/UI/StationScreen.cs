@@ -1,4 +1,5 @@
 using Godot;
+using RogueTrader.GameData;
 using RogueTrader.Persistence;
 using RogueTrader.Trading;
 
@@ -6,17 +7,35 @@ namespace RogueTrader.Client;
 
 /// <summary>
 /// Queue M8 provisional station screen. It shows the pages of the one service the docked site offers (Steve, Nov 4 2026):
-/// the Trading Outpost page at a Trading Post, Repairs at a Repair Dock, the Refinery page at a refinery, and Upgrades, Ship
-/// Hulls and the Hangar (change ships) at a team's home store. It only raises requests and renders the authoritative profile it
+/// the Trading Outpost page at a Trading Post, Repairs at a Repair Dock, the Refinery page at a refinery, and Upgrades, Weapons,
+/// Ship Hulls and the Hangar (change ships) at a team's home store. It only raises requests and renders the authoritative profile it
 /// is given; it never changes wallet, cargo, upgrades or ships itself. Layout and wording are NEW testbed UI, not the native
 /// store (RT-F025/F026 stay open).
 /// </summary>
 public partial class StationScreen : CanvasLayer
 {
-    public event Action<string, int>? SellRequested;
+    /// <summary>The pilot asked the Trading Post to trade all of a recipe's input (the original trades every unit held).</summary>
+    public event Action<string>? TradeRequested;
+    /// <summary>True while an order for this input item is still being traded; set by the client from the session.</summary>
+    public Func<string, bool> IsTrading { get; set; } = _ => false;
     public event Action<string>? RepairRequested;
+    /// <summary>True while a Repair Dock order is still being worked on; set by the client from the session.</summary>
+    public Func<bool> IsRepairing { get; set; } = () => false;
     public event Action<string>? UpgradeRequested;
-    public event Action<string, int>? RefineRequested;
+    /// <summary>The pilot pressed SELL on an installed upgrade or armour (resale at its original ITM f[15] price, RT-F049).</summary>
+    public event Action<string>? SellUpgradeRequested;
+    /// <summary>The pilot asked the refinery to refine all of a recipe's input (the original refines every unit held).</summary>
+    public event Action<string>? RefineRequested;
+    /// <summary>True while an order for this input item is still being refined; set by the client from the session.</summary>
+    public Func<string, bool> IsRefining { get; set; } = _ => false;
+    /// <summary>Buy (positive) or sell back (negative) this many space mines at the home store.</summary>
+    public event Action<string, int>? MunitionRequested;
+    /// <summary>Why this mine cannot be bought now; null when it can.</summary>
+    public Func<string, string?> BlockedMunition { get; set; } = _ => null;
+    /// <summary>The pilot asked the docked structure to make a product (RT-F055).</summary>
+    public event Action<string>? ProductRequested;
+    /// <summary>True while a product is still being made; set by the client from the session.</summary>
+    public Func<bool> IsProducing { get; set; } = () => false;
     public event Action<string>? BuyShipRequested;
     /// <summary>The pilot pressed FLY on an owned ship in the Hangar.</summary>
     public event Action<string>? SwitchShipRequested;
@@ -32,15 +51,17 @@ public partial class StationScreen : CanvasLayer
     private VBoxContainer _repairs = null!;
     private VBoxContainer _upgrades = null!;
     private VBoxContainer _refinery = null!;
+    private VBoxContainer _weapons = null!;
     private VBoxContainer _hulls = null!;
     private VBoxContainer _hangar = null!;
     private Label _title = null!;
     private string _service = SiteServices.Store;
     private string _siteName;
+    private string? _siteId;
     private TabContainer _tabs = null!;
 
     // Page order in the tab container.
-    private const int MarketTab = 0, RepairsTab = 1, UpgradesTab = 2, RefineryTab = 3, HullsTab = 4, HangarTab = 5;
+    private const int MarketTab = 0, RepairsTab = 1, UpgradesTab = 2, RefineryTab = 3, HullsTab = 4, HangarTab = 5, WeaponsTab = 6;
 
     public void ShowTab(int index) => _tabs.CurrentTab = Math.Clamp(index, 0, _tabs.GetTabCount() - 1);
 
@@ -97,6 +118,7 @@ public partial class StationScreen : CanvasLayer
         _refinery = Page(_tabs, "Refinery");
         _hulls = Page(_tabs, "Ship Hulls");
         _hangar = Page(_tabs, "Hangar");
+        _weapons = Page(_tabs, "Weapons");
         SetMode(_service, _siteName);
 
         _status = FlightHud.Label("", 14, FlightHud.TextColor);
@@ -113,20 +135,23 @@ public partial class StationScreen : CanvasLayer
     /// <summary>The pages a site of <paramref name="service"/> offers, the first one shown when docking.</summary>
     public static IReadOnlyList<int> PagesOf(string service) => service switch
     {
-        SiteServices.Trade => [MarketTab],
+        SiteServices.Trade or SiteServices.Build => [MarketTab],
         SiteServices.Repair => [RepairsTab],
         SiteServices.Refine => [RefineryTab],
-        _ => [UpgradesTab, HullsTab, HangarTab],
+        _ => [UpgradesTab, WeaponsTab, HullsTab, HangarTab],
     };
 
     /// <summary>Shows only the pages of the docked site's service and its name as the title.</summary>
-    public void SetMode(string service, string siteName)
+    /// <param name="siteId">The docked site, for a built structure's own recipes and products; null for the fixed sites' shared ones.</param>
+    public void SetMode(string service, string siteName, string? siteId = null)
     {
+        _siteId = siteId;
         _service = service;
         _siteName = siteName;
         if (_tabs is null) return;
         var pages = PagesOf(service);
         for (var i = 0; i < _tabs.GetTabCount(); i++) _tabs.SetTabHidden(i, !pages.Contains(i));
+        _tabs.SetTabTitle(MarketTab, service == SiteServices.Build ? "Manufactory" : "Trading Outpost");
         _tabs.CurrentTab = pages[0];
         _title.Text = siteName.ToUpperInvariant();
     }
@@ -145,8 +170,11 @@ public partial class StationScreen : CanvasLayer
     /// <summary>Rebuilds every row from the authoritative profile, the ship's hull and the active upgrade set.</summary>
     /// <param name="blockedUpgrade">Why an unowned upgrade cannot become active (null when it can); such rows are disabled.</param>
     /// <param name="canFly">Whether this build can fly a hull (the Hangar disables the others).</param>
+    /// <param name="fittedWeapons">The ids of the gun, the bomb projector and the missile launcher the ship flies with.</param>
+    /// <param name="weapon">The definition of a weapon the stores sell.</param>
     public void Refresh(PlayerProfile profile, long cargoWeight, long cargoCapacity, float hull, float maximumHull, IReadOnlySet<string> activeUpgrades,
-        Func<string, string?> blockedUpgrade, Func<string, bool> canFly)
+        Func<string, string?> blockedUpgrade, Func<string, bool> canFly,
+        IReadOnlyCollection<string> fittedWeapons, Func<string, WeaponDefinition> weapon)
     {
         _credits.Text = $"CREDITS  {profile.Wallet:N0}";
         _cargo.Text = $"CARGO  {cargoWeight:N0} / {cargoCapacity:N0}";
@@ -154,43 +182,41 @@ public partial class StationScreen : CanvasLayer
         _revision.Text = $"Profile {profile.ProfileId}  ·  revision {profile.Revision}  ·  every purchase is saved before it is shown";
 
         Clear(_market);
-        _market.AddChild(FlightHud.Label("Original Trading Outpost recipes. Credits per unit are the raw original value (provisional reading).", 12, FlightHud.Muted));
-        _market.AddChild(Row(Cell("RECIPE", 150, true), Cell("INPUT", 150, true), Cell("HELD", 50, true), Cell("CR / UNIT", 70, true)));
-        foreach (var trade in _station.Trades)
-        {
-            var held = profile.Inventory.GetValueOrDefault(trade.InputItemId);
-            _market.AddChild(Row(Cell(trade.Name, 150), Cell(_station.NameOf(trade.InputItemId), 150), Cell(held.ToString(), 50),
-                Cell(trade.CreditsPerUnit.ToString("N0"), 70),
-                ActionButton("TRADE 1", $"sell:{trade.InputItemId}", held == 0, () => SellRequested?.Invoke(trade.InputItemId, 1)),
-                ActionButton("TRADE ALL", $"sellall:{trade.InputItemId}", held == 0, () => SellRequested?.Invoke(trade.InputItemId, held))));
-        }
-        var untraded = profile.Inventory.Where(p => p.Value > 0 && _station.Trades.All(t => t.InputItemId != p.Key)).ToArray();
-        if (untraded.Length > 0)
-            _market.AddChild(FlightHud.Label("Not traded here: " + string.Join(", ", untraded.Select(p => $"{_station.NameOf(p.Key)} x{p.Value}")), 12, FlightHud.Muted));
+        if (_service != SiteServices.Build) AddTrades(profile);
+        AddProducts(_market, profile);
 
         Clear(_refinery);
         if (_station.Refinery is { } refinery)
         {
-            _refinery.AddChild(FlightHud.Label("Original refinery recipes. One input unit becomes one output unit, free (provisional reading).", 12, FlightHud.Muted));
-            _refinery.AddChild(Row(Cell("RECIPE", 150, true), Cell("INPUT", 120, true), Cell("HELD", 50, true), Cell("OUTPUT", 130, true)));
+            _refinery.AddChild(FlightHud.Label("Original refinery recipes: every unit held is refined, one for one, free. Tellerium and Krandazite take 1.5 s; one timed order at a time.", 12, FlightHud.Muted));
+            _refinery.AddChild(Row(Cell("RECIPE", 150, true), Cell("INPUT", 120, true), Cell("HELD", 50, true), Cell("OUTPUT", 130, true), Cell("TIME", 60, true)));
             foreach (var recipe in refinery.Recipes)
             {
                 var held = profile.Inventory.GetValueOrDefault(recipe.InputItemId);
+                var refining = IsRefining(recipe.InputItemId);
                 _refinery.AddChild(Row(Cell(recipe.Name, 150), Cell(_station.NameOf(recipe.InputItemId), 120), Cell(held.ToString(), 50),
                     Cell(_station.NameOf(recipe.OutputItemId), 130),
-                    ActionButton("REFINE 1", $"refine:{recipe.Id}", held == 0, () => RefineRequested?.Invoke(recipe.Id, 1)),
-                    ActionButton("REFINE ALL", $"refineall:{recipe.Id}", held == 0, () => RefineRequested?.Invoke(recipe.Id, held))));
+                    Cell(recipe.Duration > TimeSpan.Zero ? $"{recipe.Duration.TotalSeconds:0.#} s" : "at once", 60),
+                    ActionButton(refining ? "REFINING" : "REFINE", $"refineall:{recipe.Id}", held == 0 || refining, () => RefineRequested?.Invoke(recipe.Id))));
             }
         }
 
         Clear(_repairs);
         var canRepair = hull > 0 && hull < maximumHull;
+        var repairing = IsRepairing();
         _repairs.AddChild(FlightHud.Label(canRepair
-            ? "Original repair rows; the raw amount is read as hull points and the price is provisional."
+            ? "Original Repair Dock services: each takes 1.5 s, one at a time." + (_station.StructureAt(_siteId) is null ? " Full Repair is Steve's addition." : "")
             : hull <= 0 ? "The ship is destroyed; it respawns once the loss is saved." : "Hull is at maximum: nothing to repair.", 12, FlightHud.Muted));
-        foreach (var repair in _station.Repairs)
-            _repairs.AddChild(Row(Cell(repair.Name, 200), Cell(repair.RestoresFullHull ? "full hull" : $"+{repair.HullPoints:0} hull", 100), Cell($"{repair.Price:N0} cr", 90),
-                ActionButton("REPAIR", $"repair:{repair.Id}", !canRepair, () => RepairRequested?.Invoke(repair.Id))));
+        foreach (var repair in _station.RepairsAt(_siteId))
+        {
+            var armour = repair.RemovesUpgrade ? _station.RemovalOrder(repair).FirstOrDefault(profile.Upgrades.Contains) : null;
+            var usable = repair.RemovesUpgrade ? armour is not null && hull > 0 : canRepair;
+            var effect = repair.RemovesUpgrade ? (armour is null ? "no armour fitted" : $"removes {_station.NameOf(armour)}")
+                : repair.RestoresFullHull ? "full hull" : $"+{repair.HullPoints:0} hull";
+            _repairs.AddChild(Row(Cell(repair.Name, 200), Cell(effect, 160), Cell($"{repair.Price:N0} cr", 70),
+                Cell(repair.Duration > TimeSpan.Zero ? $"{repair.Duration.TotalSeconds:0.#} s" : "at once", 60),
+                ActionButton(repairing ? "WORKING" : "REPAIR", $"repair:{repair.Id}", !usable || repairing, () => RepairRequested?.Invoke(repair.Id))));
+        }
 
         Clear(_hulls);
         _hulls.AddChild(FlightHud.Label("Original hull exchanges. You keep every ship you own, one of each; change ships in the Hangar or when the game loads. A hull needs one you own of the same race.", 12, FlightHud.Muted));
@@ -217,7 +243,74 @@ public partial class StationScreen : CanvasLayer
                 Cell(flying ? "flying now" : canFly(hullId) ? "parked" : "not flyable in this build yet", 170), fly));
         }
 
+        Clear(_weapons);
+        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one slot each for a gun, bombs and missiles, and uses the best-priced one you bought.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("With no bought gun, or no ammunition for it, the ship uses its own gun. A bought gun is used on all your ships that can carry it; sell it to go back.", 12, FlightHud.Muted));
+        var slot = 0;
+        foreach (var gun in _station.Weapons)
+        {
+            if (gun.HeldCategory != slot && slot == WeaponFitting.GunSlot) AddAmmunition(profile);
+            if (gun.HeldCategory != slot)
+                _weapons.AddChild(FlightHud.Label(gun.HeldCategory switch
+                {
+                    WeaponFitting.BombSlot => $"BOMBS  /  {FlightInput.Display("flight_bomb")} TO FIRE",
+                    WeaponFitting.MissileSlot => $"MISSILES  /  {FlightInput.Display("flight_missile")} TO FIRE",
+                    _ => "GUNS",
+                }, 11, FlightHud.Teal));
+            slot = gun.HeldCategory;
+            var stats = weapon(gun.Id);
+            var fitted = fittedWeapons.Contains(gun.Id);
+            var owned = profile.Upgrades.Contains(gun.Id);
+            var blocked = owned || fitted ? null : blockedUpgrade(gun.Id);
+            var empty = owned && gun.AmmoItemId is { } needs && profile.Inventory.GetValueOrDefault(needs) == 0;
+            var button = ActionButton(fitted ? "FITTED" : empty ? "NO AMMO" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
+                fitted || owned || blocked is not null, () => UpgradeRequested?.Invoke(gun.Id));
+            button.TooltipText = blocked ?? "";
+            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 280);
+            summary.TooltipText = $"{stats.DamageType} hull damage. Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
+                + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
+            summary.MouseFilter = Control.MouseFilterEnum.Pass;
+            if (gun.AmmoItemId is { } ammoId) summary.TooltipText += $" Uses {_station.NameOf(ammoId)}.";
+            var sell = ActionButton(gun.Sell is { } credits ? $"SELL {credits:N0}" : "NO SALE", $"sellupgrade:{gun.Id}", !owned || gun.Sell is null, () => SellUpgradeRequested?.Invoke(gun.Id));
+            _weapons.AddChild(Row(Cell(gun.Name, 180), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
+            if (blocked is not null) _weapons.AddChild(FlightHud.Label($"    {blocked}", 11, FlightHud.Muted));
+        }
+
         Clear(_upgrades);
+        foreach (var munition in _station.Munitions)
+        {
+            var held = profile.Inventory.GetValueOrDefault(munition.Id);
+            var room = Math.Max(0, munition.MaxCarried - held);
+            var blocked = BlockedMunition(munition.Id);
+            var affordable = blocked is not null ? 0 : munition.Buy == 0 ? room : (int)Math.Min(room, profile.Wallet / munition.Buy);
+            if (munition == _station.Munitions[0])
+                _upgrades.AddChild(FlightHud.Label($"SPACE MINES  /  {FlightInput.Display(FlightInput.MineAction)} TO LAY", 11, FlightHud.Teal));
+            _upgrades.AddChild(Row(Cell(munition.Name, 130), Cell($"{munition.Buy:N0} cr", 60), Cell($"held {held} / {munition.MaxCarried}", 100),
+                ActionButton("BUY 1", $"munition:{munition.Id}", affordable == 0, () => MunitionRequested?.Invoke(munition.Id, 1)),
+                ActionButton("FILL", $"munitionfill:{munition.Id}", affordable == 0, () => MunitionRequested?.Invoke(munition.Id, affordable)),
+                ActionButton("SELL 1", $"munitionsell:{munition.Id}", held == 0, () => MunitionRequested?.Invoke(munition.Id, -1))));
+            var m = munition.Mine;
+            _upgrades.AddChild(FlightHud.Label(blocked is not null ? char.ToUpperInvariant(blocked[0]) + blocked[1..] + "." : $"Up to {m.MaxLivePerPlayer} at once, one every {m.DropIntervalSeconds:0.##} s; "
+                + $"goes off within {m.ProximityRadius:0} px, drains up to {m.ShieldDrainInner:0} shield and does up to {m.DamageInner:0} {m.DamageType} hull damage in {m.BlastRadius:0} px, lasts {m.LifetimeSeconds:0} s. Kept if the ship is destroyed.", 12, FlightHud.Muted));
+        }
+        if (_station.Structures.Count > 0)
+            _upgrades.AddChild(FlightHud.Label($"STRUCTURE KITS  /  {FlightInput.Display(FlightInput.BuildAction)} IN FLIGHT TO BUILD", 11, FlightHud.Teal));
+        foreach (var tool in _station.Tools)
+        {
+            var held = profile.Inventory.GetValueOrDefault(tool.Id);
+            _upgrades.AddChild(Row(Cell(tool.Name, 190), Cell($"{tool.Buy:N0} cr", 60), Cell($"held {held} / {tool.MaxCarried}", 100),
+                ActionButton("BUY 1", $"kit:{tool.Id}", held >= tool.MaxCarried || profile.Wallet < tool.Buy, () => MunitionRequested?.Invoke(tool.Id, 1)),
+                ActionButton($"SELL {tool.Sell:N0}", $"kitsell:{tool.Id}", held == 0, () => MunitionRequested?.Invoke(tool.Id, -1))));
+        }
+        foreach (var kit in _station.Structures.Where(s => s.Buy > 0 || profile.Inventory.ContainsKey(s.Id)))
+        {
+            var held = profile.Inventory.GetValueOrDefault(kit.Id);
+            var blocked = BlockedMunition(kit.Id);
+            _upgrades.AddChild(Row(Cell(kit.Name, 190), Cell(kit.Buy > 0 ? $"{kit.Buy:N0} cr" : "not sold", 60), Cell($"held {held} / {kit.MaxCarried}", 100),
+                ActionButton("BUY 1", $"kit:{kit.Id}", kit.Buy == 0 || blocked is not null || held >= kit.MaxCarried || profile.Wallet < kit.Buy, () => MunitionRequested?.Invoke(kit.Id, 1)),
+                ActionButton(kit.Buy > 0 ? $"SELL {kit.Sell:N0}" : "NO SALE", $"kitsell:{kit.Id}", held == 0 || kit.Buy == 0, () => MunitionRequested?.Invoke(kit.Id, -1))));
+            _upgrades.AddChild(FlightHud.Label(blocked is not null ? char.ToUpperInvariant(blocked[0]) + blocked[1..] + "." : $"Builds a {kit.Structure.Kind.Name} for your team where your ship is ({kit.Structure.Kind.MaximumHull:0} hull).{(kit.Structure.RequiredItemId is { } needs ? $" Needs a {_station.NameOf(needs)}." : "")} Kept if the ship is destroyed.", 12, FlightHud.Muted));
+        }
         _upgrades.AddChild(FlightHud.Label("Original modules and prices. Effects are provisional; one active item per slot.", 12, FlightHud.Muted));
         foreach (var family in _station.Upgrades.GroupBy(u => u.Family))
         {
@@ -229,8 +322,76 @@ public partial class StationScreen : CanvasLayer
                 var state = owned ? (activeUpgrades.Contains(upgrade.Id) ? "ACTIVE" : "OWNED") : blocked is null ? "BUY" : "-";
                 var button = ActionButton(state, $"upgrade:{upgrade.Id}", owned || blocked is not null, () => UpgradeRequested?.Invoke(upgrade.Id));
                 button.TooltipText = blocked ?? "";
-                _upgrades.AddChild(Row(Cell(upgrade.Name, 190), Cell($"{upgrade.Price:N0} cr", 80), Cell(blocked ?? Summary(upgrade.Effect), 200), button));
+                var effect = Cell(blocked ?? (upgrade.Effect.Armor is { } armor ? ArmorSummary(armor) : Summary(upgrade.Effect)), 200);
+                if (blocked is null && upgrade.Effect.Armor is not null)
+                {
+                    // Armour rows show the protection; the full effect, speed penalty included, is in the tooltip.
+                    effect.TooltipText = ArmorDetail(upgrade.Effect.Armor) + "\n" + Summary(upgrade.Effect with { Armor = null });
+                    effect.MouseFilter = Control.MouseFilterEnum.Pass;
+                }
+                var resale = upgrade.Sell is { } credits ? $"SELL {credits:N0}" : "NO SALE";
+                var sell = ActionButton(resale, $"sellupgrade:{upgrade.Id}", !owned || upgrade.Sell is null, () => SellUpgradeRequested?.Invoke(upgrade.Id));
+                sell.TooltipText = upgrade.Sell is null ? "This module cannot be sold back." : "Sell the installed module back at its original resale price.";
+                _upgrades.AddChild(Row(Cell(upgrade.Name, 190), Cell($"{upgrade.Price:N0} cr", 80), effect, button, sell));
             }
+        }
+    }
+
+    /// <summary>The recipes the docked Trading Post or outpost buys goods for.</summary>
+    private void AddTrades(PlayerProfile profile)
+    {
+        var trades = _station.TradesAt(_siteId);
+        _market.AddChild(FlightHud.Label("Original Trading Outpost recipes: every unit held is traded for its credits. "
+            + (trades.Any(t => t.Duration > TimeSpan.Zero) ? "Refined ore takes 1.5 s; one timed order at a time." : "Every trade here is instant."), 12, FlightHud.Muted));
+        _market.AddChild(Row(Cell("RECIPE", 150, true), Cell("INPUT", 150, true), Cell("HELD", 50, true), Cell("CR / UNIT", 70, true), Cell("TIME", 60, true)));
+        foreach (var trade in trades)
+        {
+            var held = profile.Inventory.GetValueOrDefault(trade.InputItemId);
+            var trading = IsTrading(trade.InputItemId);
+            _market.AddChild(Row(Cell(trade.Name, 150), Cell(_station.NameOf(trade.InputItemId), 150), Cell(held.ToString(), 50),
+                Cell(trade.CreditsPerUnit.ToString("N0"), 70),
+                Cell(trade.Duration > TimeSpan.Zero ? $"{trade.Duration.TotalSeconds:0.#} s" : "at once", 60),
+                ActionButton(trading ? "TRADING" : "TRADE", $"sellall:{trade.InputItemId}", held == 0 || trading, () => TradeRequested?.Invoke(trade.Id))));
+        }
+        var untraded = profile.Inventory.Where(p => p.Value > 0 && trades.All(t => t.InputItemId != p.Key)).ToArray();
+        if (untraded.Length > 0)
+            _market.AddChild(FlightHud.Label("Not traded here: " + string.Join(", ", untraded.Select(p => $"{_station.NameOf(p.Key)} x{p.Value}")), 12, FlightHud.Muted));
+    }
+
+    /// <summary>What the docked structure makes: kits at a Rogue Trader Outpost, kits or missiles at a manufactory.</summary>
+    private void AddProducts(VBoxContainer page, PlayerProfile profile)
+    {
+        if (_station.StructureAt(_siteId) is not { Products.Count: > 0 } structure) return;
+        page.AddChild(FlightHud.Label("BUILD  /  ORIGINAL PRODUCTS, ONE ORDER AT A TIME", 11, FlightHud.Teal));
+        var working = IsProducing();
+        foreach (var product in structure.Products)
+        {
+            var held = profile.Inventory.GetValueOrDefault(product.InputItemId);
+            var full = profile.Inventory.GetValueOrDefault(product.OutputItemId) >= (_station.MaxCarried(product.OutputItemId) ?? int.MaxValue);
+            var lacking = full || held < product.InputQuantity || profile.Wallet < product.Cost;
+            page.AddChild(Row(Cell(product.Name, 250), Cell($"{product.InputQuantity} {_station.NameOf(product.InputItemId)}", 100), Cell(held.ToString(), 50),
+                Cell($"{product.Cost:N0} cr", 70), Cell(product.Duration > TimeSpan.Zero ? $"{product.Duration.TotalSeconds:0.#} s" : "at once", 60),
+                ActionButton(working ? "WORKING" : full ? "FULL" : "BUILD", $"product:{product.Id}", lacking || working, () => ProductRequested?.Invoke(product.Id))));
+        }
+    }
+
+    /// <summary>Rounds for the weapons the flown ship can carry, and any other rounds the pilot still holds.</summary>
+    private void AddAmmunition(PlayerProfile profile)
+    {
+        var usable = _station.Weapons.Where(w => w.Hulls.Contains(profile.ShipHullId ?? "")).Select(w => w.AmmoItemId).ToHashSet();
+        var rows = _station.Ammunition.Where(a => usable.Contains(a.Id) || profile.Inventory.ContainsKey(a.Id)).ToList();
+        if (rows.Count == 0) return;
+        _weapons.AddChild(FlightHud.Label("AMMUNITION  /  KEPT IF THE SHIP IS DESTROYED", 11, FlightHud.Teal));
+        foreach (var ammo in rows)
+        {
+            var held = profile.Inventory.GetValueOrDefault(ammo.Id);
+            var room = Math.Max(0, ammo.MaxCarried - held);
+            var affordable = ammo.Buy == 0 ? room : (int)Math.Min(room, profile.Wallet / ammo.Buy);
+            var some = Math.Min(50, affordable);
+            _weapons.AddChild(Row(Cell(ammo.Name, 190), Cell($"{ammo.Buy:N0} cr", 50), Cell($"held {held} / {ammo.MaxCarried}", 120),
+                ActionButton($"BUY {Math.Max(1, some)}", $"ammo:{ammo.Id}", some == 0, () => MunitionRequested?.Invoke(ammo.Id, some)),
+                ActionButton("FILL", $"ammofill:{ammo.Id}", affordable == 0, () => MunitionRequested?.Invoke(ammo.Id, affordable)),
+                ActionButton("SELL ALL", $"ammosell:{ammo.Id}", held == 0, () => MunitionRequested?.Invoke(ammo.Id, -held))));
         }
     }
 
@@ -245,6 +406,25 @@ public partial class StationScreen : CanvasLayer
         Add("regen", e.EnergyRegeneration);
         if (e.MaximumHull != 0) parts.Add($"hull +{e.MaximumHull:0}");
         return parts.Count == 0 ? "no effect yet" : string.Join(", ", parts);
+    }
+
+    /// <summary>Compact protection, for example "Kin 2+10% Exp 1+10% En 4%": ignored hull points, then the share of the rest stopped.</summary>
+    private static string ArmorSummary(ShipArmor armor)
+    {
+        static string One(string name, ArmorProtection p) =>
+            p.Ignore == 0 && p.Reduction == 0 ? ""
+            : p.Ignore == 0 ? $"{name} {p.Reduction * 100:0.#}%"
+            : p.Reduction == 0 ? $"{name} {p.Ignore:0.#}"
+            : $"{name} {p.Ignore:0.#}+{p.Reduction * 100:0.#}%";
+        var parts = new[] { One("Kin", armor.Kinetic), One("Exp", armor.Explosive), One("En", armor.Energy) }.Where(p => p.Length > 0).ToList();
+        return parts.Count == 0 ? "no protection" : string.Join(" ", parts);
+    }
+
+    private static string ArmorDetail(ShipArmor armor)
+    {
+        static string One(string name, ArmorProtection p) =>
+            $"{name}: ignores {p.Ignore:0.#} hull points of each hit, then stops {p.Reduction * 100:0.#}% of the rest";
+        return string.Join("\n", One("Kinetic", armor.Kinetic), One("Explosive", armor.Explosive), One("Energy", armor.Energy));
     }
 
     private static VBoxContainer Page(TabContainer tabs, string name)

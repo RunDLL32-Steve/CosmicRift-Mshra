@@ -10,7 +10,8 @@ public partial class WorldView : Node2D
     private readonly List<Burst> _bursts = [];
     private readonly Dictionary<string, (float Hull, float Shield, bool Destroyed)> _previous = [];
     private WorldSimulation? _world;
-    private float _time;
+    private double _elapsedMilliseconds;
+    private float Seconds => (float)(_elapsedMilliseconds / 1000);
     public ShipInput InputState { get; set; }
     public OriginalSpriteLibrary? Originals { get; set; }
     /// <summary>The atlas bound by the most recent player draw, or null for the geometric fallback (bounded render QA).</summary>
@@ -39,6 +40,7 @@ public partial class WorldView : Node2D
         RogueTrader.Trading.SiteServices.Trade => new Color("62dfd1"),
         RogueTrader.Trading.SiteServices.Repair => new Color("7fb6ff"),
         RogueTrader.Trading.SiteServices.Refine => new Color("e06a5a"),
+        RogueTrader.Trading.SiteServices.Build => new Color("b79cf0"),
         _ => Amber,
     };
 
@@ -58,18 +60,30 @@ public partial class WorldView : Node2D
     private ImageTexture? _mapTexture;
     private static readonly Color Teal = new("62dfd1");
     private static readonly Color Amber = new("f4b66b");
+    private static readonly Color MeteorColor = new("ff8a4c");
+    // CFG [Radar] ColorFriendly 0xffff00 and an enemy red, the colours the original radar gives friend and foe (RT-F064).
+    private static readonly Color FriendlySatellite = new("ffff00");
+    private static readonly Color EnemySatellite = new("ff4a3d");
+    /// <summary>NEW colour of the Null structures (RT-F059), which belong to no team.</summary>
+    private static readonly Color NullStructure = new("c15bff");
+    private static readonly Color MoldColor = new("9be24f");
+    /// <summary>VEH ids of the Solar Mold and the Mold Spore.</summary>
+    private const string SolarMoldId = "409", MoldSporeId = "414";
+    private static readonly Color MineColor = new("ff6f91");
+    private int _detonationsSeen;
 
     public void SetWorld(WorldSimulation world)
     {
         _world = world;
         _previous.Clear();
         _bursts.Clear();
+        _detonationsSeen = world.Detonations.Count;
         ObserveShips();
     }
 
     public override void _Process(double delta)
     {
-        _time += (float)delta;
+        _elapsedMilliseconds += delta * 1000;
         for (var i = _bursts.Count - 1; i >= 0; i--)
         {
             var burst = _bursts[i];
@@ -77,7 +91,36 @@ public partial class WorldView : Node2D
             if (_bursts[i].Age >= burst.Duration) _bursts.RemoveAt(i);
         }
         ObserveShips();
+        ObserveDetonations();
         QueueRedraw();
+    }
+
+    // A mine's blast: a long burst, whose ring grows to about the Plasma Mine's 100-pixel blast radius.
+    private void ObserveDetonations()
+    {
+        if (_world is null) return;
+        if (_detonationsSeen > _world.Detonations.Count) _detonationsSeen = 0;
+        for (; _detonationsSeen < _world.Detonations.Count; _detonationsSeen++)
+        {
+            var blast = _world.Detonations[_detonationsSeen];
+            _bursts.Add(new(new Vector2(blast.X, blast.Y), MineColor, 0, 0.7f));
+        }
+    }
+
+    /// <summary>A laid mine: a pulsing core, and for the player's own mines a faint ring at its proximity radius.</summary>
+    private void DrawMine(MineState mine)
+    {
+        var position = ToGodot(mine.Position);
+        var pulse = 0.5f + 0.5f * Mathf.Sin(Seconds * 5 + mine.Id);
+        if (mine.OwnerShipId == _world!.Player.Id)
+            DrawArc(position, mine.Definition.ProximityRadius, 0, Mathf.Tau, 32, new Color(MineColor, 0.18f), 1, true);
+        DrawCircle(position, 9, new Color(MineColor, 0.15f + 0.15f * pulse));
+        DrawCircle(position, 4, MineColor.Lightened(0.3f * pulse));
+        for (var i = 0; i < 4; i++)
+        {
+            var direction = Vector2.FromAngle(i * Mathf.Tau / 4 + Seconds);
+            DrawLine(position + direction * 5, position + direction * 8, MineColor, 1.5f, true);
+        }
     }
 
     private void ObserveShips()
@@ -104,7 +147,7 @@ public partial class WorldView : Node2D
         if (_mapTexture is not null && _map is not null)
             DrawTextureRect(_mapTexture, new Rect2(Vector2.Zero, new Vector2(_map.PixelWidth, _map.PixelHeight)), false);
         if (_levelArt is not null && _map is not null)
-            foreach (var index in _levelArt.Visible(VisibleWorldRect())) _levelArt.Draw(this, index, _time);
+            foreach (var index in _levelArt.Visible(VisibleWorldRect())) _levelArt.Draw(this, index, _elapsedMilliseconds);
         DrawOrigin();
         DrawStation(Station, Amber);
         DrawStation(Refinery, new Color("e06a5a"));
@@ -112,12 +155,28 @@ public partial class WorldView : Node2D
         foreach (var pile in _world.Collectibles)
             if (pile.Id.StartsWith(WorldSimulation.MineralPilePrefix, StringComparison.Ordinal)) DrawMineral(pile.ItemId, ToGodot(pile.Position), pile.Radius);
             else DrawPile(ToGodot(pile.Position), Mathf.Min(pile.Radius, 24));
+        foreach (var mine in _world.Mines) DrawMine(mine);
         foreach (var rock in _world.Asteroids) DrawAsteroid(ToGodot(rock.Position), rock.Radius);
         foreach (var target in _world.Targets)
             if (!target.IsDestroyed) DrawShip(target, false);
-        if (!_world.Player.IsDestroyed) DrawShip(_world.Player, true);
+        if (!_world.Player.IsDestroyed && !_world.PlayerIsSpectator) DrawShip(_world.Player, true);
+        foreach (var shower in _world.MeteorShowers) DrawMeteorShower(ToGodot(shower.Position));
+        foreach (var satellite in _world.DefenseSatellites) DrawSatellite(satellite, satellite.Kind);
         foreach (var projectile in _world.Projectiles)
         {
+            if (projectile.OwnerShipId.StartsWith(WorldSimulation.MeteorShowerPrefix, StringComparison.Ordinal))
+            {
+                DrawMeteor(ToGodot(projectile.Position), ToGodot(projectile.Velocity), projectile.Radius);
+                continue;
+            }
+            if (projectile.OwnerShipId.StartsWith(WorldSimulation.DefenseSatellitePrefix, StringComparison.Ordinal))
+            {
+                var at = ToGodot(projectile.Position);
+                var heading = ToGodot(projectile.Velocity).Normalized();
+                DrawLine(at - heading * 12, at, new Color(EnemySatellite, 0.6f), 3, true);
+                DrawCircle(at, projectile.Radius + 2, new Color("ffd2c8"));
+                continue;
+            }
             var position = ToGodot(projectile.Position);
             var direction = ToGodot(projectile.Velocity).Normalized();
             DrawLine(position - direction * 15, position, Teal.Darkened(0.4f), 4, true);
@@ -125,6 +184,9 @@ public partial class WorldView : Node2D
             DrawCircle(position, projectile.Radius, new Color("e3fff8"));
         }
         foreach (var burst in _bursts) DrawBurst(burst);
+        // Rogue.lvl's gas clouds are "dynamic last" with smart translucency: drawn see-through over ships and shots.
+        if (_levelArt is not null && _map is not null)
+            foreach (var index in _levelArt.Visible(VisibleWorldRect(), overShips: true)) _levelArt.Draw(this, index, _elapsedMilliseconds);
     }
 
     private void DrawStars(Vector2 player)
@@ -201,7 +263,7 @@ public partial class WorldView : Node2D
         var seed = unchecked((int)(position.X * 73 + position.Y * 97));
         if (_levelArt?.RockFor(radius, seed) is { } rock)
         {
-            _levelArt.DrawObjectCentred(this, rock, position, _time, (int)((uint)seed % 100));
+            _levelArt.DrawObjectCentred(this, rock, position, _elapsedMilliseconds, (int)((uint)seed % 100));
             return;
         }
         var points = new Vector2[13];
@@ -251,7 +313,7 @@ public partial class WorldView : Node2D
         if (isPlayer && InputState.Thrust != 0)
         {
             var direction = InputState.Thrust > 0 ? -1 : 1;
-            var flicker = 20 + 6 * Mathf.Sin(_time * 41);
+            var flicker = 20 + 6 * Mathf.Sin((float)(_elapsedMilliseconds / 1000 * 41));
             Vector2[] flame = [new(direction * 14, -5), new(direction * (14 + flicker), 0), new(direction * 14, 5)];
             DrawColoredPolygon(flame, new Color(Teal, 0.4f));
             DrawLine(new Vector2(direction * 15, 0), new Vector2(direction * (20 + flicker * 0.65f), 0), new Color("cefff6"), 3, true);
@@ -295,16 +357,100 @@ public partial class WorldView : Node2D
     /// <summary>Mineral piles: the item's original prize sprite when staged, else a small marker; the 80-pixel pickup distance (CFG ItemPickupDistance) would hide a whole clump.</summary>
     private void DrawMineral(string itemId, Vector2 position, float radius)
     {
-        if (_levelArt is not null && _levelArt.DrawMineral(this, itemId, position, _time)) return;
-        var pulse = 0.5f + 0.5f * Mathf.Sin(_time * 2);
+        if (_levelArt is not null && _levelArt.DrawMineral(this, itemId, position, _elapsedMilliseconds)) return;
+        var pulse = 0.5f + 0.5f * Mathf.Sin((float)(_elapsedMilliseconds / 1000 * 2));
         DrawCircle(position, 12, new Color(Amber, 0.07f + 0.05f * pulse));
         DrawArc(position, 7, 0, Mathf.Tau, 16, new Color(Amber, 0.7f), 1.5f, true);
         DrawRect(new Rect2(position - new Vector2(3, 3), new Vector2(6, 6)), new Color("ffe2b8"));
     }
 
+    /// <summary>NEW marker for a standing meteor shower (its original sprite, VEH 402 effects/gfx00203, is not staged yet).</summary>
+    private void DrawMeteorShower(Vector2 position)
+    {
+        var elapsedSeconds = _elapsedMilliseconds / 1000;
+        var pulse = 0.5f + 0.5f * (float)Math.Sin(elapsedSeconds * 5);
+        DrawCircle(position, 40, new Color(MeteorColor, 0.06f + 0.06f * pulse));
+        DrawArc(position, 28 + 6 * pulse, 0, Mathf.Tau, 32, new Color(MeteorColor, 0.7f), 2, true);
+        for (var i = 0; i < 6; i++)
+        {
+            var direction = Vector2.FromAngle((float)(i * Mathf.Tau / 6 + elapsedSeconds));
+            DrawLine(position + direction * 10, position + direction * 22, new Color(MeteorColor, 0.8f), 2, true);
+        }
+    }
+
+    /// <summary>
+    /// NEW marker for a station defense satellite (its original VEH 410 sprite is not staged yet): a hub with two solar panels and a
+    /// barrel pointing where it last aimed, yellow for the pilot's own team and red for an enemy one, with its hull as a bar.
+    /// </summary>
+    private void DrawSatellite(DefenseSatelliteState satellite, DefenseSatelliteDefinition definition)
+    {
+        var position = ToGodot(satellite.Position);
+        if (definition.VehicleId is SolarMoldId or MoldSporeId)
+        {
+            DrawMold(satellite, definition, position);
+            return;
+        }
+        var friendly = !satellite.HostileToAll && _world!.PlayerTeam is { } team && team == satellite.Team;
+        var color = satellite.HostileToAll ? NullStructure : friendly ? FriendlySatellite : EnemySatellite;
+        var radius = definition.Radius;
+        DrawCircle(position, radius, new Color(color, 0.06f));
+        DrawArc(position, radius, 0, Mathf.Tau, 32, new Color(color, 0.35f), 1, true);
+        var panel = new Vector2(radius * 0.42f, radius * 0.26f);
+        foreach (var side in new[] { -1f, 1f })
+        {
+            var centre = position + new Vector2(side * radius * 0.62f, 0);
+            DrawRect(new Rect2(centre - panel / 2, panel), new Color("2c4a6e"));
+            DrawRect(new Rect2(centre - panel / 2, panel), new Color(color, 0.7f), false, 1);
+        }
+        DrawLine(position + new Vector2(-radius * 0.42f, 0), position + new Vector2(radius * 0.42f, 0), new Color("8fa3b3"), 2);
+        var aim = Vector2.FromAngle(satellite.Heading);
+        DrawLine(position, position + aim * radius * 0.55f, new Color("c9d6df"), 3, true);
+        DrawCircle(position, radius * 0.22f, new Color("4d5c68"));
+        DrawCircle(position, radius * 0.1f, color);
+        DrawHullBar(satellite, position, radius, color);
+    }
+
+    /// <summary>NEW marker for the Solar Mold and its spores (their original SpaceMold sprites are not staged yet): a green growth with lobes.</summary>
+    private void DrawMold(DefenseSatelliteState mold, DefenseSatelliteDefinition definition, Vector2 position)
+    {
+        var radius = definition.Radius;
+        var lobes = definition.VehicleId == SolarMoldId ? 9 : 5;
+        DrawCircle(position, radius, new Color(MoldColor, 0.08f));
+        for (var i = 0; i < lobes; i++)
+        {
+            var sway = 0.06f * Mathf.Sin((float)(_elapsedMilliseconds / 1000) + i * 1.7f);
+            var lobe = position + Vector2.FromAngle(i * Mathf.Tau / lobes + mold.Heading) * radius * (0.62f + sway);
+            DrawCircle(lobe, radius * 0.32f, new Color(MoldColor.Darkened(0.45f), 0.9f));
+            DrawCircle(lobe, radius * 0.14f, new Color(MoldColor, 0.8f));
+        }
+        DrawCircle(position, radius * 0.5f, MoldColor.Darkened(0.6f));
+        DrawCircle(position, radius * 0.22f, MoldColor);
+        DrawHullBar(mold, position, radius, MoldColor);
+    }
+
+    private void DrawHullBar(DefenseSatelliteState satellite, Vector2 position, float radius, Color color)
+    {
+        var health = Mathf.Clamp(satellite.Hull / satellite.Kind.MaximumHull, 0, 1);
+        var bar = new Rect2(position + new Vector2(-radius * 0.6f, radius + 6), new Vector2(radius * 1.2f, 4));
+        DrawRect(bar, new Color(0, 0, 0, 0.5f));
+        DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * health, bar.Size.Y)), new Color(color, 0.85f));
+    }
+
+    /// <summary>NEW meteor drawing (its original creffects/Meteor sprite and MeteorTrail are not staged yet): a rock with a fading trail.</summary>
+    private void DrawMeteor(Vector2 position, Vector2 velocity, float radius)
+    {
+        var direction = velocity.Normalized();
+        var size = Mathf.Clamp(radius * 0.4f, 6, 18);
+        for (var i = 1; i <= 4; i++)
+            DrawCircle(position - direction * size * 1.3f * i, size * (1 - i * 0.18f), new Color(MeteorColor, 0.22f - i * 0.04f));
+        DrawCircle(position, size, new Color("6b5848"));
+        DrawCircle(position + new Vector2(-size * 0.3f, -size * 0.25f), size * 0.35f, new Color("8a7563"));
+        DrawArc(position, size, 0, Mathf.Tau, 20, new Color(MeteorColor, 0.9f), 1.5f, true);
+    }
+
     private void DrawPile(Vector2 position, float radius)
     {
-        var pulse = 0.5f + 0.5f * Mathf.Sin(_time * 3);
+        var pulse = 0.5f + 0.5f * Mathf.Sin((float)(_elapsedMilliseconds / 1000 * 3));
         DrawCircle(position, radius, new Color(Teal, 0.08f + 0.06f * pulse));
         DrawArc(position, radius, 0, Mathf.Tau, 24, new Color(Teal, 0.6f), 1.5f, true);
         DrawRect(new Rect2(position - new Vector2(4, 4), new Vector2(8, 8)), new Color("e3fff8"));

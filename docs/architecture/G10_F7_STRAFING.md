@@ -30,3 +30,5 @@ C6 `PlayerInput` and codec v1 carry thrust/turn/fire only; C7 `ShipPredictor` st
 -   [x] Client: Q/E, opposing keys, remapping, saved Q/E conflict priority, defaults, held-key release, persistence and HUD. `scripts/verify.ps1` exit 0: unit 1,240 passed/5 unrelated skips, integration 6 passed, Godot import and input/station/flight smoke passed. A final client-only build/smoke also passed after wrapping the HUD hint and checking menu bounds. `scripts/verify-reference-assets.ps1` passed 46/46. No GUI used.
 
 This local slice changes only F7/K3 implementation status. RT-F026/027/028 and G10 native parity remain unchecked until their broader acceptance passes. Independent review and merge remain pending.
+
+Update, December 24, 2026: clause 3 now holds in docks and trade zones as well, since main has terrain flight (F12): the terrain's own strafe force, then friction, then the cap. The replay version is 7, because main used 4 to 6 for mines, bombs and missiles.

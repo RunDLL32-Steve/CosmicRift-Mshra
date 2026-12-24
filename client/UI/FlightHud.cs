@@ -14,6 +14,10 @@ public partial class FlightHud : CanvasLayer
     public event Action? QuitRequested;
     public event Action? OriginalContentRequested;
     public event Action? ReloadProfileRequested;
+    /// <summary>The pause menu asks to change team (RT-F053): a team number, or -1 for the militia balance rule. The server decides.</summary>
+    public event Action<int>? JoinTeamRequested;
+    /// <summary>The Free Traders team number the menu button asks for; set by the client from the sector's team list, -1 hides the button.</summary>
+    public int FreeTradersTeam { get; set; } = -1;
     private Label _credits = null!;
     private Label _cargo = null!;
     private Label _profileStatus = null!;
@@ -124,6 +128,10 @@ public partial class FlightHud : CanvasLayer
     public void SetOriginalContentAvailable(bool available) =>
         _contentCaption.Text = available ? "ASP ART  /  PROVISIONAL FLIGHT RANGE" : "FIRST CONTACT  /  PROVISIONAL INTERCEPTOR";
 
+    /// <summary>The rounds left for a gun that needs ammunition; empty for one that only needs energy.</summary>
+    private static string AmmoText(WorldSimulation world, WeaponDefinition weapon) => weapon.Ammo is not { } ammo ? ""
+        : world.Cargo.Quantity(ammo.ItemId) is var left && left >= ammo.PerShot ? $" x{left}" : " (NO AMMO)";
+
     public void Update(WorldSimulation world, GameCatalog catalog)
     {
         var player = world.Player;
@@ -136,7 +144,12 @@ public partial class FlightHud : CanvasLayer
         _energy.MaxValue = Math.Max(1, catalog.Ship.Reactor.MaximumEnergy);
         _energy.Value = player.Energy;
         _speed.Text = $"{player.Velocity.Length():000.0}  u/s";
-        _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}  /  {world.Projectiles.Count} shots";
+        _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}{(world.PlayerInSafeZone ? "   SAFE ZONE" : "")}{(world.DockTimeLeftTicks is { } dockLeft ? $"   STILL {Math.Ceiling(dockLeft / (double)WorldSimulation.TickRate):0} s LEFT" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}{AmmoText(world, catalog.Weapon)}{(player.Bomb is { } bomb ? $" + {bomb.Name}" : "")}  /  {world.Projectiles.Count} shots"
+            + (player.Missile is { } missile ? $"\n{missile.Name}{AmmoText(world, missile)}  ({FlightInput.Display("flight_missile")})" : "")
+            + (world.PlayerMine is { } mine
+                ? $"\n{mine.Name} x{world.Cargo.Quantity(mine.ItemId)}  /  {world.LiveMines(mine)} of {mine.MaxLivePerPlayer} laid  ({FlightInput.Display(FlightInput.MineAction)})"
+                : "")
+            + (KitText.Length > 0 ? $"\n{KitText}" : "");
         var liveTargets = world.Targets.Count(target => !target.IsDestroyed);
         var respawnSeconds = world.TargetRespawnTick is { } respawnAt
             ? (int)Math.Ceiling((respawnAt - world.TickNumber) / (double)WorldSimulation.TickRate) : (int?)null;
@@ -145,13 +158,18 @@ public partial class FlightHud : CanvasLayer
             : respawnSeconds is { } seconds ? $"{catalog.Sector.Name}\nAll targets destroyed.\nNew targets in {seconds} s"
             : $"{catalog.Sector.Name}\nAll targets destroyed.\nPractice flight through the belt.";
         _status.Text = player.IsDestroyed ? $"SHIP DESTROYED  -  {FlightInput.Display("flight_reset")} to reset"
+            : world.PlayerIsSpectator ? "SPECTATOR MODE  /  choose a ship to enter"
             : _stationHint.Length > 0 ? _stationHint
+            : world.PlayerInSafeZone ? "SAFE ZONE  /  weapons offline, energy draining"
             : liveTargets == 0 && respawnSeconds is { } wait ? $"ALL TARGETS DESTROYED  /  new targets in {wait} s" : "";
         _status.Modulate = player.IsDestroyed ? new Color("f4b66b") : TextColor;
     }
 
     public string CreditsText => _credits.Text;
     public string CargoText => _cargo.Text;
+    /// <summary>The structure kit the build key would use, set by the client; empty when the hold has none.</summary>
+    public string KitText { get; set; } = "";
+    public string TelemetryText => _telemetry.Text;
     public string NoticeText => _notice.Text;
 
     /// <summary>Short flight notice under the cargo line (kill rewards, unsaved-cargo warnings); empty hides it.</summary>
@@ -210,8 +228,8 @@ public partial class FlightHud : CanvasLayer
         _menu.AddChild(shade);
         var box = Panel();
         box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        box.OffsetLeft = -290;
-        box.OffsetRight = 290;
+        box.OffsetLeft = -450;
+        box.OffsetRight = 450;
         box.OffsetTop = -350;
         box.OffsetBottom = 350;
         _menu.AddChild(box);
@@ -223,17 +241,22 @@ public partial class FlightHud : CanvasLayer
         _bindingHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _bindingHint.CustomMinimumSize = new Vector2(0, 32);
         column.AddChild(_bindingHint);
+        // Two bindings per line: one line each no longer fits a 720-pixel screen.
+        var bindings = new GridContainer { Columns = 2 };
+        bindings.AddThemeConstantOverride("h_separation", 28);
+        bindings.AddThemeConstantOverride("v_separation", 3);
+        column.AddChild(bindings);
         foreach (var binding in FlightInput.Bindings)
         {
-            var row = new HBoxContainer();
-            column.AddChild(row);
+            var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            bindings.AddChild(row);
             var label = Label(binding.Label, 16, TextColor);
             label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             row.AddChild(label);
             var button = Button(FlightInput.Display(binding.Action));
             button.SetMeta("binding_action", binding.Action);
             button.CustomMinimumSize = new Vector2(185, 25);
-            // Slimmer binding rows keep the whole menu on a 720-pixel screen now that the sector map has a row too.
+            // Slimmer binding rows keep the whole menu on a 720-pixel screen.
             foreach (var style in new[] { "normal", "hover", "pressed" })
                 if (button.GetThemeStylebox(style) is StyleBoxFlat flat) flat.ContentMarginTop = flat.ContentMarginBottom = 3;
             button.Pressed += () =>
@@ -265,6 +288,18 @@ public partial class FlightHud : CanvasLayer
         reset.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         reset.Pressed += () => ResetRequested?.Invoke();
         actions.AddChild(reset);
+        var teams = new HBoxContainer();
+        column.AddChild(teams);
+        var freeTraders = Button("JOIN FREE TRADERS");
+        freeTraders.Name = "JoinFreeTraders";
+        freeTraders.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        freeTraders.Pressed += () => { if (FreeTradersTeam >= 0) JoinTeamRequested?.Invoke(FreeTradersTeam); };
+        teams.AddChild(freeTraders);
+        var militia = Button("JOIN A STATION TEAM");
+        militia.Name = "JoinStationTeam";
+        militia.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        militia.Pressed += () => JoinTeamRequested?.Invoke(-1);
+        teams.AddChild(militia);
         _profileStatus = Label("", 12, Muted);
         _profileStatus.Name = "ProfileStatus";
         _profileStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -283,7 +318,7 @@ public partial class FlightHud : CanvasLayer
     {
         foreach (var binding in FlightInput.Bindings)
             if (_bindingButtons.TryGetValue(binding.Action, out var button)) button.Text = FlightInput.Display(binding.Action);
-        _controls.Text = $"{FlightInput.Display("flight_forward")} thrust   ·   {FlightInput.Display("flight_reverse")} reverse   ·   {FlightInput.Display("flight_left")} / {FlightInput.Display("flight_right")} turn   ·   {FlightInput.Display("flight_strafe_left")} / {FlightInput.Display("flight_strafe_right")} strafe   ·   {FlightInput.Display("flight_fire")} fire   ·   {FlightInput.Display("flight_reset")} reset   ·   {FlightInput.Display("station_dock")} dock   ·   {FlightInput.Display(FlightInput.MapAction)} map   ·   {FlightInput.Display("flight_pause")} controls";
+        _controls.Text = $"{FlightInput.Display("flight_forward")} thrust   ·   {FlightInput.Display("flight_reverse")} reverse   ·   {FlightInput.Display("flight_left")} / {FlightInput.Display("flight_right")} turn   ·   {FlightInput.Display("flight_strafe_left")} / {FlightInput.Display("flight_strafe_right")} strafe   ·   {FlightInput.Display("flight_fire")} fire   ·   {FlightInput.Display("flight_reset")} reset   ·   {FlightInput.Display("station_dock")} dock   ·   {FlightInput.Display(FlightInput.MapAction)} map   ·   {FlightInput.Display(FlightInput.HyperJumpAction)} hyper jump   ·   {FlightInput.Display(FlightInput.HyperRecallAction)} recall   ·   {FlightInput.Display("flight_pause")} controls";
     }
 
     private static ProgressBar Meter(VBoxContainer parent, string caption, Color color)

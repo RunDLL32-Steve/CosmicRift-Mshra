@@ -59,12 +59,12 @@ public sealed class ClientInputSmokeTest(
             RequireInput(FlightInput.Display("flight_forward") == "Q" && FlightInput.Display("flight_strafe_left") == ""
                 && FlightInput.Display("flight_reverse") == "E" && FlightInput.Display("flight_strafe_right") == "",
                 "Saved legacy Q/E bindings must win and leave the new strafe actions unbound.");
-            legacySettings.SetValue("controls", "flight_strafe_left", $"{(long)Key.Q},{(long)Key.Z}");
+            legacySettings.SetValue("controls", "flight_strafe_left", ((long)Key.Z).ToString());
             legacySettings.SetValue("controls", "flight_strafe_right", "");
             RequireInput(legacySettings.Save(settingsPath) == Error.Ok, "Explicit strafe fixture must save.");
             FlightInput.Initialize();
             RequireInput(FlightInput.Display("flight_strafe_left") == "Z" && FlightInput.Display("flight_strafe_right") == "",
-                "Reload must keep the nonconflicting saved strafe key and the explicitly unbound action.");
+                "Reload must keep the saved strafe key and the explicitly unbound action.");
             FlightInput.RestoreDefaults(save: false);
             SendKey(Key.W, true);
             await nextPhysicsFrame();
@@ -119,9 +119,16 @@ public sealed class ClientInputSmokeTest(
             RequireInput(!readPaused() && !hud.ControlsVisible, "Escape must resume and close controls.");
             var resumeTick = readWorld().TickNumber;
             var coastVelocity = readWorld().Player.Velocity;
+            var coastWorld = readWorld();
+            var coastFlight = coastWorld.Map is { } coastMap
+                ? coastWorld.Player.Definition.TerrainFlight(coastMap.TerrainAt(coastWorld.Player.Position)) : null;
             await nextPhysicsFrame();
             RequireInput(readWorld().TickNumber > resumeTick, "The world must resume advancing after pause.");
-            RequireInput(System.Numerics.Vector2.Distance(readWorld().Player.Velocity, coastVelocity) < 0.01f,
+            // The ship starts in the Cold Harbor SpaceDock, where the original dock friction (F12) slows a coasting ship by a fixed
+            // share every tick. Coasting must match that exactly: any phantom thrust, forward, reverse or sideways, shows up.
+            var keepPerTick = coastFlight is null ? 1f : WorldSimulation.TerrainSpeedRetainedPerTick(coastFlight);
+            var expectedCoast = coastVelocity * MathF.Pow(keepPerTick, readWorld().TickNumber - resumeTick);
+            RequireInput(System.Numerics.Vector2.Distance(readWorld().Player.Velocity, expectedCoast) < 0.01f,
                 "Resuming after key remapping must coast without phantom acceleration.");
             SendKey(Key.W, true);
             await nextPhysicsFrame();
@@ -204,6 +211,33 @@ public sealed class ClientInputSmokeTest(
             await nextPhysicsFrame();
             RequireInput(!sectorMap.Visible, "M must close the open map again.");
             GD.Print("INPUT SMOKE PASS: sector map opens on M over live flight, zooms in and out within limits, closes on M and Escape");
+            // Legacy controls.cfg migration (review R1-1): a saved forward=J / fire=K keeps J / K; the new hyperdrive actions never share them.
+            WriteLegacyControls(Key.J, Key.K);
+            FlightInput.Initialize();
+            RequireInput(FlightInput.Display("flight_forward") == "J" && FlightInput.Display("flight_fire") == "K", "Saved J / K bindings must load unchanged.");
+            RequireInput(FlightInput.Display(FlightInput.HyperJumpAction) == "" && FlightInput.Display(FlightInput.HyperRecallAction) == "",
+                "Hyper actions whose default keys are saved elsewhere must end unbound.");
+            SendKey(Key.J, true);
+            await nextPhysicsFrame();
+            RequireInput(FlightInput.Capture().Thrust == 1 && !Input.IsActionPressed(FlightInput.HyperJumpAction), "J must only thrust.");
+            SendKey(Key.J, false);
+            SendKey(Key.K, true);
+            await nextPhysicsFrame();
+            RequireInput(FlightInput.Capture().Fire && !Input.IsActionPressed(FlightInput.HyperRecallAction), "K must only fire.");
+            SendKey(Key.K, false);
+            await nextPhysicsFrame();
+            FlightInput.Initialize();
+            RequireInput(FlightInput.Display(FlightInput.HyperJumpAction) == "" && FlightInput.Display("flight_forward") == "J",
+                "An explicitly unbound hyper action must stay unbound on the next load.");
+            RequireInput(FlightInput.TryRebind(FlightInput.HyperJumpAction, Key.U) is null, "An unbound hyper action must be bindable to a free key.");
+            FlightInput.Initialize();
+            RequireInput(FlightInput.Display(FlightInput.HyperJumpAction) == "U" && FlightInput.Display(FlightInput.HyperRecallAction) == "",
+                "A new non-conflicting binding must persist.");
+            WriteLegacyControls(Key.Q, Key.Space);
+            FlightInput.Initialize();
+            RequireInput(FlightInput.Display(FlightInput.HyperJumpAction) == "J" && FlightInput.Display(FlightInput.HyperRecallAction) == "K",
+                "Without a conflict the new default hyper keys must apply.");
+            GD.Print("INPUT SMOKE PASS: legacy controls.cfg migration keeps saved J / K and unbinds conflicting hyper actions");
             passed = true;
         }
         catch (Exception exception)
@@ -212,7 +246,7 @@ public sealed class ClientInputSmokeTest(
         }
         finally
         {
-            foreach (var key in new[] { Key.W, Key.T, Key.Q, Key.E, Key.Z, Key.Up, Key.Escape, Key.R, Key.M, Key.Equal, Key.Minus, Key.Pageup }) SendKey(key, false);
+            foreach (var key in new[] { Key.W, Key.T, Key.E, Key.Z, Key.Q, Key.Up, Key.Escape, Key.R, Key.M, Key.Equal, Key.Minus, Key.Pageup, Key.J, Key.K }) SendKey(key, false);
             try
             {
                 if (originalSettings is not null)
@@ -238,6 +272,19 @@ public sealed class ClientInputSmokeTest(
         if (passed) GD.Print("CLIENT_INPUT_SMOKE_PASS: native key rebinding, cached action release, settings reload, defaults, pause/resume, reset and the sector map verified.");
         return passed;
     }
+    /// <summary>Writes a pre-RT-F054 controls.cfg: only the old actions, at their defaults except forward and fire.</summary>
+    private static void WriteLegacyControls(Key forward, Key fire)
+    {
+        var legacy = new ConfigFile();
+        foreach (var binding in FlightInput.Bindings.Where(b => b.Action is not (FlightInput.HyperJumpAction or FlightInput.HyperRecallAction or FlightInput.MapAction
+            or FlightInput.BuildAction or FlightInput.NextKitAction)))
+        {
+            var keys = binding.Action == "flight_forward" ? [forward] : binding.Action == "flight_fire" ? [fire] : binding.Defaults;
+            legacy.SetValue("controls", binding.Action, string.Join(',', keys.Select(key => ((long)key).ToString())));
+        }
+        if (legacy.Save("user://controls.cfg") != Error.Ok) throw new InvalidOperationException("Could not write the legacy controls fixture.");
+    }
+
     private static void Tap(Key key)
     {
         SendKey(key, true);

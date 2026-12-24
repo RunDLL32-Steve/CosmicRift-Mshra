@@ -13,6 +13,8 @@ public static class RpgFields
     public const int Name = 39;
     /// <summary>f[40]: category text such as "Ship Hull - Terran". Inferred like <see cref="Name"/> (pinned parser: Category follows Name).</summary>
     public const int Category = 40;
+    /// <summary>f[42]: what the ship is, such as "Terran Special Ops AeroSpace Fighter" (pinned parser: Description, after Logic f[41]).</summary>
+    public const int Description = 42;
 }
 
 /// <summary>Field indexes in a VEH/Rogue.veh v53 Car record. Each index is documented in docs/original-research/FIELD_INTERPRETATION.md or FEATURE_CATALOG.md, or is marked inferred (Weight f[7], Energy f[94..96]) from the pinned parser order and the documented Asp values.</summary>

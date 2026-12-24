@@ -29,13 +29,30 @@ public sealed class OriginalShipTests
         var write = Environment.GetEnvironmentVariable("RT_WRITE_DERIVED_SHIPS") == "1";
         var expected = Hulls.Hulls.Select(h => (OriginalShipBuilder.FileName(h), OriginalShipBuilder.ToJson(OriginalShipBuilder.Ship(h, Items))))
             .Append(("roster.json", OriginalShipBuilder.ToJson(OriginalShipBuilder.Roster(Hulls, Items)))).ToArray();
-        var weapons = OriginalWeaponBuilder.StartingWeapons(Hulls, Items)
-            .Select(w => (Path.Combine(WeaponsDir(), OriginalWeaponBuilder.FileName(w)), OriginalWeaponBuilder.ToJson(OriginalWeaponBuilder.Weapon(w))));
+        var weapons = OriginalWeaponBuilder.AllWeapons(Hulls, Items)
+            .Select(w => (Path.Combine(WeaponsDir(), OriginalWeaponBuilder.FileName(w)), OriginalWeaponBuilder.ToJson(OriginalWeaponBuilder.Definition(w, Hulls, Items))));
         foreach (var (file, json) in expected.Select(e => (Path.Combine(ShipsDir(), e.Item1), e.Item2)).Concat(weapons))
         {
             var path = file;
             if (write) File.WriteAllText(path, json);
             Assert.Equal(json, File.ReadAllText(path).ReplaceLineEndings("\n"));
+        }
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void EveryHullLeavesOneOriginalWreckageWhenDestroyed()
+    {
+        // RT-F043: VEH f[68] DropItemId = 2008 and f[69] DropQuantity = 1 on all twelve hulls; 2008 is ITM row 87 Wreckage,
+        // which the station's cargo catalog keys as "2008".
+        var station = StationDefinition.FromJson(File.ReadAllText(Path.Combine(Path.GetDirectoryName(ShipsDir())!, "stations", "trading_outpost.json")));
+        foreach (var hull in Hulls.Hulls)
+        {
+            var wreck = OriginalShipBuilder.Ship(hull, Items).Wreck;
+            Assert.NotNull(wreck);
+            Assert.Equal(("2008", 1), (wreck.ItemId, wreck.Quantity));
+            Assert.Contains("f[68] DropItemId=2008", wreck.Source);
+            Assert.Contains("row 87 'Wreckage'", wreck.Source);
+            Assert.Equal("Wreckage", station.Goods.Single(g => g.Id == wreck.ItemId).Name);
         }
     }
 
@@ -88,6 +105,19 @@ public sealed class OriginalShipTests
         Assert.Equal("2002", roster.StarterHullId); // the Asp, RPG row 1
         Assert.Equal(13, roster.Ships.Count);       // twelve originals plus the legacy Interceptor
         Assert.Contains(roster.Ships, s => s.HullId == OriginalShipBuilder.LegacyStarterHullId);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void ANewPilotChoosesFromTheTwelveOriginalHulls_FourPerRace()
+    {
+        // NWS 26-29 "the first thing he needs to do is select a ship"; CFG FirstTimeSkillSetup setexp=1 pays for one RPG hull row at price 1.
+        Assert.All(Hulls.Hulls, h => Assert.Equal("1", h.RpgRecord.Value(RpgFields.RecordType)));
+        var cfg = File.ReadAllLines(Path.Combine(OriginalAssets.Root!, OriginalCfg.Rogue.RelativePath));
+        Assert.Contains("FirstTimeSkillSetup=wipeskill,setexp=1", cfg.Select(l => l.Trim()));
+        var starting = OriginalShipBuilder.StartingShips(Hulls);
+        Assert.Equal(Hulls.Hulls.Select(OriginalShipBuilder.HullId), starting.Select(s => s.HullId));
+        Assert.Equal(new[] { ("Grazi", 4), ("Skithzar", 4), ("Terran", 4) }, starting.GroupBy(s => s.Race).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key));
+        Assert.Equal("Terran Special Ops AeroSpace Fighter", starting[0].Description);
     }
 
     [RequiresOriginalAssetsFact]

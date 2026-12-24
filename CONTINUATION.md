@@ -37,7 +37,7 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 
 ## Next
 
-G10 F7/K3 local strafe is implemented on `claim/g10-f7-strafing`: twelve original hulls derive terrain-0 force, Q/E are NEW conflict-safe remappable defaults, and replay v4 stores the analog axis. See the [dated evidence](docs/development-log/2026-11-04-g10-f7-strafing.md) and [design](docs/architecture/G10_F7_STRAFING.md). Independent review/merge and native comparison remain; RT-F026/027/028 and 397/22/375 stay open. F12 terrain flight is separate and should integrate the lateral impulse before its selected drag/clamp.
+G10 F7/K3 local strafe is in review as [PR 124](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/124), reworked on December 24, 2026 on top of PR 159: all twelve original hulls strafe in open space, docks and trade zones, Q/E are NEW rebindable defaults, and replay version 7 stores the axis. See the [dated evidence](docs/development-log/2026-11-04-g10-f7-strafing.md) and [design](docs/architecture/G10_F7_STRAFING.md). Network input and native comparison remain open; RT-F026/027/028 and 397/22/375 are unchanged.
 
 Selected-hull sprite correction: rendering regression is implemented and published as [PR 123](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/123); author sprint is SPRINT_VALID and final exact-head review/CI/merge gates remain pending. All twelve canonical vehicle IDs now select their own atlas, and legacy/unmapped hulls retain the geometric fallback. Resume with the [dated evidence](docs/development-log/2026-11-04-selected-hull-sprite.md) and [client item plan](client/plan.d/selected-hull-sprite.md); do not count this binding fix as original hull/pose parity or change 397/22/375.
 
@@ -48,6 +48,10 @@ G9 is CLAIMED / in progress on `claim/g9-dependency-checkpoint`; the [ledger](sc
 Queue M3 generic mining merged in [PR 60](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/60) at `1037592dc48991d61ccc8900374b1f371da58368` after independent exact-head review and successful Windows CI; see [local evidence](docs/development-log/2026-10-18-m3-mining.md). The generic slice is completed queue history; do not reclaim it. Original RT-F042 remains open. Next integration remains M8 client input/HUD and the original equipment/spawn/evaluator bindings after their dependencies are validated. Mining intent is not carried by the current Protocol codec; transport integration remains outside M3.
 
 Select an unclaimed item from [TASK_QUEUE.md](TASK_QUEUE.md), then read its separate brief under [docs/tasks](docs/tasks/README.md). Check live PR/branch claims before implementation. Generic queue work items already present in source are history, with their original-parity gaps retained.
+
+G5's raw weapon, ammo and child-entry audit is merged. Use its [evidence and remaining native questions](docs/tasks/g5.md) before proposing work on RT-F036/F037/F040.
+
+The G6 data reader is merged and supplies the full-size Godot map. The [G6 brief](docs/tasks/g6.md) distinguishes that completed dependency from remaining native delivery, coordinate, collision and display checks.
 
 The remaining fidelity gates include native Start/profile/entry and engine choice (RT-F380/F384), actual delivery/offline patch readiness (RT-F387/F393), unresolved original reference semantics (RT-F377–379/F386/F069), and original gameplay/persistence acceptance. Use the task briefs and [feature catalog](docs/original-research/FEATURE_CATALOG.md) for exact scope; all unfinished feature boxes stay open.
 

@@ -13,44 +13,64 @@ public static class FlightInput
         new("flight_reverse", "Reverse thrust", [Key.S, Key.Down]),
         new("flight_left", "Rotate left", [Key.A, Key.Left]),
         new("flight_right", "Rotate right", [Key.D, Key.Right]),
-        // NEW local defaults; the archived keys.txt names actions but does not identify physical keys.
+        // NEW local defaults; the archived keys.txt names the actions but not their physical keys.
         new("flight_strafe_left", "Strafe left", [Key.Q]),
         new("flight_strafe_right", "Strafe right", [Key.E]),
         new("flight_fire", "Primary weapon", [Key.Space]),
+        new("flight_bomb", "Fire bomb", [Key.B]), // NEW key: no original binding for the bomb slot is known
+        new("flight_missile", "Fire missile", [Key.N]), // NEW key, for the same reason
         // Original Shift+thrust "hyper thrust" (RT archived keys.txt names the action; Shift is the generic Infantry modifier).
         new("flight_hyper", "Boost (hold with thrust)", [Key.Shift]),
+        // Infantry's generic default lays a mine with Shift+Tab (MECHANICS H25); Tab alone lays one here too, as Shift is the boost.
+        new(MineAction, "Lay space mine", [Key.Tab]),
         new("flight_pause", "Pause / controls", [Key.Escape]),
         new("flight_reset", "Reset sector", [Key.R]),
         new("station_dock", "Dock at station", [Key.F]),
         new("original_content", "Original content viewer", [Key.F2]),
-        new(MapAction, "Sector map", [Key.M])
+        new(MapAction, "Sector map", [Key.M]),
+        // RT-F054 (NEW keys; the archived keys.txt names none): J / K were free. The server decides every jump.
+        new(HyperJumpAction, "Hyper Jump", [Key.J]),
+        new(HyperRecallAction, "Hyper Recall", [Key.K]),
+        // RT-F055: the original news file names Home for placing a Trading Post (NWS 108); End, to choose among several kits, is NEW.
+        new(BuildAction, "Build structure", [Key.Home]),
+        new(NextKitAction, "Next structure kit", [Key.End])
     ];
+    public const string HyperJumpAction = "hyper_jump";
+    public const string HyperRecallAction = "hyper_recall";
+    /// <summary>Uses the selected structure kit where the ship is.</summary>
+    public const string BuildAction = "build_structure";
+    public const string NextKitAction = "next_kit";
     /// <summary>Opens and closes the full-screen sector map (NEW).</summary>
     public const string MapAction = "sector_map";
+    public const string MineAction = "flight_mine";
     private const string SettingsPath = "user://controls.cfg";
 
+    /// <summary>
+    /// Restores the defaults, then the saved bindings. Actions the saved file already names keep their saved keys. Actions it does not
+    /// name (added after the file was written: RT-F054 Hyper Jump / Hyper Recall, the sector map; the same migration applies to the
+    /// strafe actions of PR #124) take only those default keys no other action uses, so an old forward=J or fire=K never shares a key with
+    /// a new action. A new action whose defaults are all taken ends unbound, and the migrated set is saved so an explicit unbound state
+    /// (an empty entry) is kept on every later load instead of getting its default back.
+    /// </summary>
     public static void Initialize()
     {
         RestoreDefaults(save: false);
         var settings = new ConfigFile();
         if (settings.Load(SettingsPath) != Error.Ok) return;
+        var migrated = new List<Binding>();
         foreach (var binding in Bindings)
         {
-            if (!settings.HasSectionKey("controls", binding.Action)) continue;
-            var keys = settings.GetValue("controls", binding.Action).AsString()
-                .Split(',').Select(text => long.TryParse(text, out var number) ? (Key)number : Key.None)
+            if (!settings.HasSectionKey("controls", binding.Action)) { migrated.Add(binding); continue; }
+            var text = settings.GetValue("controls", binding.Action).AsString();
+            var keys = text.Split(',').Select(part => long.TryParse(part, out var number) ? (Key)number : Key.None)
                 .Where(key => key != Key.None).ToArray();
-            SetKeys(binding.Action, keys);
+            if (keys.Length != 0 || text.Trim().Length == 0) SetKeys(binding.Action, keys);
         }
-        // Older saved files know nothing of strafe. A pre-existing custom Q/E binding wins;
-        // leave the new conflicting action unbound so the player can choose another key.
-        foreach (var action in new[] { "flight_strafe_left", "flight_strafe_right" })
-        {
-            var keys = InputMap.ActionGetEvents(action).OfType<InputEventKey>().Select(e => e.PhysicalKeycode).ToArray();
-            var available = keys.Where(key => !Bindings.Any(b => b.Action != action &&
-                InputMap.ActionGetEvents(b.Action).OfType<InputEventKey>().Any(e => e.PhysicalKeycode == key))).ToArray();
-            if (available.Length != keys.Length) SetKeys(action, available);
-        }
+        if (migrated.Count == 0) return;
+        foreach (var binding in migrated) SetKeys(binding.Action, []);
+        foreach (var binding in migrated)
+            SetKeys(binding.Action, binding.Defaults.Where(key => !IsBound(key)));
+        Save();
     }
 
     public static ShipInput Capture() => new(
@@ -58,6 +78,9 @@ public static class FlightInput
         Input.GetAxis("flight_left", "flight_right"),
         Input.IsActionPressed("flight_fire"),
         Hyper: Input.IsActionPressed("flight_hyper"),
+        LayMine: Input.IsActionPressed(MineAction),
+        Bomb: Input.IsActionPressed("flight_bomb"),
+        Missile: Input.IsActionPressed("flight_missile"),
         Strafe: Input.GetAxis("flight_strafe_left", "flight_strafe_right"));
 
     /// <summary>True when <paramref name="key"/> is bound to any action in <see cref="Bindings"/>.</summary>

@@ -34,6 +34,16 @@ public sealed class GameCatalog
     /// <summary>Reads a ship definition alone (for example to find the weapon it starts with); validated when a catalog is built.</summary>
     public static ShipDefinition ShipFromJson(string json) => Deserialize<ShipDefinition>(json);
 
+    /// <summary>Reads a weapon definition alone (for example a gun the ship can be refitted with); validated when a catalog is built.</summary>
+    public static WeaponDefinition WeaponFromJson(string json) => Deserialize<WeaponDefinition>(json);
+
+    /// <summary>The same ship and sector with another gun fitted.</summary>
+    public GameCatalog WithWeapon(WeaponDefinition weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        return new GameCatalog(Ship with { WeaponId = weapon.Id }, weapon, Sector);
+    }
+
     private static T Deserialize<T>(string json) =>
         JsonSerializer.Deserialize<T>(json, JsonOptions) ?? throw new JsonException($"Empty {typeof(T).Name} definition.");
 
@@ -62,21 +72,52 @@ public sealed class GameCatalog
             throw new ArgumentException("Asteroid restitution must be between zero and one.");
         Positive(Ship.Defense.MaximumHull, "hull");
         Nonnegative(Ship.Defense.MaximumShield, "shield");
+        ValidateArmor(Ship.Defense.Armor);
         Nonnegative(Ship.Reactor.MaximumEnergy, "energy");
         Nonnegative(Ship.Reactor.EnergyRegenerationPerSecond, "energy regeneration");
         if (Ship.Defense.EnergyShield && Ship.Defense.MaximumShield != 0)
             throw new ArgumentException("A ship whose energy is its shield has no separate shield pool (maximum shield must be 0).");
         if (Ship.WeaponId is { } weaponId && !string.Equals(weaponId, Weapon.Id, StringComparison.Ordinal))
             throw new ArgumentException($"Ship '{Ship.Id}' starts with weapon '{weaponId}', not '{Weapon.Id}'.");
-        if (Ship.Hyper is { } hyper)
+        if (Ship.Wreck is { } wreck)
         {
-            Nonnegative(hyper.ForwardThrust, "hyper forward thrust");
-            Nonnegative(hyper.ReverseThrust, "hyper reverse thrust");
-            Positive(hyper.MaximumSpeed, "hyper maximum speed");
-            Nonnegative(hyper.EnergyPerSecond, "hyper energy per second");
-            FiniteDerived(hyper.ForwardThrust / Ship.Physics.Mass, "hyper forward acceleration");
-            FiniteDerived(hyper.ReverseThrust / Ship.Physics.Mass, "hyper reverse acceleration");
-            FiniteSquared(hyper.MaximumSpeed, "hyper maximum speed");
+            if (string.IsNullOrWhiteSpace(wreck.ItemId)) throw new ArgumentException($"Ship '{Ship.Id}' drops a wreck with no item id.");
+            if (wreck.Quantity <= 0) throw new ArgumentException($"Ship '{Ship.Id}' drops a wreck quantity of {wreck.Quantity}; it must be positive.");
+        }
+        if (Ship.Hyper is { } hyper) ValidateHyper(hyper, Ship.Physics.Mass, "hyper");
+        if (Ship.Terrains is { } terrains)
+        {
+            var seen = new HashSet<int>();
+            foreach (var flight in terrains)
+            {
+                ArgumentNullException.ThrowIfNull(flight);
+                ArgumentNullException.ThrowIfNull(flight.Physics);
+                if (flight.Terrain is < 1 or > 15) throw new ArgumentException("A terrain flight entry needs a terrain number from 1 to 15.");
+                if (!seen.Add(flight.Terrain)) throw new ArgumentException($"Terrain {flight.Terrain} has more than one flight entry.");
+                var name = $"terrain {flight.Terrain}";
+                if (flight.Physics.Mass != Ship.Physics.Mass) throw new ArgumentException($"The {name} flight must keep the hull's mass.");
+                Nonnegative(flight.Physics.ForwardThrust, name + " forward thrust");
+                Nonnegative(flight.Physics.ReverseThrust, name + " reverse thrust");
+                Nonnegative(flight.Physics.StrafeThrust, name + " strafe thrust");
+                Nonnegative(flight.Physics.RotationSpeed, name + " rotation speed");
+                Positive(flight.Physics.MaximumSpeed, name + " maximum speed");
+                if (flight.Physics.MaximumSpeed > Ship.Physics.MaximumSpeed)
+                    throw new ArgumentException($"The {name} top speed must not exceed the hull's open-space top speed.");
+                if (!(flight.Physics.AsteroidRestitution is >= 0 and <= 1))
+                    throw new ArgumentException($"The {name} restitution must be between zero and one.");
+                // Bounded well below a whole tick's worth of speed (0.1 per 10 ms is raw RollFriction 320; Rogue uses 30 and 45).
+                if (!(flight.FrictionPerTenMilliseconds >= 0 && flight.FrictionPerTenMilliseconds * 10 < 1))
+                    throw new ArgumentException($"The {name} friction must be at least 0 and below 0.1 per 10 ms.");
+                FiniteDerived(flight.Physics.ForwardThrust / flight.Physics.Mass, name + " forward acceleration");
+                FiniteDerived(flight.Physics.ReverseThrust / flight.Physics.Mass, name + " reverse acceleration");
+                FiniteDerived(flight.Physics.StrafeThrust / flight.Physics.Mass, name + " strafe acceleration");
+                if (flight.Hyper is { } terrainHyper)
+                {
+                    ValidateHyper(terrainHyper, Ship.Physics.Mass, name + " hyper");
+                    if (terrainHyper.MaximumSpeed > MathF.Max(Ship.Physics.MaximumSpeed, Ship.Hyper?.MaximumSpeed ?? 0))
+                        throw new ArgumentException($"The {name} hyper top speed must not exceed the hull's open-space speeds.");
+                }
+            }
         }
         Positive(Weapon.MuzzleVelocity, "muzzle velocity");
         Positive(Weapon.ProjectileRadius, "projectile radius");
@@ -85,6 +126,23 @@ public sealed class GameCatalog
         Positive(Weapon.CooldownSeconds, "cooldown");
         Nonnegative(Weapon.EnergyCost, "energy cost");
         Positive(Weapon.LifetimeSeconds, "projectile lifetime");
+        if (Weapon.InheritedVelocityShare is { } share && !(share is >= 0 and <= 1))
+            throw new ArgumentException("The inherited velocity share must be from 0 to 1.");
+        if (Weapon.Ammo is { } ammo)
+        {
+            RequireId(ammo.ItemId, "ammunition item");
+            if (ammo.PerShot < 1) throw new ArgumentException($"Weapon '{Weapon.Id}' must use at least one unit of ammunition per shot.");
+        }
+        if (Weapon.Blast is { } blast)
+        {
+            Nonnegative(blast.HullRadius, "blast hull radius");
+            Nonnegative(blast.HullOuter, "blast outer hull damage");
+            Nonnegative(blast.DrainRadius, "blast drain radius");
+            Nonnegative(blast.DrainOuter, "blast outer drain");
+            Positive(blast.Reach, "blast radius");
+            if (blast.DrainRadius > 0 && Weapon.ShieldDrain is null)
+                throw new ArgumentException($"Weapon '{Weapon.Id}' has a blast drain radius but no shield drain.");
+        }
         // Finite individual JSON values can still overflow the arithmetic used by simulation.
         FiniteDerived(Ship.Physics.ForwardThrust / Ship.Physics.Mass, "forward acceleration");
         FiniteDerived(Ship.Physics.ReverseThrust / Ship.Physics.Mass, "reverse acceleration");
@@ -104,6 +162,7 @@ public sealed class GameCatalog
             if (!identifiers.Add(target.Id))
                 throw new ArgumentException($"Duplicate entity ID: {target.Id}.");
             Positive(target.Radius, "target radius");
+            ValidateArmor(target.Armor);
             FiniteSquared(target.Radius + Weapon.ProjectileRadius, "projectile/target collision radius");
             Positive(target.Hull, "target hull");
             Nonnegative(target.Shield, "target shield");
@@ -130,10 +189,33 @@ public sealed class GameCatalog
             throw new ArgumentException($"The {kind} definition requires an ID.");
     }
 
+    private static void ValidateHyper(ShipHyper hyper, float mass, string name)
+    {
+        Nonnegative(hyper.ForwardThrust, name + " forward thrust");
+        Nonnegative(hyper.ReverseThrust, name + " reverse thrust");
+        Positive(hyper.MaximumSpeed, name + " maximum speed");
+        Nonnegative(hyper.EnergyPerSecond, name + " energy per second");
+        FiniteDerived(hyper.ForwardThrust / mass, name + " forward acceleration");
+        FiniteDerived(hyper.ReverseThrust / mass, name + " reverse acceleration");
+        FiniteSquared(hyper.MaximumSpeed, name + " maximum speed");
+    }
+
     private static void Positive(float value, string name)
     {
         if (!float.IsFinite(value) || value <= 0)
             throw new ArgumentException($"{name} must be finite and positive.");
+    }
+
+    private static void ValidateArmor(ShipArmor? armor)
+    {
+        if (armor is null) return;
+        foreach (var type in Enum.GetValues<DamageType>())
+        {
+            var protection = armor.For(type);
+            Nonnegative(protection.Ignore, $"{type} armour ignore");
+            Nonnegative(protection.Reduction, $"{type} armour reduction");
+            if (protection.Reduction > 1) throw new ArgumentException($"{type} armour reduction must be between zero and one.");
+        }
     }
 
     private static void Nonnegative(float value, string name)

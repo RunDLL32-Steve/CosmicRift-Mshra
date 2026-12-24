@@ -66,6 +66,19 @@ public static class WorldStateHasher
             hash = Add(hash, pile.Position.Y);
             hash = Add(hash, pile.Radius);
         }
+        // Space mines (RT-F038) are hashed only once one has been laid or restored, so digests of runs without mines are unchanged.
+        if (world.MinesLaid > 0 || world.Mines.Count > 0)
+        {
+            hash = Add(hash, world.MinesLaid);
+            hash = Add(hash, world.Detonations.Count);
+            foreach (var mine in world.Mines)
+            {
+                hash = Add(hash, mine.Id);
+                hash = Add(hash, mine.Position.X);
+                hash = Add(hash, mine.Position.Y);
+                hash = Add(hash, mine.AgeTicks);
+            }
+        }
         // Mineral spawns (queue M7) are hashed only when configured, so digests of worlds without them are unchanged.
         if (world.MineralSpawns.Count > 0)
         {
@@ -76,6 +89,11 @@ public static class WorldStateHasher
                 hash = Add(hash, placed);
             }
             hash = Add(hash, world.Pickups.Count);
+        }
+        foreach (var (item, quantity) in world.UnrecordedAmmo) // empty unless a gun that needs ammunition fired in the last second
+        {
+            hash = Add(hash, item);
+            hash = Add(hash, quantity);
         }
         return hash;
     }
@@ -92,6 +110,8 @@ public static class WorldStateHasher
         hash = Add(hash, ship.Shield);
         hash = Add(hash, ship.Energy);
         hash = Add(hash, ship.NextFireTick);
+        if (ship.NextBombTick != 0) hash = Add(hash, ship.NextBombTick); // digests of worlds without bombs are unchanged
+        if (ship.NextMissileTick != 0) hash = Add(Add(hash, "missile"), ship.NextMissileTick); // named, so it never reads as a bomb delay
         hash = Add(hash, ship.LastDamagedByShipId);
         hash = Add(hash, ship.DestroyedByShipId);
         return Add(hash, ship.LastDamageWeaponId);

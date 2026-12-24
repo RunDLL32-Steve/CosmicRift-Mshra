@@ -7,7 +7,11 @@ public sealed class ShipState
 {
     public string Id { get; }
     public ShipDefinition Definition { get; internal set; }
-    public WeaponDefinition Weapon { get; }
+    public WeaponDefinition Weapon { get; internal set; }
+    /// <summary>The bomb projector in the ship's bomb slot; null when it carries none.</summary>
+    public WeaponDefinition? Bomb { get; internal set; }
+    /// <summary>The launcher in the ship's missile slot; null when it carries none.</summary>
+    public WeaponDefinition? Missile { get; internal set; }
     public Vector2 Position { get; internal set; }
     public Vector2 Velocity { get; internal set; }
     public float Heading { get; internal set; }
@@ -27,6 +31,10 @@ public sealed class ShipState
     public string? DestroyedByShipId { get; internal set; }
     public string? LastDamageWeaponId { get; internal set; }
     internal long NextFireTick { get; set; }
+    /// <summary>The bomb projector waits out its own delay, apart from the gun's.</summary>
+    internal long NextBombTick { get; set; }
+    /// <summary>The missile launcher waits out its own delay too.</summary>
+    internal long NextMissileTick { get; set; }
 
     /// <summary>Back to full hull, shield and energy with no damage history (target group respawn).</summary>
     internal void Revive(Vector2 position, float heading)
@@ -85,20 +93,26 @@ public sealed class ProjectileState
     public float Damage { get; }
     /// <summary>The weapon's shield drain per hit; null for a weapon under the NEW point-for-point absorption rule.</summary>
     public float? ShieldDrain { get; }
+    /// <summary>The weapon's hull damage type, which the target's armour protects against; null for an untyped weapon.</summary>
+    public DamageType? DamageType { get; }
+    /// <summary>The blast that reaches other ships where the shot hits; null for a shot that only hurts the ship it strikes.</summary>
+    public WeaponBlast? Blast { get; }
     public int AgeTicks { get; internal set; }
     public int LifetimeTicks { get; }
 
-    internal ProjectileState(long id, ShipState owner, Vector2 position, Vector2 velocity)
+    internal ProjectileState(long id, string ownerId, WeaponDefinition weapon, Vector2 position, Vector2 velocity)
     {
         Id = id;
-        OwnerShipId = owner.Id;
-        WeaponId = owner.Weapon.Id;
+        OwnerShipId = ownerId;
+        WeaponId = weapon.Id;
         Position = position;
         Velocity = velocity;
-        Radius = owner.Weapon.ProjectileRadius;
-        Damage = owner.Weapon.Damage;
-        ShieldDrain = owner.Weapon.ShieldDrain;
-        LifetimeTicks = Math.Max(1, (int)MathF.Ceiling(owner.Weapon.LifetimeSeconds * WorldSimulation.TickRate));
+        Radius = weapon.ProjectileRadius;
+        Damage = weapon.Damage;
+        ShieldDrain = weapon.ShieldDrain;
+        DamageType = weapon.DamageType;
+        Blast = weapon.Blast;
+        LifetimeTicks = Math.Max(1, (int)MathF.Ceiling(weapon.LifetimeSeconds * WorldSimulation.TickRate));
     }
 }
 
@@ -112,6 +126,13 @@ public sealed class CollectibleState
     public float Radius { get; }
     /// <summary>Mineral clock tick at which an unpicked drop vanishes; null for a pile that never expires.</summary>
     public long? ExpiresAt { get; internal set; }
+    /// <summary>
+    /// The pilot whose destroyed hull left this pile (RT-F043); that pilot's ship never collects it, anyone else's can. Null for
+    /// every other pile.
+    /// </summary>
+    public string? DroppedBy { get; internal init; }
+    /// <summary>The origin (computer) the dying pilot played from; no pilot from it collects this wreck. Null for every other pile.</summary>
+    public string? DroppedFrom { get; internal init; }
 
     internal CollectibleState(CollectibleSpawn spawn)
     {

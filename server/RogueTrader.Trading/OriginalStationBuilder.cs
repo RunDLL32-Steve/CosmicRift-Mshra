@@ -28,31 +28,32 @@ public static class OriginalStationBuilder
     private const float DockRadius = 150;
     /// <summary>CFG [Event] FirstTimeInvSetup runs setcash=0; RPG f[38]=3499 (upstream name CashAdjustment) is the unproven alternative.</summary>
     private const long StartingWallet = 0;
-    /// <summary>Repair rows have raw buy 0 (no dock cost); price = 10 credits per raw amount point.</summary>
-    private const long RepairPricePerPoint = 10;
+    /// <summary>Steve's Full Repair price (Nov 4 2026); the original Repair Dock (VEH id 407) does not sell a Full Repair.</summary>
+    private const long FullRepairPrice = 500;
     /// <summary>The original repair that fills the hull (ITM id 43, raw amount 50 = every original hull's points).</summary>
     private const string FullRepairName = "Full Repair";
-    /// <summary>Raw modifier f[42..44] read as thousandths of forward thrust / maximum speed / rotation speed.</summary>
-    private const float ModifierScale = 1000f;
-    /// <summary>Armor protection grades are undecoded; hull bonus = raw buy price / 200 hull points.</summary>
-    private const float ArmorPricePerHullPoint = 200f;
+    /// <summary>NEW unit reading: a utility item's f[42..45] flight fields are per mille of the hull's own value.</summary>
+    private const float PerMille = 1000f;
 
     private static readonly string[] NewValueNotes =
     [
-        "Position: the main station is the Cold Harbor SpaceDock (LIO row 11, map 1936, 1696), whose terrain 10 is the original store zone; it sells upgrades and hulls and holds the hangar. Every other team's home store stands at the open store-zone (terrain 10) point nearest the centre of its LIO station-area row. Dock radius 150 map pixels everywhere.",
+        "Position: the main station is the Cold Harbor SpaceDock (LIO row 11, map 1936, 1696), whose terrain 10 is the original store zone; it sells upgrades and hulls and holds the hangar. Every other team's home store stands at the open store-zone (terrain 10) point nearest the centre of its LIO station-area row. Dock radius 150 map pixels at the stores; the refineries, Trading Posts and Repair Docks use the original CFG ComputerProduceRadius 250.",
         "Services (Steve, November 4, 2026): goods and the Trading Outpost recipes trade only at the Trading Posts (LIO type 5 rows placing actor -404, VEH 404 Trading Outpost, terrain 15), and repairs are sold only at the Repair Docks (actor -407, VEH 407 Repair Dock, terrain 9). Upgrades and hulls sell at every team's home store (NEW: whether the original restricted a store to its team is unknown).",
         "Starting wallet 0 (follows CFG FirstTimeInvSetup setcash=0; RPG f[38]=3499 unproven alternative).",
-        "Trading Outpost pays the credit item's raw f[31] value per input unit; recipe quantities and f+4 undecoded.",
-        "Repair raw f[33] amount read as hull points; price 10 credits per point (original buy is 0). Full Repair (500 credits, Steve's price) restores the whole hull.",
-        "Upgrade effects: raw f[42..44] as thousandths of forward thrust / maximum speed / rotation; maneuver thrusters +5/10/15% rotation, capacitors +25/50/75% maximum energy, chargers and Moltor core +25/50/75% regeneration by tier; armor adds buy/200 hull points; HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active.",
+        "Trading Posts (RT-F045): every recipe value is original (VEH id 404 ComputerProduct blocks read with the emulator's ArenaComputer rules: every unit held is handed in, one credit item per unit, free; Trade Tellerium and Trade Krandazite take Time 150 x 10 ms = 1.5 s, Wreckage and Alloy are instant; each credit item pays its ITM f[31] Cash, applied by Player.applyMultiItem), and the posts are used within CFG [Vehicle] ComputerProduceRadius=250. NEW, as at the refineries: the order is committed in one transaction when its time ends, and 'one timed order at a time' (ComputerProduceInParallel=0) is kept per pilot across the refineries and Trading Posts.",
+        "Repair Docks (RT-F047): the services are the original VEH id 407 product blocks read with the emulator's ArenaComputer rules: 'Repair 5 Hull Points' (MultiItem 39 Minor Repair, f[33] Health 5) for Cost 10, 'Repair 10 Hull Points' (MultiItem 40 Major Repair, Health 10) for Cost 20, and 'Remove Armor' (UpgradeItem 41, which swaps the first armour held for the empty ArmorRemoveHack 42, emulator Player.applyUpgradeItem) for Cost 100, each taking Time 150 x 10 ms = 1.5 s, within CFG [Vehicle] ComputerProduceRadius=250. NEW: Health is read as hull points; Full Repair (ITM 43, 500 credits, Steve's price, instant) restores the whole hull although the original dock does not sell it; a hull repair at full hull and Remove Armor with no armour are refused and never charged; as at the refineries, the order is committed when its time ends and one timed order runs at a time per pilot.",
+        "Upgrade effects (RT-F048/RT-F032): every type 13 item is read with the emulator's UtilityItem layout, whose field names match each pinned description: f[42] Vehicle Top Speed, f[43] Vehicle Hyper Top Speed (the Shift boost), f[44] Vehicle Thrust (forward, reverse and boost thrust), f[45] Vehicle Rotate, f[33] Extra Capacity (energy) and f[34] Recharge Rate. NEW units, because the emulator never applies these fields: f[42..45] are per mille of the hull's value (SuperBoosters +8% top speed and +10% boost top speed, Turbo Maneuver Thrusters +5% rotation, Duraplas Armor -7.5%/-7.5%/-2%), and f[33]/f[34] add to the hull's own energy units (Turbo Capacitor +150 of 1700 energy, Turbocharger +10 of 105 per second, HyperBoosters -3.5 per second). Armour protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille). HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active (CFG LimitN=1).",
+        "Weapons: guns, bomb projectors and missile launchers are sold at every home store for their raw price f[8]. In each slot the highest-priced one the pilot bought and the flown hull can carry is fitted; the gun a hull comes with is used when no bought one can be. Weapons are kept when the ship is destroyed and sell back for their raw f[15]. A weapon that needs ammunition is passed over while the pilot carries none. Weapons that bounce off walls, split or stop a ship's systems are not sold yet.",
+        "Ammunition: sold at every home store for its raw f[8] and bought back for its raw f[15]; a hold carries at most the magnitude of the negative f[13] maxAllowed (the emulator's Player.inventoryModify); rounds are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026), although NWS row 338 has a destroyed ship drop part of its ammunition.",
         "Collectible piles: placement (offsets from the station) and quantities.",
-        "Refinery: placed at LIO row 13 'RefineryA' (actor -400, LIO 10752, 624; map 10704, 576 after the LVL offset); the second refinery (row 14) is not placed yet; dock radius 150 map pixels; each recipe turns one input unit into one output unit for free (RT-F044 quantities, costs and f+4 undecoded).",
+        "Refinery (RT-F044): both original refineries stand where LIO type 5 rows 13 'RefineryA' and 14 'RefineryB' place actor -400, and every recipe value is original (VEH id 400 ComputerProduct blocks, CFG [Vehicle] ComputerProduceRadius=250 and ComputerProduceInParallel=0, read with the emulator's ArenaComputer rules). NEW: the order is committed in one transaction when the refining time ends (the emulator takes the ore when the order is placed), so a lost order never loses or duplicates cargo; and 'one timed order at a time' is kept per pilot, because the emulator's single production line belongs to the whole arena.",
     ];
 
     public const string RefineryId = "refinery";
     /// <summary>Actor id that LIO type 5 rows 13 and 14 place (VEH id 400 is the Refinery).</summary>
     public const int RefineryActor = -OriginalRefinery.VehicleId;
-    private const float RefineryDockRadius = 150;
+    /// <summary>CFG [Vehicle] key: how close a pilot must be to use a computer vehicle such as the refinery (emulator handlePlayerProduce).</summary>
+    public const string ComputerProduceRadiusKey = "ComputerProduceRadius";
 
     public const int TradingPostActor = -OriginalTradingPost.VehicleId;
     /// <summary>VEH id 407 is the Repair Dock; LIO type 5 rows place it as actor -407.</summary>
@@ -75,9 +76,16 @@ public static class OriginalStationBuilder
         var items = OriginalItemCatalog.Load(assetsRoot);
         var veh = RawRecordReader.Parse(AssetIntegrity.ReadVerified(assetsRoot, PinnedAssets.Veh), PinnedAssets.Veh.RelativePath);
         var lio = RawRecordReader.Parse(AssetIntegrity.ReadVerified(assetsRoot, OriginalSafeZones.LioRogue), OriginalSafeZones.LioRogue.RelativePath);
+        var hulls = OriginalHullCatalog.Load(assetsRoot);
         var home = teams.FirstOrDefault(t => t.Index == OriginalMapBuilder.PilotTeam)?.Name;
-        return Build(items, OriginalTradingPost.FromRecords(veh, items), home ?? StationName(veh), Refinery(veh, lio, items),
-            OriginalShipBuilder.StationShips(OriginalHullCatalog.Load(assetsRoot), items), Outposts(veh, lio, map, teams));
+        var produceRadius = OriginalCfg.LoadRogue(assetsRoot).Section("Vehicle").Int(ComputerProduceRadiusKey);
+        var (refinery, moreRefineries) = Refineries(veh, lio, items, map, produceRadius);
+        var recipes = OriginalTradingPost.FromRecords(veh, items);
+        var repairDock = OriginalRepairDock.FromRecords(veh, items);
+        return Build(items, recipes, home ?? StationName(veh), refinery, repairDock,
+            OriginalShipBuilder.StationShips(hulls, items), [.. moreRefineries, .. Outposts(veh, lio, map, teams, produceRadius)],
+            OriginalWeaponBuilder.StationWeapons(hulls, items), OriginalMineBuilder.StoreMines(hulls, items),
+            OriginalStructureBuilder.Build(assetsRoot, items, Trades(recipes), refinery.Recipes, Repairs(repairDock), produceRadius));
     }
 
     /// <summary>
@@ -85,13 +93,15 @@ public static class OriginalStationBuilder
     /// home store of every team after the first, at the open point nearest the centre of the LIO station-area row (type 8) whose
     /// name, without spaces, starts with the team's name.
     /// </summary>
-    private static IReadOnlyList<ServiceSite> Outposts(IReadOnlyList<RawRecord> veh, IReadOnlyList<RawRecord> lio, SectorMap map, IReadOnlyList<TeamDefinition> teams)
+    /// <param name="produceRadius">CFG [Vehicle] ComputerProduceRadius: how close a pilot must be to use a Trading Post (a computer vehicle).</param>
+    private static IReadOnlyList<ServiceSite> Outposts(IReadOnlyList<RawRecord> veh, IReadOnlyList<RawRecord> lio, SectorMap map, IReadOnlyList<TeamDefinition> teams,
+        float produceRadius)
     {
         var sites = new List<ServiceSite>();
-        foreach (var (actor, service, vehicle, prefix) in new[]
+        foreach (var (actor, service, vehicle, prefix, radius) in new[]
                  {
-                     (TradingPostActor, SiteServices.Trade, OriginalTradingPost.VehicleId, "trading_post"),
-                     (RepairDockActor, SiteServices.Repair, RepairDockVehicleId, "repair_dock"),
+                     (TradingPostActor, SiteServices.Trade, OriginalTradingPost.VehicleId, "trading_post", produceRadius),
+                     (RepairDockActor, SiteServices.Repair, RepairDockVehicleId, "repair_dock", produceRadius),
                  })
         {
             var name = VehName(veh, vehicle);
@@ -100,11 +110,11 @@ public static class OriginalStationBuilder
                 var letter = row.Value(3).Trim('"')[^1..].ToUpperInvariant();
                 var at = new Vector2(OriginalMapBuilder.World(row.Int(4).Value), OriginalMapBuilder.World(row.Int(5).Value));
                 if (map.IsBlocked(at)) throw new OriginalDataException($"LIO row {row.RowNumber} {name} stands on a blocked tile.");
-                sites.Add(new ServiceSite($"{prefix}_{letter.ToLowerInvariant()}", $"{name} {letter}", service, at.X, at.Y, DockRadius) { LioRow = row.RowNumber });
+                sites.Add(new ServiceSite($"{prefix}_{letter.ToLowerInvariant()}", $"{name} {letter}", service, at.X, at.Y, radius) { LioRow = row.RowNumber });
             }
         }
         static string Squash(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
-        foreach (var team in teams.Where(t => t.Index != OriginalMapBuilder.PilotTeam))
+        foreach (var team in teams.Where(t => t.HasHomeStation && t.Index != OriginalMapBuilder.PilotTeam))
         {
             var area = lio.FirstOrDefault(r => r.FieldCount > 7 && r.Value(0) == AreaType.ToString(CultureInfo.InvariantCulture)
                 && Squash(r.Value(3).Trim('"')).StartsWith(Squash(team.Name), StringComparison.Ordinal))
@@ -123,53 +133,87 @@ public static class OriginalStationBuilder
         return row.Value(3).Trim('"');
     }
 
-    /// <summary>The refinery: name and recipes from VEH id 400, position from the first LIO type 5 row that places actor -400.</summary>
-    private static RefineryDefinition Refinery(IReadOnlyList<RawRecord> veh, IReadOnlyList<RawRecord> lio, OriginalItemCatalog items)
+    /// <summary>
+    /// The refineries: name and recipes from VEH id 400, one per LIO type 5 row that places actor -400, in LIO order and named
+    /// after the letter ending the LIO name. The first keeps the station id <see cref="RefineryId"/> (saved ledgers name it); the
+    /// others are refine outposts. Each is usable within the CFG ComputerProduceRadius.
+    /// </summary>
+    private static (RefineryDefinition First, IReadOnlyList<ServiceSite> More) Refineries(IReadOnlyList<RawRecord> veh, IReadOnlyList<RawRecord> lio,
+        OriginalItemCatalog items, SectorMap map, float radius)
     {
-        var row = lio.First(r => r.FieldCount == OriginalMineralSpawns.FieldCount && r.Value(0) == "5" && r.Int(OriginalMineralSpawns.ItemField).Value == RefineryActor);
-        var name = veh.Single(v => v.FieldCount > 3 && v.Value(2) == OriginalRefinery.VehicleId.ToString(CultureInfo.InvariantCulture)).Value(3);
-        return new RefineryDefinition(RefineryId, string.IsNullOrWhiteSpace(name) ? "Refinery" : name,
-            OriginalMapBuilder.World(row.Int(4).Value), OriginalMapBuilder.World(row.Int(5).Value), RefineryDockRadius)
+        var rows = lio.Where(r => r.FieldCount == OriginalMineralSpawns.FieldCount && r.Value(0) == "5" && r.Int(OriginalMineralSpawns.ItemField).Value == RefineryActor).ToList();
+        if (rows.Count != OriginalRefinery.PlacementCount)
+            throw new OriginalDataException($"LIO places the refinery {rows.Count} times, expected {OriginalRefinery.PlacementCount}.");
+        var name = VehName(veh, OriginalRefinery.VehicleId);
+        if (string.IsNullOrWhiteSpace(name)) name = "Refinery";
+        var sites = rows.Select(row =>
         {
-            Recipes = OriginalRefinery.FromRecords(veh, items)
-                .Select(r => new StationRefineRecipe(Slug(r.Name), r.Name, Key(r.InputItemId.Value), Key(r.OutputItemId.Value), r.RawField4.Value)).ToList(),
+            var letter = row.Value(3).Trim('"')[^1..].ToUpperInvariant();
+            var at = new Vector2(OriginalMapBuilder.World(row.Int(4).Value), OriginalMapBuilder.World(row.Int(5).Value));
+            if (map.IsBlocked(at)) throw new OriginalDataException($"LIO row {row.RowNumber} {name} stands on a blocked tile.");
+            return (Letter: letter, At: at, Row: row.RowNumber);
+        }).ToList();
+        var first = sites[0];
+        var refinery = new RefineryDefinition(RefineryId, $"{name} {first.Letter}", first.At.X, first.At.Y, radius)
+        {
+            Recipes = OriginalRefinery.FromRecords(veh, items).Select(r => new StationRefineRecipe(Slug(r.Name), r.Name, Key(r.InputItemId.Value), Key(r.OutputItemId.Value), r.Time.Value)
+            {
+                OutputQuantity = r.OutputQuantity.Value,
+                InputQuantity = r.InputQuantity.Value,
+                Cost = r.Cost.Value,
+            }).ToList(),
         };
+        var more = sites.Skip(1).Select(s => new ServiceSite($"{RefineryId}_{s.Letter.ToLowerInvariant()}", $"{name} {s.Letter}", SiteServices.Refine, s.At.X, s.At.Y, radius)
+            { LioRow = s.Row }).ToList();
+        return (refinery, more);
     }
 
     public static StationDefinition Build(OriginalItemCatalog items, IReadOnlyList<OriginalTradeRecipe> recipes, string stationName,
-        RefineryDefinition? refinery = null, IReadOnlyList<StationShip>? ships = null, IReadOnlyList<ServiceSite>? outposts = null)
+        RefineryDefinition? refinery = null, IReadOnlyList<OriginalRepairService>? repairDock = null, IReadOnlyList<StationShip>? ships = null,
+        IReadOnlyList<ServiceSite>? outposts = null, IReadOnlyList<StationWeapon>? weapons = null,
+        IReadOnlyList<StationMunition>? mines = null, IReadOnlyList<StationStructure>? structures = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(recipes);
         var goods = items.Resources.Select(i => new StationGood(Key(i.Id), i.Name, i.Mass.Value,
-            i.Buy.Value > 0 ? i.Buy.Value : null, i.Sell.Value > 0 ? i.Sell.Value : null)).ToList();
-        var trades = recipes.Select(r => new StationTrade(
-            Slug(r.Name), r.Name, Key(r.InputItemId.Value), Key(r.CreditItemId.Value), r.CreditItem.Name,
-            r.CreditItem.Record.Int(31).Value, r.RawField4.Value)).ToList();
-        var repairs = OriginalEffectAmountRow.All(items).Select(r => new StationRepair(Key(r.Item.Id), r.Item.Name,
-            r.Amount.Value * RepairPricePerPoint, r.Amount.Value, $"ITM id {r.Item.Id} f[33]={r.Amount.Value}")
+            i.Buy.Value > 0 ? i.Buy.Value : null, i.Sell.Value > 0 ? i.Sell.Value : null)
         {
-            // Steve (Nov 4 2026): the repair costs 500 credits and fills the hull, including a legacy hull above the raw 50.
-            RestoresFullHull = r.Item.Name == FullRepairName,
+            Droppable = i.Droppable,
+            MaxAllowed = i.MaxAllowed.Value,
         }).ToList();
+        var repairs = Repairs(repairDock ?? [])
+            // Steve (Nov 4 2026): the Full Repair costs 500 credits and fills the hull. NEW: the original dock does not sell it.
+            .Concat(OriginalEffectAmountRow.All(items).Where(r => r.Item.Name == FullRepairName).Select(r => new StationRepair(Key(r.Item.Id), r.Item.Name,
+                FullRepairPrice, r.Amount.Value, $"ITM id {r.Item.Id} f[33]={r.Amount.Value}; NEW: not a VEH id 407 product, price {FullRepairPrice} set by Steve")
+            {
+                RestoresFullHull = true,
+            }))
+            .ToList();
         var upgrades = OriginalUpgrade.All(items).Select(u => Upgrade(u.Item, u.Family))
             .Concat(OriginalArmor.All(items).Select(a => Upgrade(a.Item, OriginalArmor.ArmorCategory)))
             .ToList();
+        mines ??= [];
         return new StationDefinition
         {
             StationId = StationId,
             Name = stationName,
             EvidenceClassification = "ORIGINAL+NEW",
             Source = $"Derived by OriginalStationBuilder from pinned {PinnedAssets.Itm.RelativePath} and {PinnedAssets.Veh.RelativePath} (VEH id {OriginalTradingPost.VehicleId}; refinery VEH id {OriginalRefinery.VehicleId} at {OriginalSafeZones.LioRogue.RelativePath} actor {RefineryActor}); regenerate, never hand-edit.",
-            NewValues = NewValueNotes,
+            NewValues = [.. NewValueNotes, .. mines.Select(OriginalMineBuilder.StationNote), .. structures is null ? [] : OriginalStructureBuilder.NewValueNotes],
             X = StationX,
             Y = StationY,
             DockRadius = DockRadius,
             StartingWallet = StartingWallet,
             Goods = goods,
-            Trades = trades,
+            Trades = Trades(recipes),
             Repairs = repairs,
             Upgrades = upgrades,
+            Weapons = weapons ?? [],
+            Ammunition = weapons is null ? [] : OriginalWeaponBuilder.StoreAmmunition(items),
+            Munitions = mines,
+            Structures = structures ?? [],
+            Tools = structures is null ? [] : OriginalStructureBuilder.Tools(items),
+            WarpAbilities = WarpAbilities(items),
             Collectibles =
             [
                 // 100 pixels straight ahead of the Cold Harbor spawn (1888, 1728), inside the bay and the dock radius.
@@ -183,6 +227,38 @@ public static class OriginalStationBuilder
         };
     }
 
+    private static List<StationTrade> Trades(IReadOnlyList<OriginalTradeRecipe> recipes) => recipes.Select(r => new StationTrade(
+        Slug(r.Name), r.Name, Key(r.InputItemId.Value), Key(r.CreditItemId.Value), r.CreditItem.Name, r.Cash.Value, r.Time.Value)
+    {
+        OutputQuantity = r.OutputQuantity.Value,
+        InputQuantity = r.InputQuantity.Value,
+        Cost = r.Cost.Value,
+    }).ToList();
+
+    private static List<StationRepair> Repairs(IReadOnlyList<OriginalRepairService> services) => services.Select(r => new StationRepair(
+        Key(r.ProductId.Value), r.Name, r.Cost.Value, r.HullPoints,
+        r.RemovesItemIds.Count > 0
+            ? $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 15 UpgradeItem '{r.Product.Name}', removes {string.Join("/", r.RemovesItemIds)} for {r.ReplacementItemId}), Cost {r.Cost.Value}, Time {r.Time.Value}"
+            : $"VEH id {OriginalRepairDock.VehicleId} f[{r.FirstFieldIndex}] product {r.ProductId.Value} (ITM type 1 MultiItem '{r.Product.Name}' f[33] Health {r.HullPoints}), Cost {r.Cost.Value}, Time {r.Time.Value}")
+    {
+        Time = r.Time.Value,
+        RemovesUpgrades = r.RemovesItemIds.Count > 0 ? r.RemovesItemIds.Select(Key).ToList() : null,
+    }).ToList();
+
+    private static string? AbilityKindOf(int id) => id switch
+    {
+        OriginalWarpItem.HyperCoreId => WarpAbility.CoreKind,
+        25 => WarpAbility.JumpKind,
+        31 => WarpAbility.RecallKind,
+        _ => null,
+    };
+
+    /// <summary>The Hyper Jump and Hyper Recall abilities from their ITM rows (RT-F054); the HyperCore is their requirement, not an ability.</summary>
+    private static List<WarpAbility> WarpAbilities(OriginalItemCatalog items) => OriginalWarpItems.Resolve(items)
+        .Where(w => w.IsAbility && AbilityKindOf(w.Item.Id) is WarpAbility.JumpKind or WarpAbility.RecallKind)
+        .Select(w => new WarpAbility(Key(w.Item.Id), AbilityKindOf(w.Item.Id)!, w.Item.Name, (int)w.WarpMode, w.WarpGroup,
+            Key(w.RequiredItem), w.RequiredItemAmount, w.EnergyCostTerrain, w.FireDelay, w.EntryFireDelay)).ToList();
+
     private static StationUpgrade Upgrade(OriginalItem item, string family)
     {
         var modifiers = item.RecordType == OriginalArmor.RecordType
@@ -194,6 +270,9 @@ public static class OriginalStationBuilder
             Family = family,
             HeldCategory = item.Record.Int(20).Value,
             RawModifiers = modifiers,
+            Sell = item.Sell.Value >= 0 ? item.Sell.Value : null,
+            Droppable = item.Droppable,
+            MaxAllowed = item.MaxAllowed.Value,
             Effect = effect,
             EffectBasis = basis,
         };
@@ -201,30 +280,35 @@ public static class OriginalStationBuilder
 
     private static (UpgradeEffect, string) EffectOf(OriginalItem item, string family, int[] raw)
     {
-        var fromBlock = raw.Length == 3
-            ? new UpgradeEffect { ForwardThrust = raw[0] / ModifierScale, MaximumSpeed = raw[1] / ModifierScale, RotationSpeed = raw[2] / ModifierScale }
-            : UpgradeEffect.None;
-        var tier = item.Name.StartsWith("Turbo", StringComparison.Ordinal) ? 1
-            : item.Name.StartsWith("Super", StringComparison.Ordinal) ? 2
-            : 3; // Hyper, Advanced, Bio
-        const string blockBasis = "NEW: raw f[42..44] / 1000 as forward thrust / maximum speed / rotation fractions";
-        switch (family)
+        if (family == "HyperDrive Systems" && AbilityKindOf(item.Id) is { } kind)
+            return (UpgradeEffect.None with { WarpAbility = kind },
+                "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot");
+        if (family == "HyperDrive Systems") return (UpgradeEffect.None, "None yet: hyperdrive abilities are not implemented");
+        if (!OriginalUtilityItem.TryOf(item, out var u)) return (UpgradeEffect.None, "None: not a type 13 utility item");
+        var effect = new UpgradeEffect
         {
-            case OriginalArmor.ArmorCategory:
-                return (fromBlock with { MaximumHull = item.Buy.Value / ArmorPricePerHullPoint },
-                    blockBasis + "; NEW: + buy/200 hull points (protection grades undecoded)");
-            case "Thruster Mods" when raw.All(v => v == 0):
-                return (fromBlock with { RotationSpeed = 0.05f * tier }, "NEW tier rule: +5/10/15% rotation (raw block is zero)");
-            case "Power Mods":
-                var regen = item.Name.Contains("charger", StringComparison.OrdinalIgnoreCase) || item.Name.Contains("Moltor", StringComparison.Ordinal);
-                return regen
-                    ? (fromBlock with { EnergyRegeneration = 0.25f * tier }, "NEW tier rule: +25/50/75% energy regeneration (raw block is zero)")
-                    : (fromBlock with { MaximumEnergy = 0.25f * tier }, "NEW tier rule: +25/50/75% maximum energy (raw block is zero)");
-            case "HyperDrive Systems":
-                return (UpgradeEffect.None, "None yet: hyperdrive abilities are not implemented");
-            default:
-                return (fromBlock, blockBasis);
-        }
+            MaximumSpeed = u!.VehicleTopSpeed.Value / PerMille,
+            HyperMaximumSpeed = u.VehicleHyperTopSpeed.Value / PerMille,
+            ForwardThrust = u.VehicleThrust.Value / PerMille,
+            RotationSpeed = u.VehicleRotate.Value / PerMille,
+            ExtraEnergy = u.ExtraCapacity.Value,
+            ExtraEnergyPerSecond = OriginalEnergyScale.PerSecond(u.RechargeRate.Value),
+        };
+        var basis = $"ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed {u.VehicleTopSpeed.Value}, f[43] Vehicle Hyper Top Speed {u.VehicleHyperTopSpeed.Value}, "
+            + $"f[44] Vehicle Thrust {u.VehicleThrust.Value}, f[45] Vehicle Rotate {u.VehicleRotate.Value}, f[33] Extra Capacity {u.ExtraCapacity.Value}, f[34] Recharge Rate {u.RechargeRate.Value}; "
+            + "NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second";
+        if (family == OriginalArmor.ArmorCategory && OriginalArmor.TryOf(item, out var armor))
+            return (effect with { Armor = ArmorOf(armor!) }, basis + "; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), "
+                + "Ignore / 1000 hull points, NEW: Percent read as per mille");
+        return (effect, basis);
+    }
+
+    /// <summary>The protection an original armour gives (RT-F041).</summary>
+    public static ShipArmor ArmorOf(OriginalArmor armor)
+    {
+        ArgumentNullException.ThrowIfNull(armor);
+        static ArmorProtection P(OriginalArmorPair p) => new() { Ignore = p.IgnoreHullPoints, Reduction = p.ReductionFraction };
+        return new ShipArmor { Kinetic = P(armor.Kinetic), Explosive = P(armor.Explosive), Energy = P(armor.Electronic) };
     }
 
     private static string StationName(IReadOnlyList<RawRecord> veh)
@@ -236,5 +320,5 @@ public static class OriginalStationBuilder
 
     private static string Key(int id) => id.ToString(CultureInfo.InvariantCulture);
 
-    private static string Slug(string name) => string.Concat(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_'));
+    internal static string Slug(string name) => string.Concat(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_'));
 }

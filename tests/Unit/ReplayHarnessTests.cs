@@ -161,7 +161,7 @@ public sealed class ReplayHarnessTests
     }
 
     [Fact]
-    public void VersionFourPreservesAnalogStrafeAndDeterministicCheckpoints()
+    public void TheCurrentVersionPreservesAnalogStrafeAndDeterministicCheckpoints()
     {
         var inputs = Script(180);
         for (var i = 0; i < inputs.Length; i++) inputs[i] = inputs[i] with { Strafe = i % 2 == 0 ? 0.125f : -0.75f };
@@ -174,7 +174,7 @@ public sealed class ReplayHarnessTests
         var recording = recorder.Finish();
         Assert.NotEqual(Record(Script(180), interval: 30).FinalHash, recording.FinalHash);
         var bytes = recording.ToBytes();
-        Assert.Equal(4, BitConverter.ToUInt16(bytes, 4));
+        Assert.Equal(7, BitConverter.ToUInt16(bytes, 4));
         Assert.Equal(16 + 14 * inputs.Length + 4 + 16 * recording.Checkpoints.Count + 8, bytes.Length);
         var restored = SimulationRecording.FromBytes(bytes);
         Assert.Equal(inputs, restored.Inputs);
@@ -183,9 +183,12 @@ public sealed class ReplayHarnessTests
     }
 
     [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void HistoricalVersionsReadZeroStrafeAndReplayOnTheSameCatalog(int version)
+    [InlineData(2, 1)]
+    [InlineData(3, 3)]
+    [InlineData(4, 7)]
+    [InlineData(5, 15)]
+    [InlineData(6, 31)]
+    public void HistoricalVersionsReadZeroStrafeAndReplayOnTheSameCatalog(int version, int knownFlags)
     {
         var recording = Record(Script(120), interval: 30);
         var oldBytes = HistoricalBytes(recording, version);
@@ -196,7 +199,7 @@ public sealed class ReplayHarnessTests
         Assert.True(SimulationReplayer.Replay(TestWorld.ExternalCatalog(), old).Matched);
         Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes([.. oldBytes, 0]));
         var badFlag = (byte[])oldBytes.Clone();
-        badFlag[25] = version == 2 ? (byte)2 : (byte)4;
+        badFlag[25] = (byte)(knownFlags + 1); // the first flag bit this version does not know
         Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(badFlag));
         Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(oldBytes.AsSpan(0, oldBytes.Length - 1)));
     }
@@ -272,7 +275,7 @@ public sealed class ReplayHarnessTests
         Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(badFire));
 
         var badFlags = (byte[])bytes.Clone();
-        badFlags[16 + 13] = 4;
+        badFlags[16 + 13] = 32;
         Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(badFlags));
 
         Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes([.. bytes, 0]));
