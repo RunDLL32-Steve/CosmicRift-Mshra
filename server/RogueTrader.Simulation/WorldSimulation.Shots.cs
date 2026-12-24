@@ -87,10 +87,11 @@ public sealed partial class WorldSimulation
     {
         if (shot.Weapon.Blast is { } blast) ApplyBlast(shot, blast, struck, struckSatellite);
         if (shot.Weapon.Disables is { } off) Disable(shot.Position, off, shot.OwnerShipId, shot.Weapon.Blast?.HurtsOwner == true);
-        if (shot.Weapon.Fragments is not { } fragments || shot.Velocity == Vector2.Zero) return;
-        var course = Vector2.Normalize(shot.Velocity);
+        if (shot.Weapon.Fragments is not { } fragments) return;
+        // The pieces start on the near side of the surface. At a grazing angle a short step back does not leave the wall, so it grows.
+        // A shot can also stand still: one that keeps its ship's speed, fired backwards.
+        var course = shot.Velocity == Vector2.Zero ? Vector2.Zero : Vector2.Normalize(shot.Velocity);
         var origin = shot.Position - course * SurfaceGap;
-        // A shot that only grazes a wall has to go back farther along its course to be clear of it.
         for (var gap = 2 * SurfaceGap; Map?.IsBlocked(origin) == true && gap < SectorMap.TileSize; gap *= 2) origin = shot.Position - course * gap;
         Launch(_fragments, fragments, shot.OwnerShipId, origin, MathF.Atan2(shot.Own.Y, shot.Own.X), shot.Velocity);
     }

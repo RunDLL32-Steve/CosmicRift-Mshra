@@ -283,8 +283,16 @@ public partial class StationScreen : CanvasLayer
             button.TooltipText = blocked ?? "";
             // A carrier missile is described by what it bursts into, a group by its number of shots.
             var pieces = stats.Shots?.Sum(s => s.Count) ?? 1;
-            if (stats.Damage == 0 && stats.Fragments is { Count: > 0 } burst) (stats, pieces) = (stats with { Damage = burst[0].Projectile.Damage, ShieldDrain = burst[0].Projectile.ShieldDrain, DamageType = burst[0].Projectile.DamageType }, burst.Sum(s => s.Count));
-            var summary = Cell($"{(pieces > 1 ? $"{pieces} x " : "")}hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 280);
+            var drain = $"{stats.ShieldDrain ?? 0:0}";
+            if (stats.Damage == 0 && stats.Fragments is { Count: > 0 } burst)
+            {
+                var piece = burst[0].Projectile;
+                (stats, pieces) = (stats with { Damage = piece.Damage, ShieldDrain = piece.ShieldDrain, DamageType = piece.DamageType, Blast = piece.Blast }, burst.Sum(s => s.Count));
+                // The BioMissile Storm's pieces do not all drain the same.
+                var (least, most) = (burst.Min(s => s.Projectile.ShieldDrain ?? 0), burst.Max(s => s.Projectile.ShieldDrain ?? 0));
+                drain = least == most ? $"{most:0}" : $"{least:0}-{most:0}";
+            }
+            var summary = Cell($"{(pieces > 1 ? $"{pieces} x " : "")}hull {stats.Damage:0.#}  drain {drain}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 280);
             summary.TooltipText = $"{(stats.DamageType is { } type ? $"{type} hull damage." : "No hull damage.")} Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
                 + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
             summary.TooltipText += FlightText(stats);
