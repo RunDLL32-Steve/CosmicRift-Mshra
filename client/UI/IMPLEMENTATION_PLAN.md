@@ -17,6 +17,8 @@ Evidence: [source input record](../../artifacts/qa/original-input-source-record.
 -   [ ] **Not started — M2 interfaces through the selected engine:** actual original cargo, refinery/trading, repairs, upgrades and progression.
 -   [ ] **Not started — M3/M6 acceptance:** verified native connection/game entry, supported resolutions/UI scaling/accessibility where required by the master.
 
+[StationScreen.cs](StationScreen.cs) holds the testbed store pages. Its Weapons page sells guns, bombs, beams, missile launchers and ammunition, and the flight HUD lists the fitted bomb projector and missile launcher with their keys (December 24, 2026).
+
 Testbed loop entries (Godot testbed, not native UI): [M8 HUD, station and save/load](plan.d/m8.md) and [M9 kill rewards, reload warning and loop](plan.d/m9.md).
 
 Presentation widgets do not own gameplay transactions/state. Preserve original categories, names and pixels; optional modern interfaces follow exact reproduction. Completed viewer navigation is history, not an active task.
