@@ -277,7 +277,7 @@ public partial class StationScreen : CanvasLayer
             var fitted = fittedWeapons.Contains(gun.Id);
             var owned = profile.Upgrades.Contains(gun.Id);
             var blocked = owned || fitted ? null : blockedUpgrade(gun.Id);
-            var empty = owned && gun.AmmoItemId is { } needs && profile.Inventory.GetValueOrDefault(needs) == 0;
+            var empty = owned && gun.AmmoItemId is { } needs && profile.Inventory.GetValueOrDefault(needs) < (gun.AmmoPerShot ?? 1);
             var button = ActionButton(fitted ? "FITTED" : empty ? "NO AMMO" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
                 fitted || owned || blocked is not null, () => UpgradeRequested?.Invoke(gun.Id));
             button.TooltipText = blocked ?? "";

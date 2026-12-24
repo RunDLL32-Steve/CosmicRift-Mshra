@@ -1395,6 +1395,7 @@
       ],
       "startsOn": [],
       "ammoItemId": "2000",
+      "ammoPerShot": 2,
       "sell": 3500,
       "source": "ITM/Rogue_mp.itm row 97 (id 3006) f[8]=5000, f[15]=3500, f[20]=5, f[5]=\"15|16\", f[31]=2000"
     },
@@ -1473,6 +1474,7 @@
       ],
       "startsOn": [],
       "ammoItemId": "2016",
+      "ammoPerShot": 2,
       "sell": 6000,
       "source": "ITM/Rogue_mp.itm row 142 (id 3013) f[8]=8500, f[15]=6000, f[20]=5, f[5]=\"10|9\", f[31]=2016"
     },
@@ -1912,6 +1914,7 @@
       ],
       "startsOn": [],
       "ammoItemId": "2018",
+      "ammoPerShot": 2,
       "sell": 4500,
       "source": "ITM/Rogue_mp.itm row 157 (id 3017) f[8]=5000, f[15]=4500, f[20]=9, f[5]=\"8|15|16|4\", f[31]=2018"
     },

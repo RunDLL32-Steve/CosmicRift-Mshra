@@ -192,6 +192,8 @@ public sealed record StationWeapon(string Id, string Name, long Price)
     public IReadOnlyList<string> StartsOn { get; init; } = [];
     /// <summary>The item in <see cref="StationDefinition.Ammunition"/> it uses up; null for a weapon that needs none.</summary>
     public string? AmmoItemId { get; init; }
+    /// <summary>How many of them one shot uses (ITM f[32]); null for one. With fewer aboard the weapon cannot fire.</summary>
+    public int? AmmoPerShot { get; init; }
     /// <summary>ITM f[15] resale price; null when the raw value is -1 (cannot be sold back).</summary>
     public long? Sell { get; init; }
     public string Source { get; init; } = "";
@@ -536,6 +538,9 @@ public sealed class StationDefinition
         foreach (var weapon in Weapons)
             if (weapon.AmmoItemId is { } needed && Ammunition.All(a => a.Id != needed))
                 throw new InvalidDataException($"Weapon '{weapon.Id}' uses ammunition '{needed}', which the stores do not sell.");
+        foreach (var weapon in Weapons)
+            if (weapon.AmmoPerShot is { } rounds && (rounds < 1 || weapon.AmmoItemId is null))
+                throw new InvalidDataException($"Weapon '{weapon.Id}' has a round count without ammunition, or one below 1.");
         foreach (var weapon in Weapons)
             if (weapon.Hulls is not { Count: > 0 } || weapon.StartsOn is null || !weapon.StartsOn.All(weapon.Hulls.Contains))
                 throw new InvalidDataException($"Weapon '{weapon.Id}' must name the hulls that can carry it, including the ones that start with it.");

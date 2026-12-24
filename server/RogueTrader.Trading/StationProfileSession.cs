@@ -258,7 +258,7 @@ public sealed class StationProfileSession
         if (!weapon.Hulls.Contains(hull)) return RejectionReason.WeaponNotForHull;
         // The new weapon counts as loaded, since its ammunition is bought after it; the owned ones count only if they can fire.
         var carried = profile.Inventory.ToDictionary(StringComparer.Ordinal);
-        if (weapon.AmmoItemId is { } ammo) carried[ammo] = 1;
+        if (weapon.AmmoItemId is { } ammo) carried[ammo] = int.MaxValue;
         return !weapon.StartsOn.Contains(hull)
             && WeaponFitting.Fitted(Station, hull, profile.Upgrades.Append(weapon.Id), weapon.HeldCategory, carried)?.Id == weapon.Id
             ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
