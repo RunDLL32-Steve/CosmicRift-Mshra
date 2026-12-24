@@ -12,11 +12,10 @@ namespace RogueTrader.Trading;
 public static class OriginalStructureBuilder
 {
     /// <summary>
-    /// The kits built so far, in ITM order: the Rogue Trader Outpost, the four structures it makes kits for, and the Defense
-    /// Manufactory. The Missile Manufactory (83) is left out because everything it makes is a missile or rocket no weapon here fires, and
-    /// the Munitions Manufactory (84) because its f[5] skill logic excludes all twelve hulls: the original switched it off.
+    /// The kits built so far, in ITM order: the Rogue Trader Outpost, the four structures it makes kits for, and the Missile
+    /// and Defense Manufactories. The Munitions Manufactory (84) is left out because its f[5] skill logic excludes all twelve hulls: the original switched it off.
     /// </summary>
-    public static readonly IReadOnlyList<int> KitIds = [OriginalRogueTraderOutpost.TradingPostItemId, 46, 47, 48, 49, 85];
+    public static readonly IReadOnlyList<int> KitIds = [OriginalRogueTraderOutpost.TradingPostItemId, 46, 47, 48, 49, 83, 85];
 
     private const int AmmoUsedField = 32, AmmoCapacityField = 33, UseDelayField = 54;
     /// <summary>The first child projectile of a type 8 (MultiUse) weapon.</summary>
@@ -27,7 +26,7 @@ public static class OriginalStructureBuilder
         "Structure kits (RT-F055, RT-F056): using a kit (NWS 108 names the Home key) places the structure where the ship is, complete, for the pilot's team, and uses the kit up. Limits are the VEH fields the emulator's handlePlayerMakeVehicle checks: f[222] per pilot, f[223]/f[224] per team, f[226]/f[227] within f[218] DensityRadius. The Rogue Trader Outpost buys at the store for its raw f[8] and back for its raw f[15]; the other kits are made at it. NEW: a hold carries one of each kit (the magnitude of f[13] maxAllowed -1, as for mines); kits stay with the pilot when the ship is destroyed; f[68] prefireDelay is not applied.",
         "NWS 224 says nothing can be built without a Nanobot Control System, but the pinned kits name it (f[34]/f[35] = 2023/1) only for the three manufactories, so the other structures need none. NEW: it is sold at every home store, one per hold, and stays with the pilot when the ship is destroyed.",
         "Micro Refinery (VEH 412): the refineries' recipes, unchanged. Micro Repair Dock (VEH 408): the Repair Docks' services at its own Costs, half of theirs; Steve's Full Repair is not sold there.",
-        "Defense Manufactory (VEH 427): the products' own Time, 150 x 10 ms, and no credits. Left out: the Munitions Manufactory, whose kit no hull can use (f[5] excludes all twelve hull skills), and the Missile Manufactory, whose missiles no weapon sold here fires. f[+13] Confirm 1 (ask before producing) is not shown.",
+        "Defense Manufactory (VEH 427): the products' own Time, 150 x 10 ms, and no credits. Missile Manufactory (VEH 425): only the products a launcher sold here fires (Moltor Crystals and Tachyon Rockets, one from one Refined Tellerium). Left out: the Munitions Manufactory, whose kit no hull can use (f[5] excludes all twelve hull skills). f[+13] Confirm 1 (ask before producing) is not shown.",
         "The Rogue Trader Outpost's cannon (ITM 3002 BaseStationCannon, a MultiUse of two PirateStationCannon shots side by side) fires one of its two shots: what the child offsets do is undecoded.",
     ];
 
@@ -41,15 +40,17 @@ public static class OriginalStructureBuilder
         var hulls = OriginalHullCatalog.Load(assetsRoot);
         var reference = items.ById(OriginalDefenseSatelliteBuilder.ReferenceCannonId);
         var links = OriginalType7Links.Resolve(items, OriginalVehicleCatalog.Load(assetsRoot));
+        var fired = OriginalWeaponBuilder.StoreAmmunition(items).Select(a => a.Id).ToHashSet(StringComparer.Ordinal);
         return KitIds.Select(id =>
         {
             var link = links.Single(l => l.Item.Id == id);
-            return Structure(link.Item, new OriginalComputerRecord(link.Vehicle), items, reference, hulls, postTrades, recipes, repairs, dockRadius);
+            return Structure(link.Item, new OriginalComputerRecord(link.Vehicle), items, reference, hulls, postTrades, recipes, repairs, dockRadius, fired);
         }).ToList();
     }
 
     private static StationStructure Structure(OriginalItem kit, OriginalComputerRecord record, OriginalItemCatalog items, OriginalItem reference,
-        OriginalHullCatalog hulls, IReadOnlyList<StationTrade> postTrades, IReadOnlyList<StationRefineRecipe> recipes, IReadOnlyList<StationRepair> dockRepairs, float dockRadius)
+        OriginalHullCatalog hulls, IReadOnlyList<StationTrade> postTrades, IReadOnlyList<StationRefineRecipe> recipes, IReadOnlyList<StationRepair> dockRepairs, float dockRadius,
+        IReadOnlySet<string> firedAmmunition)
     {
         var r = kit.Record;
         if (r.Int(WeaponChainFields.AmmoItem).Value != kit.Id || r.Int(AmmoUsedField).Value != 1)
@@ -78,6 +79,8 @@ public static class OriginalStructureBuilder
             var input = Key(F(VehComputerFields.ProductPlayerItemNeededId));
             var output = Key(F(VehComputerFields.ProductToCreate));
             var name = block.Title.Value.Trim('"');
+            // Ammunition for a weapon the stores do not sell yet.
+            if (items.Items.Any(i => Key(i.Id) == output && i.Category.StartsWith("Ammo", StringComparison.Ordinal)) && !firedAmmunition.Contains(output)) continue;
             if (dockRepairs.SingleOrDefault(r => r.Id == output) is { } service)
             {
                 // A Repair Dock's service at this structure's own cost.
@@ -102,7 +105,7 @@ public static class OriginalStructureBuilder
                     throw new OriginalDataException($"VEH {record.Id} '{name}' differs from the Trading Posts' '{post.Name}'.");
                 trades.Add(post with { Time = F(VehComputerFields.ProductTime) });
             }
-            else if (KitIds.Contains(int.Parse(output, CultureInfo.InvariantCulture)))
+            else if (KitIds.Contains(int.Parse(output, CultureInfo.InvariantCulture)) || firedAmmunition.Contains(output))
                 products.Add(new StationProduct(OriginalStationBuilder.Slug(name), name, input, F(VehComputerFields.ProductPlayerItemNeededQuantity),
                     F(VehComputerFields.ProductCost), output, F(VehComputerFields.ProductQuantity), F(VehComputerFields.ProductTime)));
         }

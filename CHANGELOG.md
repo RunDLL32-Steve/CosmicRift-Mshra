@@ -1,5 +1,10 @@
 # Changelog
 
+## Pilots build a Missile Manufactory — December 24, 2026
+
+-   RT-F264: home stores sell the Missile Manufactory kit for its original 1,200 credits. Like the Defense Manufactory it needs a Nanobot Control System in your hold, and a team may have one.
+-   It turns one Refined Tellerium into one Moltor Crystal or one Tachyon Rocket in 1.5 seconds, for no credits, up to the original carry limits of 7 and 12. Its seven other products are missiles no launcher in the game fires yet, so they are not shown.
+
 ## Two missile launchers and the missile slot — December 24, 2026
 
 -   Home stores sell the Tachyon Rocket Launcher (7,000 credits) and the Moltor Crystal Launcher (12,000) with their missiles at 65 credits each. A launcher fits a slot of its own beside the gun and the bombs, and N fires it (NEW key, rebindable). Four ships can carry the Tachyon launcher and only the Rip'Pir the Moltor Crystal one, as in the original.

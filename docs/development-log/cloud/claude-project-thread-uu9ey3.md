@@ -74,3 +74,11 @@ Scope: playable slices of RT-F142 and RT-F176. Details, evidence classes and ope
 -   RT-F058 (stealing structures) was looked at and left for online play: only another team's structure can be stolen, and no source names the action.
 
 Verified in the cloud container: 1,632 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed, with a new step that fires the slot with N.
+
+## December 24, 2026: Missile Manufactory
+
+Scope: playable slice of RT-F264 (VEH 425). Details: [plan entry](../../../server/RogueTrader.Simulation/plan.d/rt-f055.md).
+
+-   The kit, and the two products a launcher in the game fires.
+
+Verified in the cloud container: 1,633 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; Weapons page checked in a rendered capture (its Missiles rows are below the fold and were not captured).

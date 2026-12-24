@@ -358,7 +358,7 @@ public partial class StationScreen : CanvasLayer
             _market.AddChild(FlightHud.Label("Not traded here: " + string.Join(", ", untraded.Select(p => $"{_station.NameOf(p.Key)} x{p.Value}")), 12, FlightHud.Muted));
     }
 
-    /// <summary>What the docked structure makes: kits at a Rogue Trader Outpost or a Defense Manufactory.</summary>
+    /// <summary>What the docked structure makes: kits at a Rogue Trader Outpost, kits or missiles at a manufactory.</summary>
     private void AddProducts(VBoxContainer page, PlayerProfile profile)
     {
         if (_station.StructureAt(_siteId) is not { Products.Count: > 0 } structure) return;
