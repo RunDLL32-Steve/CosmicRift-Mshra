@@ -144,6 +144,7 @@ public static class OriginalWeaponBuilder
                 Hulls = ids,
                 StartsOn = starts,
                 AmmoItemId = AmmoOf(item)?.ItemId,
+                AmmoPerShot = AmmoOf(item) is { PerShot: not 1 } several ? several.PerShot : null,
                 Sell = item.Sell.Value >= 0 ? item.Sell.Value : null,
                 Source = $"ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}) f[8]={item.Buy.Value}, f[15]={item.Sell.Value}, f[20]={item.Record.Int(HeldCategoryField).Value}, f[5]=\"{raw}\"" + (AmmoOf(item) is { } ammo ? $", f[{WeaponChainFields.AmmoItem}]={ammo.ItemId}" : ""),
             };
