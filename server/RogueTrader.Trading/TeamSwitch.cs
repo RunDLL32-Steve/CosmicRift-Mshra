@@ -62,7 +62,7 @@ public static class TeamSwitch
     /// Items the join event wipes (CFG [Event] Hold1 and Hold2; ITM/Rogue_mp.itm ids): Tellerium 2003, Iron Ore 2019, Krandazite 2005,
     /// Wreckage 2008 (Hold1; "null wreckage" names no item, which the emulator skips), and the deployables Trading Post 45, BeamSat 48,
     /// GunSat 47, Defense Manufactory 85, Missile Manufactory 83, Munitions Manufactory 84, Micro Repair Dock 49, Micro Refinery 46
-    /// (Hold2; no deployable item exists in a profile yet, so those only matter once one does). Refined ore and Alloy are not listed
+    /// (Hold2). A pilot who changes team loses any structure kit aboard, the 5,000-credit Trading Post included. Refined ore and Alloy are not listed
     /// and stay. The wipe costs the pilot cargo, by the original's rule.
     /// </summary>
     public static readonly IReadOnlyList<string> JoinHoldItemIds = ["2003", "2019", "2005", "2008", "45", "48", "47", "85", "83", "84", "49", "46"];

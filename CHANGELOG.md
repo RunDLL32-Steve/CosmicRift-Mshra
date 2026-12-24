@@ -15,7 +15,7 @@
 ## Pilots build a Rogue Trader Outpost and defense satellites — December 22, 2026
 
 -   RT-F055: home stores sell the Trading Post kit for its original 5,000 credits. Fly to where you want it and press Home, the key the original news file names, and a Rogue Trader Outpost with 500 hull stands there for your team. It buys refined ore, Alloy and Wreckage at the Trading Posts' prices, but at once, and it shoots at other teams.
--   RT-F056: the outpost builds a GunSat (10 Alloy and 200 credits) or a BeamSat (20 Alloy and 400 credits). The new satellite is a kit in your hold, placed with Home as well. End (NEW key) changes between kits. A hold takes one kit of each kind, and kits stay with you when the ship is destroyed.
+-   RT-F056: the outpost builds a GunSat (10 Alloy and 200 credits) or a BeamSat (20 Alloy and 400 credits). The new satellite is a kit in your hold, placed with Home as well. End (NEW key) changes between kits. A hold takes one kit of each kind, and kits stay with you when the ship is destroyed. Changing team takes every kit in your hold, the 5,000-credit outpost included, as in the original; build or sell your kits first. They stay with you when you become a spectator.
 -   The original team limits apply: one outpost, eight GunSats and eight BeamSats, with at most four of a kind within 3,500 pixels. The satellites a team's station already has count too.
 -   Built structures are saved with the sector, with their team, builder and damage. A kit is taken from the profile once, after the sector that holds the structure is saved, so a relaunch neither loses the structure nor gives the kit back.
 -   While the sector map is open, Home still centres the map and builds nothing.

@@ -19,4 +19,6 @@ Not verified: the Windows export, the `verify.ps1` wrapper and any comparison wi
 
 December 24, 2026, on the merge with #157: 1,616 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed.
 
+Review follow-ups, on the merge with main at 55e6863 (texts only, no behaviour change): kits and spectator mode (R1-1), damaged structures keep their services as in the emulator (R1-2), changing team takes the kits (R1-3). The files of 55e6863 equal the #157 head these tests ran on.
+
 Resume point: independent review.
