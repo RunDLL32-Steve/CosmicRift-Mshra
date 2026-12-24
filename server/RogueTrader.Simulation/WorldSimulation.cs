@@ -325,6 +325,9 @@ public sealed partial class WorldSimulation
         Player.Energy -= weapon.EnergyCost;
         clip.Spend(weapon.Clip, TickNumber);
         var position = Player.Position + Direction(Player.Heading) * (Player.Radius + weapon.ProjectileRadius + 1);
+        // With the nose at a wall the muzzle lies inside it: the shot starts in front of the wall, so it bounces or bursts on the near side.
+        if (Map is not null && !Map.IsBlocked(Player.Position) && MapCollision.Sweep(Map, Player.Position, position, out var wall))
+            position = Vector2.Lerp(Player.Position, position, wall) - Direction(Player.Heading) * SurfaceGap;
         if (weapon.Shots is { } shots)
             Launch(_projectiles, shots, Player.Id, position, Player.Heading, Player.Velocity);
         else
@@ -345,8 +348,12 @@ public sealed partial class WorldSimulation
             DefenseSatelliteState? hitSatellite = null;
             AsteroidState? hitAsteroid = null;
             var passes = projectile.Weapon.PassesThrough == true;
+            var deleted = false; // by a terrain with DeleteLiveWeapons, which it reaches before any wall
             if (Map is not null && MapCollision.SweepProjectile(Map, projectile.Position, end, passes, out var terrainHit))
+            {
                 hitFraction = terrainHit;
+                deleted = passes || !MapCollision.Sweep(Map, projectile.Position, end, out var wallHit) || wallHit > terrainHit;
+            }
             foreach (var asteroid in Asteroids)
             {
                 if (!passes && CircleCollision.Sweep(projectile.Position, end, asteroid.Position,
@@ -388,6 +395,11 @@ public sealed partial class WorldSimulation
             {
                 var start = projectile.Position;
                 projectile.Position = Vector2.Lerp(start, end, hitFraction);
+                if (deleted && hitShip is null && hitSatellite is null && hitAsteroid is null)
+                {
+                    _projectiles.RemoveAt(index); // it disappears: no blast, no pieces
+                    continue;
+                }
                 if (hitShip is null && hitSatellite is null && TryBounce(projectile, start, hitAsteroid))
                 {
                     index++;

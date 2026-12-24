@@ -67,26 +67,32 @@ public sealed partial class WorldSimulation
             return true;
         }
         if (Map is null || Map.IsBlocked(start)) return false;
-        var before = shot.Position - course * SurfaceGap;
-        var after = shot.Position + course * SurfaceGap;
+        // At a grazing angle a short step along the course does not cross the wall's edge, so the step grows until it does.
+        for (var gap = SurfaceGap; gap < 2; gap *= 2)
+            if (TryBounceOffTile(shot, Map, shot.Position - course * gap, shot.Position + course * gap)) return true;
+        return false;
+    }
+
+    private static bool TryBounceOffTile(ProjectileState shot, SectorMap map, Vector2 before, Vector2 after)
+    {
         var (fromX, fromY) = SectorMap.TileOf(before);
         var (toX, toY) = SectorMap.TileOf(after);
         bool flipX, flipY;
         if (fromX != toX && fromY != toY)
         {
             // Through a corner: a wall beside the shot turns only the part that runs into it.
-            bool sideX = Map.IsBlockedTile(toX, fromY), sideY = Map.IsBlockedTile(fromX, toY);
-            if (!sideX && !sideY && !Map.IsBlockedTile(toX, toY)) return false;
+            bool sideX = map.IsBlockedTile(toX, fromY), sideY = map.IsBlockedTile(fromX, toY);
+            if (!sideX && !sideY && !map.IsBlockedTile(toX, toY)) return false;
             flipX = sideX || !sideY;
             flipY = sideY || !sideX;
         }
         else
         {
-            if (!Map.IsBlockedTile(toX, toY)) return false;
+            if (!map.IsBlockedTile(toX, toY)) return false;
             flipX = fromX != toX;
             flipY = fromY != toY;
         }
-        if (!flipX && !flipY || Map.IsBlocked(before)) return false;
+        if (!flipX && !flipY || map.IsBlocked(before)) return false;
         shot.Position = before;
         shot.Bounce(v => new Vector2(flipX ? -v.X : v.X, flipY ? -v.Y : v.Y));
         return true;
@@ -97,8 +103,12 @@ public sealed partial class WorldSimulation
     {
         if (shot.Weapon.Blast is { } blast) ApplyBlast(shot, blast, struck, struckSatellite);
         if (shot.Weapon.Disables is { } off) Disable(shot.Position, off, shot.OwnerShipId, shot.Weapon.Blast?.HurtsOwner == true);
-        if (shot.Weapon.Fragments is not { } fragments || shot.Velocity == Vector2.Zero) return;
-        var origin = shot.Position - Vector2.Normalize(shot.Velocity) * SurfaceGap;
+        if (shot.Weapon.Fragments is not { } fragments) return;
+        // The pieces start on the near side of the surface. At a grazing angle a short step back does not leave the wall, so it grows.
+        // A shot can also stand still: one that keeps its ship's speed, fired backwards.
+        var back = shot.Velocity == Vector2.Zero ? Vector2.Zero : Vector2.Normalize(shot.Velocity) * SurfaceGap;
+        var origin = shot.Position - back;
+        for (var i = 0; i < 6 && Map?.IsBlocked(origin) == true; i++) origin = shot.Position - (back *= 2);
         Launch(_fragments, fragments, shot.OwnerShipId, origin, MathF.Atan2(shot.Own.Y, shot.Own.X), shot.Velocity);
     }
 
