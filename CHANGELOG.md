@@ -1,23 +1,37 @@
 # Changelog
 
+## Ten more original weapon groups — December 24, 2026
+
+-   **Dual guns:** the four dual guns fire two parallel shots per pull at their original prices, energy and ammunition. A dual gun with one round left gives way to a gun that can fire.
+-   **Volley launchers:** the Cluster Rocket Launcher fires four scattering rockets for one round, and every ship can carry it. The Bio Missile Launcher, for the four Skithzar ships, fires two missiles that each fly one full circle and then go on ahead.
+-   **Rocket Pods:** they fire three shots, then wait for a refill that comes 2 seconds after the first. The Heavy Mass Driver has a clip too. Changing weapons, resetting or relaunching never refills a clip early.
+-   **X-Laser:** a beam for the bomb slot that passes through walls and rocks and explodes on the first enemy ship or structure.
+-   **Bounces:** the Reflex Bomb bounces four times and explodes on the next hit; its blast can hurt your own ship. Other weapons bounce as often as their original rows say.
+-   **Disabling weapons:** the Disruptor Projector, BioPulse Bomb and Disabler switch off energy recharge or thrust on ships they catch, your own included. The flight display says which systems are off and for how long.
+-   **Shrapnel:** the Shrapnel Missile Launcher and BioShrapnel Bomb burst into ten bouncing pieces on impact or after 20 seconds.
+-   **Splitting missiles:** the MIRV and BioMissile Storm launchers fire a carrier that splits into six turning missiles.
+-   **Moltor Shower Launcher:** its stone bursts into five pieces, and each of those into five more.
+-   **Mines:** stores sell the Disruptor Mine, which shuts down enemy ships for 1.5 seconds, and the Terran Shard Mine, which bursts into ten bouncing shards. A disrupted ship cannot lay mines.
+-   Shots that fly into terrain that deletes weapons now disappear without exploding. A shot fired with the ship's nose at a wall starts in front of the wall.
+-   The Missile Manufactory offers all nine of its original products.
+
 ## Pilots build a Missile Manufactory — December 24, 2026
 
 -   RT-F264: home stores sell the Missile Manufactory kit for its original 1,200 credits. Like the Defense Manufactory it needs a Nanobot Control System in your hold, and a team may have one.
--   It turns one Refined Tellerium into one Moltor Crystal or one Tachyon Rocket in 1.5 seconds, for no credits, up to the original carry limits of 7 and 12. Its seven other products are missiles no launcher in the game fires yet, so they are not shown.
+-   It turns one Refined Tellerium into one Moltor Crystal or one Tachyon Rocket in 1.5 seconds, for no credits, up to the original carry limits of 7 and 12. Its seven other products came with their launchers (see above).
 
 ## Two missile launchers and the missile slot — December 24, 2026
 
 -   Home stores sell the Tachyon Rocket Launcher (7,000 credits) and the Moltor Crystal Launcher (12,000) with their missiles at 65 credits each. A launcher fits a slot of its own beside the gun and the bombs, and N fires it (NEW key, rebindable). Four ships can carry the Tachyon launcher and only the Rip'Pir the Moltor Crystal one, as in the original.
 -   A missile costs no energy, only a round. It explodes on contact with a wide blast: 15 hull damage for a Tachyon Rocket and 25 for a Moltor Crystal. The Moltor Crystal's blast also hurts your own ship.
 -   NEW: missiles keep 55% of your ship's speed, like the beams, and last 20 seconds.
--   Not sold: launchers whose missiles split in flight, the double launchers and the Rocket Pod, whose rules are not known.
 
 ## Home stores sell beam weapons — December 24, 2026
 
 -   The Weapons page has three more original guns: Laser Cannon 2,000, HEL Cannon 3,000 and Particle Beam 5,000 credits. Every ship can carry them and they use no ammunition. Their shots fly almost twice as fast as a cannon's (400 against 220 pixels per second) but cost more energy.
 -   NEW: a beam keeps 55% of your ship's speed, where a cannon shot keeps all of it. The original value is -550 and its sign is unexplained.
 -   NEW: a gun you bought is now used ahead of the one your ship came with, even when it costs the same or less. That holds for every ship you own that can carry it: a Laser Cannon bought for the Asp also takes the place of the D-Cannon on your Grazi ships. Selling it puts the ships' own guns back. This also lets Grazi pilots buy the Moltor Cannon.
--   Still open: beams bouncing off walls, the original beam trails, the X-Laser and the Dual Laser Cannon. The original news file asks for an Advanced Fire Control that the original item file does not contain, so nothing extra is needed.
+-   Still open: the original beam trails. The original news file asks for an Advanced Fire Control that the original item file does not contain, so nothing extra is needed.
 
 ## Pilots build a Defense Manufactory — December 22, 2026
 

@@ -82,3 +82,16 @@ Scope: playable slice of RT-F264 (VEH 425). Details: [plan entry](../../../serve
 -   The kit, and the two products a launcher in the game fires.
 
 Verified in the cloud container: 1,633 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; Weapons page checked in a rendered capture (its Missiles rows are below the fold and were not captured).
+
+## December 24, 2026: ten weapon groups
+
+Scope: dual guns, volley launchers, Rocket Pods and clips, the X-Laser, wall bounces, disabling weapons, shrapnel, splitting missiles, the Moltor Shower Launcher, and the Disruptor and Shard Mines. Each has its own plan entry in `server/RogueTrader.Trading/plan.d/` (the mines in `server/RogueTrader.Simulation/plan.d/`) with evidence classes and open questions.
+
+-   Ten agents checked one feature each against its item rows. Combining them needed one decision: a shot whose muzzle lies in a wall starts in front of the wall, so it bounces instead of exploding at once.
+-   Terrain that deletes weapons removes a shot without a blast or pieces, for every weapon.
+
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): 2,119 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the first rows of the Weapons and Upgrades pages checked in rendered captures; `format-check.py` and `check-trackers.py` pass.
+
+Not verified: the flight display's disabled-systems warning in a running client, the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
+
+Resume point: independent review.

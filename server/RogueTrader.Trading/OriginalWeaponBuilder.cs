@@ -280,7 +280,7 @@ public static class OriginalWeaponBuilder
         if (p.InactiveTime.Value > 0)
             notes.Add($"f[{ItmProjectileFields.InactiveTime}] inactiveTime {p.InactiveTime.Value}: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).");
         if (p.BounceCount.Value > 0)
-            notes.Add($"Bounces f[{ItmProjectileFields.BounceCount}]={p.BounceCount.Value} times off walls and rocks with {(F(BounceSpeedField) == 1000 ? "all" : F(BounceSpeedField) + " thousandths of")} its speed (f[{BounceSpeedField}]={F(BounceSpeedField)}), by the emulator's wall bounce for ships, and explodes on the next one (RECONSTRUCTED).");
+            notes.Add($"Bounces f[{ItmProjectileFields.BounceCount}]={p.BounceCount.Value} times off walls and rocks with {(F(BounceSpeedField) == 1000 ? "all" : F(BounceSpeedField) + " thousandths of")} its speed (f[{BounceSpeedField}]={F(BounceSpeedField)}), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED).");
         if (p.BounceCount.Value < 0)
             notes.Add($"f[{ItmProjectileFields.BounceCount}]={p.BounceCount.Value} is read from the item text, \"it can fire through intervening objects\": walls and rocks do not stop the shot, and it ends on the first ship or structure (NEW).");
         if (p.AliveTime.Value < 0)

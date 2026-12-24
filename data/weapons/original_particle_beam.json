@@ -26,6 +26,6 @@
     "Projectile radius 3 (f[108] proximityRadius=8; meaning open).",
     "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; owner's choice, December 24, 2026, unvalidated).",
     "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
-    "Bounces f[104]=2 times off walls and rocks with all its speed (f[103]=1000), by the emulator's wall bounce for ships, and explodes on the next one (RECONSTRUCTED)."
+    "Bounces f[104]=2 times off walls and rocks with all its speed (f[103]=1000), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED)."
   ]
 }

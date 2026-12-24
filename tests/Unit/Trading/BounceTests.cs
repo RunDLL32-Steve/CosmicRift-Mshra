@@ -324,11 +324,13 @@ public sealed class BounceTests
     [Theory]
     [InlineData(1)]
     [InlineData(3)]
-    public void AShotFiredInsideAWallGoesOffAtOnce(int bounces)
+    public void AShotFiredWithTheMuzzleInAWallBouncesFromItsNearSide(int bounces)
     {
         var world = World(Shot(bounces), Map((x, _) => x >= 34), 512 + 25, 512, 0); // the ship is clear and its muzzle is not
         world.Tick(Fire);
-        Assert.Equal((1, 0), (world.ShotsFired, world.Projectiles.Count));
+        var shot = Assert.Single(world.Projectiles);
+        Assert.Equal((1, bounces - 1), (world.ShotsFired, shot.BouncesLeft));
+        Assert.True(shot.Velocity.X < 0 && shot.Position.X < 34 * 16);
     }
 
     [Theory]

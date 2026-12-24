@@ -462,7 +462,7 @@ public sealed class SplittingMissileTests
     [InlineData(Storm)]
     public void TwoRunsHashTheSameOnEveryTick_AndTheSplitShowsInTheHash(string id)
     {
-        var weapon = Weapon(id);
+        var weapon = Weapon(id) with { Damage = 1 }; // the carrier does no damage itself, and a weapon that does nothing is refused
         TargetDefinition ship = Target(900, ShipY + 60, 60);
         var (one, two) = (World(weapon, null, 100, ship), World(weapon, null, 100, ship));
         var whole = World(weapon with { Fragments = null }, null, 100, ship);

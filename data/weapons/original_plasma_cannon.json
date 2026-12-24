@@ -18,6 +18,6 @@
     "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
     "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
     "Drain and hull damage use the inner value at the point of impact (the radius and outer value are not applied).",
-    "Bounces f[104]=1 times off walls and rocks with all its speed (f[103]=1000), by the emulator's wall bounce for ships, and explodes on the next one (RECONSTRUCTED)."
+    "Bounces f[104]=1 times off walls and rocks with all its speed (f[103]=1000), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED)."
   ]
 }
