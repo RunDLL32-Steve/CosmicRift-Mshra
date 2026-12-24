@@ -289,8 +289,10 @@ public sealed record MineDefinition
     public float ArmSeconds { get; init; }
     public float LifetimeSeconds { get; init; }
     public float DropIntervalSeconds { get; init; }
-    /// <summary>Most of these mines one pilot can have lying in space at once.</summary>
+    /// <summary>Most mines of this mine's <see cref="LiveCategory"/> one pilot can have lying in space when they lay this one.</summary>
     public int MaxLivePerPlayer { get; init; }
+    /// <summary>Mines with the same code count together towards <see cref="MaxLivePerPlayer"/> (ITM f[130]); 0 counts only its own kind.</summary>
+    public int LiveCategory { get; init; }
     public string? Source { get; init; }
     public IReadOnlyList<string>? NewValues { get; init; }
 

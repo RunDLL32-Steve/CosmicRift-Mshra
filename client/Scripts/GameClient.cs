@@ -195,6 +195,7 @@ public partial class GameClient : Node2D
             _stationScreen.TradeRequested += OrderTrade;
             _stationScreen.IsTrading = input => _session?.TradeOrders.Any(o => o.Trade.InputItemId == input) ?? false;
             _stationScreen.RefineRequested += OrderRefine;
+            _stationScreen.BlockedMunition = BlockedMunitionText;
             _stationScreen.IsRefining = input => _session?.RefineOrders.Any(o => o.Recipe.InputItemId == input) ?? false;
             _stationScreen.MunitionRequested += (item, quantity) => StationTransaction(s => quantity > 0
                     ? s.BuyMunitionAsync(item, quantity, PlayerX, PlayerY)
@@ -839,7 +840,7 @@ public partial class GameClient : Node2D
         // The hold is the saved inventory plus the pickups still owed to the profile.
         var hold = _pickups.HoldContents(new Dictionary<string, int>(AuthoritativeHold()), _session?.Profile?.AppliedTransactions.Select(t => t.TransactionId));
         var world = new WorldSimulation(_playCatalog, _cargo, hold, minerals: minerals, map: _map, meteors: meteors, satellites: satellites,
-            playerMine: _stationDefinition.PlayerMine)
+            playerMines: _stationDefinition.MinesFor(ActiveHullId), mineKinds: _stationDefinition.Mines)
         {
             // The pilot's own team's satellites hold their fire and let the pilot's shots through (emulator isValidTarget).
             PlayerTeam = _team?.Index,
@@ -1485,6 +1486,13 @@ public partial class GameClient : Node2D
         _ => null,
     };
 
+    private string? BlockedMunitionText(string itemId) => _session?.MunitionRefusal(itemId) switch
+    {
+        RejectionReason.WeaponNotForHull => $"not for the {_catalog.Ship.Name}",
+        RejectionReason.UpgradeSlotHeld => $"one kind at a time: sell or lay your {_session!.OtherMineHeld(itemId)?.Name}s first",
+        _ => null,
+    };
+
     private static string Describe(RejectionReason reason) => reason switch
     {
         RejectionReason.InsufficientFunds => "not enough credits.",
@@ -1497,8 +1505,8 @@ public partial class GameClient : Node2D
         RejectionReason.StationAccessDenied => "you are no longer docked.",
         RejectionReason.NotForSale => "not traded here.",
         RejectionReason.UpgradeHasNoEffect => "this upgrade has no effect yet; nothing was charged.",
-        RejectionReason.UpgradeSlotHeld => "an installed upgrade already holds that slot; nothing was charged.",
-        RejectionReason.WeaponNotForHull => "the ship you are flying cannot carry that weapon; nothing was charged.",
+        RejectionReason.UpgradeSlotHeld => "another item already holds that slot; nothing was charged.",
+        RejectionReason.WeaponNotForHull => "the ship you are flying cannot use that weapon; nothing was charged.",
         RejectionReason.ShipAlreadyOwned => "you already own that hull.",
         RejectionReason.ShipRequirementNotMet => "you need a hull of the same race first.",
         RejectionReason.SiteBusy => "the refinery or Trading Post is still working on an order.",

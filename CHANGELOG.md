@@ -1,5 +1,12 @@
 # Changelog
 
+## Moltor and Bio Mines — December 22, 2026
+
+-   RT-F090 and RT-F126: home stores sell the Moltor Mine to the four Grazi hulls and the Bio Mine to the four Skithzar hulls, at the original 25 credits, bought back for 25, up to ten in the hold. Both work like the Plasma Mine; the Bio Mine does Explosive hull damage instead of Energy, and they take 1.75 and 2 seconds between drops instead of 1.5.
+-   RT-F038: a pilot holds one kind of mine at a time (`rogue.cfg` HeldCategory Limit7=1), so another kind is sold only once the last is laid or sold. All kinds share the limit of three in space.
+-   Mines already laid stay in the sector, with their own kind, when their owner changes to a hull that cannot lay them.
+-   Still open: the Shard Mine (its spray of projectiles is undecoded), and the Disruptor, Concussion and Repulsor Mines (they disable or push ships).
+
 ## Entry and time-away fixes from the backlog review — December 22, 2026
 
 -   A pilot who comes back from spectator mode now enters through the team's original entry warp group, like any other entry (RT-F052), instead of one fixed point. The point is drawn once per stay in spectator mode, so the saved ship, a relaunch and the ship picker agree (review of #146, R2-1).

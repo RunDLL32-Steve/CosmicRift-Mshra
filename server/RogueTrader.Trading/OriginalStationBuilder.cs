@@ -82,7 +82,7 @@ public static class OriginalStationBuilder
         var (refinery, moreRefineries) = Refineries(veh, lio, items, map, produceRadius);
         return Build(items, OriginalTradingPost.FromRecords(veh, items), home ?? StationName(veh), refinery, OriginalRepairDock.FromRecords(veh, items),
             OriginalShipBuilder.StationShips(hulls, items), [.. moreRefineries, .. Outposts(veh, lio, map, teams, produceRadius)],
-            OriginalWeaponBuilder.StationWeapons(hulls, items));
+            OriginalWeaponBuilder.StationWeapons(hulls, items), OriginalMineBuilder.StoreMines(hulls, items));
     }
 
     /// <summary>
@@ -167,7 +167,8 @@ public static class OriginalStationBuilder
 
     public static StationDefinition Build(OriginalItemCatalog items, IReadOnlyList<OriginalTradeRecipe> recipes, string stationName,
         RefineryDefinition? refinery = null, IReadOnlyList<OriginalRepairService>? repairDock = null, IReadOnlyList<StationShip>? ships = null,
-        IReadOnlyList<ServiceSite>? outposts = null, IReadOnlyList<StationWeapon>? weapons = null)
+        IReadOnlyList<ServiceSite>? outposts = null, IReadOnlyList<StationWeapon>? weapons = null,
+        IReadOnlyList<StationMunition>? mines = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(recipes);
@@ -202,14 +203,14 @@ public static class OriginalStationBuilder
         var upgrades = OriginalUpgrade.All(items).Select(u => Upgrade(u.Item, u.Family))
             .Concat(OriginalArmor.All(items).Select(a => Upgrade(a.Item, OriginalArmor.ArmorCategory)))
             .ToList();
-        var plasmaMine = OriginalMineBuilder.PlasmaMine(items);
+        mines ??= [];
         return new StationDefinition
         {
             StationId = StationId,
             Name = stationName,
             EvidenceClassification = "ORIGINAL+NEW",
             Source = $"Derived by OriginalStationBuilder from pinned {PinnedAssets.Itm.RelativePath} and {PinnedAssets.Veh.RelativePath} (VEH id {OriginalTradingPost.VehicleId}; refinery VEH id {OriginalRefinery.VehicleId} at {OriginalSafeZones.LioRogue.RelativePath} actor {RefineryActor}); regenerate, never hand-edit.",
-            NewValues = [.. NewValueNotes, OriginalMineBuilder.StationNote(plasmaMine)],
+            NewValues = [.. NewValueNotes, .. mines.Select(OriginalMineBuilder.StationNote)],
             X = StationX,
             Y = StationY,
             DockRadius = DockRadius,
@@ -220,7 +221,7 @@ public static class OriginalStationBuilder
             Upgrades = upgrades,
             Weapons = weapons ?? [],
             Ammunition = weapons is null ? [] : OriginalWeaponBuilder.StoreAmmunition(items),
-            Munitions = [plasmaMine],
+            Munitions = mines,
             WarpAbilities = WarpAbilities(items),
             Collectibles =
             [

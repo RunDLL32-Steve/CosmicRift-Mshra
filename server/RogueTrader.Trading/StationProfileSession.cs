@@ -126,7 +126,23 @@ public sealed class StationProfileSession
 
     /// <summary>Buys space mines (RT-F038) or ammunition at the home store the ship is docked at; the carry limit is the cargo rule's.</summary>
     public Task<TransactionResult> BuyMunitionAsync(string itemId, int quantity, float shipX, float shipY, CancellationToken ct = default) =>
-        _trading.BuyAsync(RequireProfile(), shipX, shipY, new BuyRequest(NewId(), RequireProfile(), SiteFor(SiteServices.Store, shipX, shipY), itemId, quantity), ct);
+        MunitionRefusal(itemId) is var refusal && refusal != RejectionReason.None ? Task.FromResult(Refused(NewId(), refusal)) : _trading.BuyAsync(RequireProfile(), shipX, shipY, new BuyRequest(NewId(), RequireProfile(), SiteFor(SiteServices.Store, shipX, shipY), itemId, quantity), ct);
+
+    /// <summary>
+    /// Why this mine cannot be bought now (<see cref="RejectionReason.None"/> when it can): the flown hull cannot lay it, or the pilot
+    /// holds another kind (CFG [HeldCategory] Limit7=1, the emulator's <c>Player.heldCategoryCheck</c>: one kind of item at a time).
+    /// </summary>
+    public RejectionReason MunitionRefusal(string itemId)
+    {
+        if (Profile is not { } profile || Station.Munitions.FirstOrDefault(m => m.Id == itemId) is not { } munition) return RejectionReason.None;
+        if (!munition.Hulls.Contains(profile.ShipHullId ?? "")) return RejectionReason.WeaponNotForHull;
+        return OtherMineHeld(itemId) is null ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
+    }
+
+    /// <summary>The other kind of mine the pilot holds, if any.</summary>
+    public StationMunition? OtherMineHeld(string itemId) =>
+        Profile is { } profile && !profile.Inventory.ContainsKey(itemId)
+            ? Station.Munitions.FirstOrDefault(m => m.Id != itemId && profile.Inventory.GetValueOrDefault(m.Id) > 0) : null;
 
     /// <summary>Sells space mines or ammunition back at the home store the ship is docked at.</summary>
     public Task<TransactionResult> SellMunitionAsync(string itemId, int quantity, float shipX, float shipY, CancellationToken ct = default) =>
