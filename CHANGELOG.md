@@ -19,6 +19,11 @@
 -   NEW: a gun you bought is now used ahead of the one your ship came with, even when it costs the same or less. That holds for every ship you own that can carry it: a Laser Cannon bought for the Asp also takes the place of the D-Cannon on your Grazi ships. Selling it puts the ships' own guns back. This also lets Grazi pilots buy the Moltor Cannon.
 -   Still open: beams bouncing off walls, the original beam trails, the X-Laser and the Dual Laser Cannon. The original news file asks for an Advanced Fire Control that the original item file does not contain, so nothing extra is needed.
 
+## Structures built close together all work — December 24, 2026
+
+-   Fixed: a Micro Refinery, Micro Repair Dock or manufactory built within range of another structure could not be used, although it cost its kit and took the team's place for it. Only the oldest structure in range opened, so a refinery built on the spot at your own outpost was lost.
+-   Every structure in range now takes its own orders. The station screen has a GO TO button that moves on to the next one, and each keeps its own prices.
+
 ## Pilots build a Defense Manufactory — December 22, 2026
 
 -   RT-F057: home stores sell the Defense Manufactory kit for its original 750 credits, and the Nanobot Control System it needs for 5,000. The control system only has to be in your hold and is not used up.

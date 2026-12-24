@@ -505,6 +505,25 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(readWorld().BuiltStructures.Count() == 2 && session.BuiltSites.Count == 1 && !session.Profile!.Inventory.ContainsKey(satelliteKit.Id),
                 "A relaunch must keep both structures and must not give the kits back.");
             GD.Print($"STATION SMOKE PASS: a {kit.Name} kit bought for {kit.Buy:N0} credits built a {kit.Structure.Kind.Name} with Home; it built a {satelliteKit.Name}, and both stand after a relaunch");
+            // A Micro Refinery built on the spot at the outpost shares its range: the station screen must reach both.
+            var refineryKit = station.Structures.Single(s => s.Service == SiteServices.Refine);
+            Require((await session.GrantPickupAsync("smoke-refinery", new CargoPickup(1, "smoke-kit", refineryKit.Id, 1, 0))).Status == TransactionStatus.Applied, "The Micro Refinery kit must fit the hold.");
+            client.ReloadProfile();
+            var outpost = session.BuiltSites.Single();
+            Teleport(new System.Numerics.Vector2(outpost.X, outpost.Y));
+            for (var frame = 0; frame < 40; frame++) await nextPhysicsFrame();
+            Tap(Key.Home);
+            for (var frame = 0; frame < 60 && client.PendingPickups > 0; frame++) await nextPhysicsFrame();
+            Require(session.BuiltSites.Count == 2, $"Home must build the {refineryKit.Name} at the outpost, got '{hud.NoticeText}'.");
+            await DockAt(outpost);
+            var nextSite = client.Station.FindChildren("StationNextSite", "Button", true, false).Cast<Button>().Single();
+            Require(nextSite.Visible, "Two structures in range must both be offered.");
+            nextSite.EmitSignal(Button.SignalName.Pressed);
+            Require(client.AtRefinery && client.Station.RefineryMode && client.Station.TitleText == refineryKit.Structure.Kind.Name.ToUpperInvariant(), $"The next site must be the Micro Refinery, got '{client.Station.TitleText}'.");
+            nextSite.EmitSignal(Button.SignalName.Pressed);
+            Require(client.DockedSite?.StationId == outpost.StationId, "The button must come back to the outpost.");
+            await Undock();
+            GD.Print("STATION SMOKE PASS: a Micro Refinery built at the outpost and the outpost itself are both usable from one dock");
 
             // A destroyed ship costs 20% of the credits held, saved once, then respawns at the spawn with a full hull, keeping
             // weapons and upgrades; the cargo in the hold leaves the profile and spills into space where the ship died (Steve, Nov 3-4 2026).
