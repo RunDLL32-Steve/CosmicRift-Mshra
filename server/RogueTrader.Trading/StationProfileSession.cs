@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using RogueTrader.GameData;
 using RogueTrader.Persistence;
 using RogueTrader.Simulation;
 
@@ -123,10 +124,33 @@ public sealed class StationProfileSession
     /// <summary>Loads the profile, creating it with the station's starting wallet only when it cleanly does not exist.</summary>
     public async Task<ProfileOpenOutcome> OpenOrCreateAsync(string profileId, CancellationToken ct = default)
     {
+        var opened = await OpenAsync(profileId, ct).ConfigureAwait(false);
+        return opened.Status == ProfileLoadStatus.NotFound ? await CreateAsync(profileId, _shipHullId, ct).ConfigureAwait(false) : opened;
+    }
+
+    /// <summary>Loads the profile and creates nothing: <see cref="ProfileLoadStatus.NotFound"/> means a new pilot, who must choose a ship first.</summary>
+    public async Task<ProfileOpenOutcome> OpenAsync(string profileId, CancellationToken ct = default)
+    {
         ProfileId = profileId;
-        var load = await _processor.OpenProfileAsync(profileId, ct).ConfigureAwait(false);
-        if (load.Status != ProfileLoadStatus.NotFound) return Describe(load, created: false);
-        var created = await _repository.CreateAsync(PlayerProfile.CreateNew(profileId, Station.StartingWallet, _shipHullId), ct).ConfigureAwait(false);
+        return Describe(await _processor.OpenProfileAsync(profileId, ct).ConfigureAwait(false), created: false);
+    }
+
+    /// <summary>
+    /// Creates a new pilot's profile in the ship they chose (RT-F035). The choice is the creation itself: the repository never
+    /// creates over an existing save, so it can be made only once, and leaving before choosing saves nothing.
+    /// </summary>
+    public Task<ProfileOpenOutcome> CreateInShipAsync(string profileId, string hullId, ShipRoster roster, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        return roster.StartingShips.Any(s => s.HullId == hullId)
+            ? CreateAsync(profileId, hullId, ct)
+            : Task.FromResult(new ProfileOpenOutcome(false, false, ProfileLoadStatus.NotFound, -1, $"A new pilot cannot start in hull '{hullId}'."));
+    }
+
+    private async Task<ProfileOpenOutcome> CreateAsync(string profileId, string? hullId, CancellationToken ct)
+    {
+        ProfileId = profileId;
+        var created = await _repository.CreateAsync(PlayerProfile.CreateNew(profileId, Station.StartingWallet, hullId), ct).ConfigureAwait(false);
         if (created.Status != ProfileSaveStatus.Saved)
             return new ProfileOpenOutcome(false, false, ProfileLoadStatus.NotFound, -1, $"Could not create profile: {created.Status}.");
         return Describe(await _processor.OpenProfileAsync(profileId, ct).ConfigureAwait(false), created: true);

@@ -21,6 +21,12 @@
 -   While the sector map is open, Home still centres the map and builds nothing.
 -   Still open: the outpost fires one of its cannon's two barrels (the offsets are undecoded), stealing an outpost at 10% hull (RT-F058), and the original art.
 
+## New pilots choose their first ship — December 24, 2026
+
+-   RT-F035: a new pilot now chooses their first ship, free and once, from all twelve original hulls (four Terran, four Skithzar, four Grazi), as the original's game overview describes. Until now everyone started in the Terran Asp, so the eight other ships, and the guns, bombs and mines only they can carry, could not be reached.
+-   The choice sets the pilot's race: later ships are still sold only to a pilot who owns one of the same race. Closing the game before choosing saves nothing; an existing pilot keeps their ships and is not asked.
+-   Still open: starting over with another ship (the original's `?wipecharacter`).
+
 ## Moltor and Bio Mines — December 22, 2026
 
 -   RT-F090 and RT-F126: home stores sell the Moltor Mine to the four Grazi hulls and the Bio Mine to the four Skithzar hulls, at the original 25 credits, bought back for 25, up to ten in the hold. Both work like the Plasma Mine; the Bio Mine does Explosive hull damage instead of Energy, and they take 1.75 and 2 seconds between drops instead of 1.5.

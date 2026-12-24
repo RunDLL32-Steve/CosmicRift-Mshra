@@ -631,6 +631,29 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(client.Team?.Name == "Free Traders" && Math.Abs(readWorld().Player.Position.X - deep.X) < 0.01f && Math.Abs(readWorld().Player.Position.Y - deep.Y) < 0.01f,
                 "A relaunch must keep the Free Traders team and the saved deep space position.");
             GD.Print($"STATION SMOKE PASS: joined Free Traders from the store zone (server checked), warped to ({deep.X:0}, {deep.Y:0}) in deep space, leaving refused in open space, team kept across a relaunch");
+            // RT-F035: a new pilot chooses their first ship, once, from the twelve originals; the choice decides what the stores sell them.
+            var secondRoot = Path.Combine(client.ProfileRoot, "second-pilot");
+            client.ReopenProfileFromDisk(secondRoot);
+            Require(client.Session is null, "A pilot without a save must have no profile before choosing a ship.");
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.ShipPickerVisible && client.Picker.OfferedHulls.Count == 12, $"A new pilot must be offered the twelve original ships, got {client.Picker.OfferedHulls.Count}.");
+            client.ReopenProfileFromDisk();
+            Require(client.Session is null, "Leaving before choosing must save no profile.");
+            const string rakKir = "2005", moltorMine = "1044", bioMine = "1039";
+            Require(client.Picker.Press(rakKir) && !client.ShipPickerVisible && client.ActiveHullId == rakKir, $"Choosing the Rak'Kir must start the pilot in it: {client.Picker.StatusText}");
+            var grazi = client.Session!;
+            Require(grazi.Profile!.OwnedShips.Keys.SequenceEqual(new[] { rakKir }) && grazi.Profile.Wallet == station.StartingWallet && readWorld().Player.Definition.Id == rakKir
+                && readWorld().Player.Hull == readWorld().Player.Definition.Defense.MaximumHull,
+                "The new pilot must own only the chosen ship, with the starting wallet and a full hull.");
+            Require(grazi.MunitionRefusal(moltorMine) == RejectionReason.None && grazi.MunitionRefusal(bioMine) == RejectionReason.WeaponNotForHull,
+                "The stores must sell a Grazi pilot the Moltor Mine and refuse the Bio Mine.");
+            client.ReopenProfileFromDisk();
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.ActiveHullId == rakKir && client.Picker.OfferedHulls.SequenceEqual(new[] { rakKir }), "After a relaunch the pilot must fly the chosen ship and not be offered the choice again.");
+            Require(client.Picker.Press(rakKir), "The pilot must be able to fly on.");
+            GD.Print("STATION SMOKE PASS: a new pilot chose the Rak'Kir from the twelve original ships, once, and the stores sell them Grazi mines");
             GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post instant wreckage trade and timed refined-ore trade, Repair Dock timed original repair and guard, the 60-second dock rule's warning, spectator mode and return at the team spawn in the same or another owned ship, Cold Harbor store and hangar for the first pilot's team, upgrade effect and resale (kept across destruction and relaunch), inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen, Free Traders join into deep space kept across a relaunch verified.");
             return true;
         }

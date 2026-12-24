@@ -50,7 +50,44 @@ public sealed class OwnedShipSessionTests
         }
     }
 
+    [Fact]
+    public async Task ANewPilotChoosesTheirFirstShipOnceAndOnlyFromTheStartingShips()
+    {
+        var roster = ShipRoster.FromJson(File.ReadAllText(DataFile("ships", "roster.json")));
+        var station = StationDefinition.FromJson(File.ReadAllText(DataFile("stations", "trading_outpost.json")));
+        var repo = new InMemoryProfileRepository();
+        var session = new StationProfileSession(repo, station, "2002", TestCargo.Capacity);
+
+        // Opening creates nothing, and the legacy Interceptor or an unknown hull cannot be chosen.
+        Assert.Equal(ProfileLoadStatus.NotFound, (await session.OpenAsync(Profile)).Status);
+        Assert.Null(session.Profile);
+        foreach (var refused in new[] { Starter, "9999" })
+            Assert.False((await session.CreateInShipAsync(Profile, refused, roster)).Succeeded);
+        Assert.Equal(ProfileLoadStatus.NotFound, (await session.OpenAsync(Profile)).Status);
+
+        var chosen = await session.CreateInShipAsync(Profile, "2005", roster); // the Grazi Rak'Kir
+        Assert.True(chosen.Succeeded && chosen.Created);
+        Assert.Equal("2005", session.Profile!.ShipHullId);
+        Assert.Equal(new[] { "2005" }, session.Profile.OwnedShips.Keys);
+        Assert.Equal(station.StartingWallet, session.Profile.Wallet);
+
+        // The race decides what the stores sell: Grazi mines, not Skithzar ones.
+        Assert.Equal(RejectionReason.None, session.MunitionRefusal("1044"));
+        Assert.Equal(RejectionReason.WeaponNotForHull, session.MunitionRefusal("1039"));
+
+        // A second choice, from this or another session, is refused and changes nothing.
+        var again = new StationProfileSession(repo, station, "2002", TestCargo.Capacity);
+        Assert.False((await session.CreateInShipAsync(Profile, "2001", roster)).Succeeded);
+        Assert.False((await again.CreateInShipAsync(Profile, "2001", roster)).Succeeded);
+        Assert.True((await again.OpenAsync(Profile)).Succeeded);
+        Assert.Equal("2005", again.Profile!.ShipHullId);
+        Assert.Equal("2005", session.Profile!.ShipHullId);
+    }
+
     [Theory]
+    [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" } ], "startingShips": [ { "hullId": "b", "race": "R", "description": "D" } ] }""")]
+    [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" } ], "startingShips": [ { "hullId": "a", "race": "", "description": "D" } ] }""")]
+    [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" } ], "startingShips": [ { "hullId": "a", "race": "R", "description": "D" }, { "hullId": "a", "race": "R", "description": "D" } ] }""")]
     [InlineData("""{ "starterHullId": "a", "ships": [] }""")]
     [InlineData("""{ "starterHullId": "b", "ships": [ { "hullId": "a", "definition": "a.json" } ] }""")]
     [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" }, { "hullId": "a", "definition": "b.json" } ] }""")]

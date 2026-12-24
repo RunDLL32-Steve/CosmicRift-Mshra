@@ -101,6 +101,19 @@ public sealed class OriginalShipTests
     }
 
     [RequiresOriginalAssetsFact]
+    public void ANewPilotChoosesFromTheTwelveOriginalHulls_FourPerRace()
+    {
+        // NWS 26-29 "the first thing he needs to do is select a ship"; CFG FirstTimeSkillSetup setexp=1 pays for one RPG hull row at price 1.
+        Assert.All(Hulls.Hulls, h => Assert.Equal("1", h.RpgRecord.Value(RpgFields.RecordType)));
+        var cfg = File.ReadAllLines(Path.Combine(OriginalAssets.Root!, OriginalCfg.Rogue.RelativePath));
+        Assert.Contains("FirstTimeSkillSetup=wipeskill,setexp=1", cfg.Select(l => l.Trim()));
+        var starting = OriginalShipBuilder.StartingShips(Hulls);
+        Assert.Equal(Hulls.Hulls.Select(OriginalShipBuilder.HullId), starting.Select(s => s.HullId));
+        Assert.Equal(new[] { ("Grazi", 4), ("Skithzar", 4), ("Terran", 4) }, starting.GroupBy(s => s.Race).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key));
+        Assert.Equal("Terran Special Ops AeroSpace Fighter", starting[0].Description);
+    }
+
+    [RequiresOriginalAssetsFact]
     public void TheStationSellsEachHullAtItsOriginalPriceToAPilotOfTheSameRace()
     {
         var hulls = Hulls;

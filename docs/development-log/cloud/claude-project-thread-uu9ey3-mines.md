@@ -2,7 +2,7 @@ Review status: ready-for-review
 
 # Branch log: claude/project-thread-uu9ey3-mines (Moltor and Bio Mines)
 
-Scope: playable slices of RT-F090 and RT-F126, and the one-kind and shared live limits of RT-F038. Details and open questions: [plan entry](../../../server/RogueTrader.Simulation/plan.d/rt-f038.md).
+Scope: store and simulation support for the Moltor and Bio Mines (RT-F090 and RT-F126) for pilots who fly a Grazi or Skithzar hull, and the one-kind and shared live limits of RT-F038. On this branch alone no new pilot can reach such a hull, only the Terran ones and the Plasma Mine (review finding R2-1 of #156); the starting ship choice on `claude/project-thread-uu9ey3` opens the way. Details and open questions: [plan entry](../../../server/RogueTrader.Simulation/plan.d/rt-f038.md).
 
 Contains `claude/project-thread-xl0fa3` (PR #155), which contains #153 and #154. Merge after #155.
 
