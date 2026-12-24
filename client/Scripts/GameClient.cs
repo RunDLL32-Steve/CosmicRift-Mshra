@@ -86,6 +86,8 @@ public partial class GameClient : Node2D
     private readonly Dictionary<string, WeaponDefinition> _weapons = new(StringComparer.Ordinal);
     private ShipPicker _shipPicker = null!;
     private bool _shipPickerVisible;
+    /// <summary>The open session of a pilot who has no profile yet; it becomes <see cref="_session"/> once they choose their first ship.</summary>
+    private StationProfileSession? _newPilot;
     private (string WorldInstanceId, long Tick)? _pendingDestruction;
     private long _nextDestructionRetryTick;
     // The full-size Rogue sector (G10 F10): its walls and terrain, and the small practice sector the flight smoke test still flies.
@@ -222,6 +224,10 @@ public partial class GameClient : Node2D
             RefreshProfileViews();
             var args = userArgs;
             var smokeRequested = args.Contains("--smoke-test");
+            var captureStartingShips = args.Contains("--capture-starting-ships");
+            // Fixtures that drive their own screens start in the Asp; everyone else chooses (below).
+            if (_newPilot is not null && !captureStartingShips && args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && !a.StartsWith("--profile-dir=", StringComparison.Ordinal)))
+                ChooseShip(_roster.StarterHullId);
             var originalInputRequested = args.Contains("--verify-original-input");
             for (var i = 0; i < args.Length; i++)
                 if (args[i] == "--capture" && i + 1 < args.Length) _capturePath = args[i + 1];
@@ -258,7 +264,7 @@ public partial class GameClient : Node2D
             // The player picks a ship whenever the client and map load (Steve, Nov 3 2026). Acceptance, capture and inspection runs
             // drive their own fixtures and keep flying the active ship.
             var fixtureRun = smokeRequested || hullSpriteCheck || originalInputRequested || _verifyOriginals || _capturePath is not null || _inspectionVisible || _stationVisible || _paused || _sectorMap.Visible;
-            if (!fixtureRun || args.Contains("--capture-ship-picker")) ShowShipPicker();
+            if (!fixtureRun || args.Contains("--capture-ship-picker") || captureStartingShips) ShowShipPicker();
             if (hullSpriteCheck) RunHullSpriteCheck();
             else if (smokeRequested)
             {
@@ -644,21 +650,28 @@ public partial class GameClient : Node2D
     public ServiceSite? DockedSite => _stationVisible ? _dockedSite : null;
     public TeamDefinition? Team => _team;
     public string ProfileStatus => _profileStatus;
+    public string ProfileRoot => _profileRoot;
     public bool Paused => _paused;
 
     /// <summary>Opens the single-owner local save and the authoritative station services; failures leave services offline.</summary>
     private void OpenProfile()
     {
         _session = null;
+        _newPilot = null;
         try
         {
             _repository = FileProfileRepository.Open(_profileRoot, new PersistenceOptions(), ProfileSchemaMigrations.BuiltIn);
             // The sector file shares the save folder's single-owner lock: a second client never reads or writes it.
             _sectorStore = new SectorStateStore(_profileRoot);
             var session = new StationProfileSession(_repository, _stationDefinition, _catalog.Ship.Id, _catalog.Ship.Cargo.Capacity) { KillReward = _killReward };
-            var outcome = Await(session.OpenOrCreateAsync(LocalProfileId));
+            var outcome = Await(session.OpenAsync(LocalProfileId));
             _profileOutcome = outcome.Message;
             if (outcome.Succeeded) _session = session;
+            else if (outcome.Status == ProfileLoadStatus.NotFound)
+            {
+                _newPilot = session;
+                _profileOutcome = "New pilot: choose a ship to begin.";
+            }
         }
         catch (ProfileRepositoryLockedException)
         {
@@ -672,7 +685,10 @@ public partial class GameClient : Node2D
     }
 
     /// <summary>Exit/relaunch boundary used by the smoke test: drops every in-memory service and reopens the save folder.</summary>
-    public void ReopenProfileFromDisk()
+    public void ReopenProfileFromDisk() => ReopenProfileFromDisk(_profileRoot);
+
+    /// <summary>The same, opening another save folder.</summary>
+    public void ReopenProfileFromDisk(string profileRoot)
     {
         if (_stationVisible) SetStationVisible(false); // undocking saves the ship; otherwise reopen exactly what is on disk
         // What a quit does (see _ExitTree), then forget everything held in memory, as a relaunched process would.
@@ -688,6 +704,7 @@ public partial class GameClient : Node2D
         _repository?.Dispose();
         _repository = null;
         _sectorStore = null;
+        _profileRoot = profileRoot;
         OpenProfile();
         // A relaunched process knows nothing of the old roster: it joins again and the profile's chosen team (Free Traders) is kept.
         _teams = new TeamRoster(_teams.Teams);
@@ -1138,9 +1155,18 @@ public partial class GameClient : Node2D
 
     public void ShowShipPicker()
     {
-        if (_session?.Profile is not { } profile || profile.OwnedShips.Count == 0) return; // offline: keep flying the starter
-        SetSectorMapVisible(false);
-        _shipPicker.Show(profile, _roster, id => _shipCatalogs.TryGetValue(id, out var c) ? c.Ship : null, ActiveHullId);
+        ShipDefinition? DefinitionOf(string id) => _shipCatalogs.TryGetValue(id, out var c) ? c.Ship : null;
+        if (_newPilot is not null)
+        {
+            SetSectorMapVisible(false);
+            _shipPicker.ShowStartingShips(_roster, DefinitionOf);
+        }
+        else
+        {
+            if (_session?.Profile is not { } profile || profile.OwnedShips.Count == 0) return; // offline: keep flying the starter
+            SetSectorMapVisible(false);
+            _shipPicker.Show(profile, _roster, DefinitionOf, ActiveHullId);
+        }
         _shipPickerVisible = true;
         _hud.Visible = false;
     }
@@ -1151,6 +1177,11 @@ public partial class GameClient : Node2D
     /// </summary>
     public void ChooseShip(string hullId)
     {
+        if (_newPilot is not null)
+        {
+            StartNewPilot(hullId);
+            return;
+        }
         if (_session?.Profile is null) return;
         if (!_shipCatalogs.ContainsKey(hullId))
         {
@@ -1194,6 +1225,32 @@ public partial class GameClient : Node2D
         _shipPicker.Visible = false;
         _hud.Visible = !_stationVisible && !_inspectionVisible;
         Notice(returned ? $"Flying the {_catalog.Ship.Name}, back from spectator mode at your team's entry point." : $"Flying the {_catalog.Ship.Name}.");
+    }
+
+    /// <summary>
+    /// A new pilot's first ship: the server creates the profile in the chosen hull, and only then does the pilot enter, at the
+    /// team's entry warp with a full hull.
+    /// </summary>
+    private void StartNewPilot(string hullId)
+    {
+        var outcome = Await(_newPilot!.CreateInShipAsync(LocalProfileId, hullId, _roster));
+        _profileOutcome = _profileStatus = outcome.Message;
+        if (!outcome.Succeeded)
+        {
+            _shipPicker.SetStatus($"Could not start: {outcome.Message}", error: true);
+            return;
+        }
+        _session = _newPilot;
+        _newPilot = null;
+        FlyActiveShip();
+        _world = NewWorld(restoreSavedShip: true, loadSector: false);
+        _view.SetWorld(_world);
+        SaveShip();
+        _shipPickerVisible = false;
+        _shipPicker.Visible = false;
+        _hud.Visible = !_stationVisible && !_inspectionVisible;
+        RefreshProfileViews();
+        Notice($"Welcome, pilot. Flying the {_catalog.Ship.Name}.");
     }
 
     /// <summary>

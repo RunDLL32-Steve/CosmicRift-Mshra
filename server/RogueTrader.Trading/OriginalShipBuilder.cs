@@ -157,6 +157,21 @@ public static class OriginalShipBuilder
         };
     }
 
+    private const string HullCategoryPrefix = "Ship Hull - ";
+
+    /// <summary>
+    /// What a new pilot chooses from (RT-F035). NWS/Rogue.nws 26-29: "the first thing he needs to do is select a ship", and it
+    /// cannot be selected again. CFG [Event] FirstTimeSkillSetup=wipeskill,setexp=1 gives a new character one experience point and
+    /// every RPG hull row costs exactly one (emulator <c>Player.skillModify</c>), so each of the twelve can be chosen, once.
+    /// </summary>
+    public static IReadOnlyList<StartingShip> StartingShips(OriginalHullCatalog hulls)
+    {
+        ArgumentNullException.ThrowIfNull(hulls);
+        return hulls.Hulls.Select(h => h.Category.StartsWith(HullCategoryPrefix, StringComparison.Ordinal)
+            ? new StartingShip(HullId(h), h.Category[HullCategoryPrefix.Length..], h.RpgRecord.Value(RpgFields.Description))
+            : throw new InvalidOperationException($"RPG row {h.RpgRowNumber}: category '{h.Category}' names no race.")).ToList();
+    }
+
     /// <summary>The Asp is the starter; the Interceptor stays listed (last) so saves that own it keep flying it.</summary>
     public static ShipRoster Roster(OriginalHullCatalog hulls, OriginalItemCatalog items)
     {
@@ -165,6 +180,7 @@ public static class OriginalShipBuilder
         return new ShipRoster
         {
             StarterHullId = StarterVehicleId.ToString(CultureInfo.InvariantCulture),
+            StartingShips = StartingShips(hulls),
             Ships = hulls.Hulls.Select(h => new ShipRosterEntry(HullId(h), FileName(h)))
                 .Append(new ShipRosterEntry(LegacyStarterHullId, LegacyStarterDefinition)).ToList(),
             Weapons = OriginalWeaponBuilder.AllWeapons(hulls, items)
