@@ -1,5 +1,12 @@
 # Changelog
 
+## Home stores sell beam weapons — December 24, 2026
+
+-   The Weapons page has three more original guns: Laser Cannon 2,000, HEL Cannon 3,000 and Particle Beam 5,000 credits. Every ship can carry them and they use no ammunition. Their shots fly almost twice as fast as a cannon's (400 against 220 pixels per second) but cost more energy.
+-   NEW: a beam keeps 55% of your ship's speed, where a cannon shot keeps all of it. The original value is -550 and its sign is unexplained.
+-   NEW: a gun you bought is now used ahead of the one your ship came with, even when it costs the same or less. Selling it puts the ship's own gun back. This also lets Grazi pilots buy the Moltor Cannon.
+-   Still open: beams bouncing off walls, the original beam trails, the X-Laser and the Dual Laser Cannon. The original news file asks for an Advanced Fire Control that the original item file does not contain, so nothing extra is needed.
+
 ## Pilots build a Defense Manufactory — December 22, 2026
 
 -   RT-F057: home stores sell the Defense Manufactory kit for its original 750 credits, and the Nanobot Control System it needs for 5,000. The control system only has to be in your hold and is not used up.

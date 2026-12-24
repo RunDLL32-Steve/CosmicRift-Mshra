@@ -50,3 +50,16 @@ Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not 
 Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
 
 Resume point: independent review.
+
+## December 24, 2026: beam weapons (after #158)
+
+Scope: playable slices of RT-F169, RT-F170, RT-F223 (Laser Cannon) and the beam part of RT-F036. Details, evidence classes and open questions: [plan entry](../../../server/RogueTrader.Trading/plan.d/beam-weapons.md).
+
+-   Home stores sell the Laser Cannon, HEL Cannon and Particle Beam. Their shots keep 55% of the ship's velocity.
+-   A bought gun is fitted ahead of the hull's own gun.
+
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): client build 0 errors; `dotnet test tests/Unit` with pinned assets at `eb1514e`: 1,624 passed, 0 failed, 5 existing skips; 6 integration tests passed; Godot `--smoke-test` passed; Weapons page checked in a rendered capture; `format-check.py` and `check-trackers.py` pass.
+
+Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
+
+Resume point: independent review.

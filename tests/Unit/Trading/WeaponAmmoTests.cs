@@ -101,7 +101,8 @@ public sealed class WeaponAmmoTests
     [InlineData(Asp, Mass, MassPellets, Mass)]
     [InlineData(Asp, Light + "," + Mass, LightPellets, Light)] // the better gun is empty
     [InlineData(Asp, Mass + "," + Meson, MassPellets, Meson)]
-    [InlineData(RakKir, Moltor, MoltorRocks, DCannon)]        // same price: the hull's own gun stays
+    [InlineData(RakKir, Moltor, MoltorRocks, Moltor)]         // same price as the hull's own gun: the bought one is fitted
+    [InlineData(RakKir, Moltor, "", DCannon)]
     public void AGunWithNoAmmunitionIsPassedOver(string hull, string owned, string carried, string expected) =>
         Assert.Equal(expected, WeaponFitting.Fitted(Station(), hull, owned.Split(','), WeaponFitting.GunSlot,
             carried.Split(',', StringSplitOptions.RemoveEmptyEntries).ToDictionary(i => i, _ => 1))?.Id);

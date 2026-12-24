@@ -100,8 +100,8 @@ public static class OriginalWeaponBuilder
 
     /// <summary>
     /// The guns a store sells, in ITM order: projectile rows of the gun slot with a buy price that carry the ship's
-    /// own speed forward and live a positive time. That is nine: Plasma, Meson, Bio and D-Cannon and the Fusion Torch, and the Light,
-    /// Mass and Heavy Mass Driver and the Moltor Cannon, which use ammunition. The meaning of the beams' inheritedSpeed -550 is open.
+    /// own speed forward (see <see cref="InheritedShare"/>) and live a positive time. That is twelve: Plasma, Meson, Bio and D-Cannon and the Fusion Torch, the Light,
+    /// Mass and Heavy Mass Driver and the Moltor Cannon, which use ammunition, and the HEL Cannon, Particle Beam and Laser Cannon.
     /// </summary>
     public static IReadOnlyList<OriginalItem> StoreGuns(OriginalItemCatalog items) => Sold(items, GunHeldCategory).ToList();
 
@@ -111,7 +111,7 @@ public static class OriginalWeaponBuilder
         return items.Items.Where(i => OriginalProjectile.TryOf(i, out var p) && i.Buy.Value > 0
             && (heldCategory == GunHeldCategory || i.Record.Int(WeaponChainFields.AmmoItem).Value == 0)
             && i.Record.Int(HeldCategoryField).Value == heldCategory
-            && p!.InheritedSpeed.Value >= 0 && p.AliveTime.Value > 0);
+            && (p!.InheritedSpeed.Value >= 0 || (IsBeam(i) && heldCategory == GunHeldCategory)) && p.AliveTime.Value > 0);
     }
 
     /// <summary>
@@ -246,7 +246,7 @@ public static class OriginalWeaponBuilder
             EnergyCost = OriginalEnergyScale.ItemEnergy(energyCost),
             LifetimeSeconds = OriginalShipPhysics.LifetimeSeconds(projectile),
             InheritsShipVelocity = Fixture.InheritsShipVelocity,
-            InheritedVelocityShare = projectile.InheritedSpeed.Value is > 0 and < WholeInheritedSpeed ? projectile.InheritedSpeed.Value / (float)WholeInheritedSpeed : null,
+            InheritedVelocityShare = InheritedShare(item, projectile),
             Ammo = AmmoOf(item),
             Blast = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
@@ -255,22 +255,38 @@ public static class OriginalWeaponBuilder
                 + $"f[{ItmProjectileFields.MuzzleVelocity}] muzzleVelocity {projectile.MuzzleVelocity.Value} (thousandths of a pixel per 10 ms, G10 W2), "
                 + $"f[{ItmProjectileFields.AliveTime}] aliveTime {projectile.AliveTime.Value} (10 ms units, G10 W3)"
                 + (blast ? $"; damage radii f[{hullField - ItmDamageFields.RadiusBeforeInner}] and f[{ItmDamageFields.EnergyDamageInner - ItmDamageFields.RadiusBeforeInner}] in pixels, outer values one field after the inner ones." : "."),
-            NewValues = Notes(item.Record, projectile, blast),
+            NewValues = Notes(item, projectile, blast),
         };
     }
 
     /// <summary>f[94] inheritedSpeed of a shot that keeps all of the ship's velocity, read as per mille.</summary>
     private const int WholeInheritedSpeed = 1000;
+    private const string BeamCategory = "Beam Weapons";
+    private static bool IsBeam(OriginalItem item) => item.Category == BeamCategory;
+
+    /// <summary>
+    /// The share of the ship's velocity a shot keeps, or null for all of it. A beam's f[94] is -550, whose sign no source explains.
+    /// It is read as 55%: NWS/Rogue.nws 142 says beams "do not use your forward momentum as much as other projectiles" (the
+    /// reading Steve chose on December 24, 2026).
+    /// </summary>
+    private static float? InheritedShare(OriginalItem item, OriginalProjectile projectile)
+    {
+        var raw = IsBeam(item) ? Math.Abs(projectile.InheritedSpeed.Value) : projectile.InheritedSpeed.Value;
+        return raw is > 0 and < WholeInheritedSpeed ? raw / (float)WholeInheritedSpeed : null;
+    }
+
     /// <summary>f[58] reloadDelayNormal, f[60] reloadDelayAsync and f[66] recoil (the emulator's Docs/Itm/Projectile.txt elements 59, 61 and 67).</summary>
     private const int ReloadDelayField = 58, AsyncReloadDelayField = 60, RecoilField = 66;
 
-    private static IReadOnlyList<string> Notes(RawRecord record, OriginalProjectile projectile, bool blast)
+    private static IReadOnlyList<string> Notes(OriginalItem item, OriginalProjectile projectile, bool blast)
     {
+        var record = item.Record;
+        var share = InheritedShare(item, projectile);
         List<string> notes =
         [
             "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
             $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
-            $"Inherits {(projectile.InheritedSpeed.Value is <= 0 or WholeInheritedSpeed ? "the ship's whole velocity" : $"{projectile.InheritedSpeed.Value / 10f:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille, unvalidated).",
+            $"Inherits {(share is null ? "the ship's whole velocity" : $"{share * 100:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille{(projectile.InheritedSpeed.Value < 0 ? ", the sign unexplained; owner's choice, December 24, 2026" : "")}, unvalidated).",
             blast
                 ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). "
                     + (projectile.DamageMode.Value == EveryoneDamageMode

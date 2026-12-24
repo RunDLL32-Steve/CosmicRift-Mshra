@@ -244,7 +244,8 @@ public partial class StationScreen : CanvasLayer
         }
 
         Clear(_weapons);
-        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one gun slot and one bomb slot: the highest-priced one you own that fits is used. A gun with no ammunition is passed over.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one gun slot and one bomb slot, and uses the highest-priced weapon you bought that fits.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("With no bought gun, or no ammunition for it, the ship uses its own gun. Sell a gun to go back to a cheaper one.", 12, FlightHud.Muted));
         var slot = 0;
         foreach (var gun in _station.Weapons)
         {
