@@ -82,3 +82,14 @@ Scope: playable slice of RT-F264 (VEH 425). Details: [plan entry](../../../serve
 -   The kit, and the two products a launcher in the game fires.
 
 Verified in the cloud container: 1,633 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; Weapons page checked in a rendered capture (its Missiles rows are below the fold and were not captured).
+
+## December 24, 2026: fresh review of #159
+
+-   R3-1: the station smoke test buys a launcher and its rockets with an Excelsior, fires with N, checks the saved round and relaunches. It fails when either call that fits the launcher is removed (both tried).
+-   R3-2: a unit test covers the missile delay in the state hash; it fails without the line and without the name in it (both tried).
+-   R3-3: the launcher rows' buttons line up with the others.
+-   R3-4: README, CONTINUATION, PROGRESS and the folder plans describe the current testbed. No parity box changed.
+
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): 1,634 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the end of the Weapons page checked in a rendered capture; `format-check.py` and `check-trackers.py` pass.
+
+Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
