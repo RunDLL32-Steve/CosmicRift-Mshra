@@ -30,6 +30,7 @@ public partial class FlightHud : CanvasLayer
     private Label _objective = null!;
     private Label _controls = null!;
     private Label _status = null!;
+    private Label _systemsOff = null!;
     private Label _bindingHint = null!;
     private ProgressBar _hull = null!;
     private ProgressBar _shield = null!;
@@ -117,6 +118,16 @@ public partial class FlightHud : CanvasLayer
         _status.HorizontalAlignment = HorizontalAlignment.Center;
         _status.VerticalAlignment = VerticalAlignment.Center;
         root.AddChild(_status);
+        _systemsOff = Label("", 13, new Color("f4b66b"));
+        _systemsOff.Name = "HudSystemsOff";
+        _systemsOff.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+        _systemsOff.OffsetLeft = -390;
+        _systemsOff.OffsetRight = 390;
+        _systemsOff.OffsetTop = -150;
+        _systemsOff.OffsetBottom = -125;
+        _systemsOff.HorizontalAlignment = HorizontalAlignment.Center;
+        _systemsOff.VerticalAlignment = VerticalAlignment.Center;
+        root.AddChild(_systemsOff);
         BuildMenu(root);
         RefreshBindings();
     }
@@ -127,6 +138,17 @@ public partial class FlightHud : CanvasLayer
     /// <summary>The rounds left for a gun that needs ammunition; empty for one that only needs energy.</summary>
     private static string AmmoText(WorldSimulation world, WeaponDefinition weapon) => weapon.Ammo is not { } ammo ? ""
         : world.Cargo.Quantity(ammo.ItemId) is var left && left >= ammo.PerShot ? $" x{left}" : " (NO AMMO)";
+
+    /// <summary>The systems a disabling hit has switched off and the whole seconds left, for example "THRUST OFF 2 s"; empty when all work.</summary>
+    private static string SystemsOffText(WorldSimulation world)
+    {
+        var player = world.Player;
+        if (player.IsDestroyed || world.PlayerIsSpectator) return "";
+        return string.Join("  /  ", new[] { ("THRUST", player.ThrustOffUntil), ("TURNING", player.TurnOffUntil), ("WEAPONS", player.FireOffUntil), ("ENERGY RECHARGE", player.RechargeOffUntil) }
+            .Select(s => (Name: s.Item1, Ticks: s.Item2 - 1 - world.TickNumber)) // the system works again on the tick named, so the one before is the last
+            .Where(s => s.Ticks > 0)
+            .Select(s => $"{s.Name} OFF {Math.Ceiling(s.Ticks / (double)WorldSimulation.TickRate):0} s"));
+    }
 
     public void Update(WorldSimulation world, GameCatalog catalog)
     {
@@ -159,6 +181,7 @@ public partial class FlightHud : CanvasLayer
             : world.PlayerInSafeZone ? "SAFE ZONE  /  weapons offline, energy draining"
             : liveTargets == 0 && respawnSeconds is { } wait ? $"ALL TARGETS DESTROYED  /  new targets in {wait} s" : "";
         _status.Modulate = player.IsDestroyed ? new Color("f4b66b") : TextColor;
+        _systemsOff.Text = SystemsOffText(world);
     }
 
     public string CreditsText => _credits.Text;
@@ -167,6 +190,7 @@ public partial class FlightHud : CanvasLayer
     public string KitText { get; set; } = "";
     public string TelemetryText => _telemetry.Text;
     public string NoticeText => _notice.Text;
+    public string SystemsOffWarning => _systemsOff.Text;
 
     /// <summary>Short flight notice under the cargo line (kill rewards, unsaved-cargo warnings); empty hides it.</summary>
     public void SetNotice(string text, bool warning = false)
