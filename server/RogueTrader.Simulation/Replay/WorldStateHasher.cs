@@ -111,6 +111,7 @@ public static class WorldStateHasher
         hash = Add(hash, ship.Energy);
         hash = Add(hash, ship.NextFireTick);
         if (ship.NextBombTick != 0) hash = Add(hash, ship.NextBombTick); // digests of worlds without bombs are unchanged
+        if (ship.NextMissileTick != 0) hash = Add(Add(hash, "missile"), ship.NextMissileTick); // named, so it never reads as a bomb delay
         hash = Add(hash, ship.LastDamagedByShipId);
         hash = Add(hash, ship.DestroyedByShipId);
         return Add(hash, ship.LastDamageWeaponId);

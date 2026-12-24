@@ -119,6 +119,7 @@ public sealed partial class WorldSimulation
             ShipMotion.Recharge(Player, Map, engagedHyper);
             if (input.Fire && TryFire(Player.Weapon, Player.NextFireTick) is { } nextShot) Player.NextFireTick = nextShot;
             if (input.Bomb && Player.Bomb is { } bomb && TryFire(bomb, Player.NextBombTick) is { } nextBomb) Player.NextBombTick = nextBomb;
+            if (input.Missile && Player.Missile is { } missile && TryFire(missile, Player.NextMissileTick) is { } nextMissile) Player.NextMissileTick = nextMissile;
             if (input.LayMine) TryLayMine();
             // Laying a mine is an item use, which the emulator counts as activity like a shot.
             TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
@@ -205,6 +206,9 @@ public sealed partial class WorldSimulation
 
     /// <summary>Fits a bomb projector to the player's ship in place, or takes it off (null).</summary>
     public void ApplyPlayerBomb(WeaponDefinition? bomb) => Player.Bomb = bomb;
+
+    /// <summary>Fits a missile launcher to the player's ship in place, or takes it off (null).</summary>
+    public void ApplyPlayerMissile(WeaponDefinition? launcher) => Player.Missile = launcher;
 
     // NEW practice-range rule: the whole group comes back together, at its configured positions, as the next wave.
     private void RespawnTargets()

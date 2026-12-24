@@ -146,8 +146,20 @@
       "definition": "original_heavy_mass_driver.json"
     },
     {
+      "weaponId": "1040",
+      "definition": "original_hel_cannon.json"
+    },
+    {
+      "weaponId": "1043",
+      "definition": "original_particle_beam.json"
+    },
+    {
       "weaponId": "1068",
       "definition": "original_moltor_cannon.json"
+    },
+    {
+      "weaponId": "1073",
+      "definition": "original_laser_cannon.json"
     },
     {
       "weaponId": "1085",
@@ -184,6 +196,14 @@
     {
       "weaponId": "1081",
       "definition": "original_fusion_bomb.json"
+    },
+    {
+      "weaponId": "1006",
+      "definition": "original_tachyon_rocket_launcher.json"
+    },
+    {
+      "weaponId": "1054",
+      "definition": "original_moltor_crystal_launcher.json"
     },
     {
       "weaponId": "plasma_cannon",

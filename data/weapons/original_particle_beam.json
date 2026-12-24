@@ -1,0 +1,30 @@
+{
+  "id": "1043",
+  "name": "Particle Beam",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 400,
+  "projectileRadius": 3,
+  "damage": 6,
+  "shieldDrain": 300,
+  "damageType": "Energy",
+  "cooldownSeconds": 0.4,
+  "energyCost": 95,
+  "lifetimeSeconds": 5.5,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "blast": {
+    "hullRadius": 10,
+    "hullOuter": 6,
+    "drainRadius": 10,
+    "drainOuter": 300,
+    "hurtsOwner": false
+  },
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 100 (id 1043, 'Beam Weapons'): f[36] energy cost 95000, f[54] fireDelay 40 (10 ms units), f[172] drain 300000, f[160] Energy hull damage 6000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 4000 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 550 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=8; meaning open).",
+    "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; owner's choice, December 24, 2026, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+    "The shot explodes on the first wall (f[104] bounceCount=2 is not applied)."
+  ]
+}

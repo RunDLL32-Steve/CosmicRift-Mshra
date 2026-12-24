@@ -11,6 +11,7 @@ namespace RogueTrader.UnitTests.Trading;
 public sealed class WeaponStoreTests
 {
     private const string Plasma = "1004", Bio = "1036", DCannon = "1041", Meson = "1084", Torch = "1085";
+    private const string Hel = "1040", Particle = "1043", Laser = "1073";
     private const string PlasmaBomb = "1026", MesonBomb = "1033", FusionBomb = "1081", BlackoutBomb = "1074";
     private const string Asp = "2002", Excelsior = "2011", Skithist = "2001", RakKir = "2005", Legacy = "starter_interceptor";
 
@@ -21,7 +22,7 @@ public sealed class WeaponStoreTests
     public void ShippedGunsKeepTheirOriginalPricesAndEveryOneHasADefinition()
     {
         var station = Station();
-        Assert.Equal(new[] { (Plasma, "Plasma Cannon", 2000L), (Meson, "Meson Cannon", 9000L), (Bio, "Bio Cannon", 2000L), (DCannon, "D-Cannon", 5000L), (Torch, "Fusion Torch", 5500L) },
+        Assert.Equal(new[] { (Plasma, "Plasma Cannon", 2000L), (Meson, "Meson Cannon", 9000L), (Bio, "Bio Cannon", 2000L), (DCannon, "D-Cannon", 5000L), (Hel, "HEL Cannon", 3000L), (Particle, "Particle Beam", 5000L), (Laser, "Laser Cannon", 2000L), (Torch, "Fusion Torch", 5500L) },
             station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot && w.AmmoItemId is null).Select(w => (w.Id, w.Name, w.Price)));
         Assert.Equal(new[]
             {
@@ -29,7 +30,7 @@ public sealed class WeaponStoreTests
                 ("1075", "Tetron Bomb", 7500L), ("1015", "Mega Moltor Bomb", 7500L), (BlackoutBomb, "Blackout Bomb", 8500L), (FusionBomb, "Fusion Bomb", 6500L),
             },
             station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot).Select(w => (w.Id, w.Name, w.Price)));
-        Assert.Equal(17, station.Weapons.Count); // with the four ammunition guns of WeaponAmmoTests
+        Assert.Equal(22, station.Weapons.Count); // with the four ammunition guns of WeaponAmmoTests
         var roster = ShipRoster.FromJson(Data("ships", "roster.json"));
         foreach (var weapon in station.Weapons)
             Assert.Equal(weapon.Id, GameCatalog.WeaponFromJson(Data("weapons", roster.Weapons.Single(w => w.WeaponId == weapon.Id).Definition)).Id);
@@ -41,9 +42,9 @@ public sealed class WeaponStoreTests
     [RequiresOriginalAssetsFact]
     public void OnlyGunsWhoseRulesAreKnownAreSold()
     {
-        // The beams are left out: their inheritedSpeed is -550.
+        // The X-Laser is a bomb-slot beam that passes through things, and the Dual guns are child chains: both are left out.
         var names = OriginalWeaponBuilder.StoreGuns(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
-        Assert.Equal(new[] { "Plasma Cannon", "Mass Driver", "Meson Cannon", "Bio Cannon", "D-Cannon", "Light Mass Driver", "Heavy Mass Driver", "Moltor Cannon", "Fusion Torch" }, names);
+        Assert.Equal(new[] { "Plasma Cannon", "Mass Driver", "Meson Cannon", "Bio Cannon", "D-Cannon", "Light Mass Driver", "Heavy Mass Driver", "HEL Cannon", "Particle Beam", "Moltor Cannon", "Laser Cannon", "Fusion Torch" }, names);
         // Reflex bounces, BioShrapnel splits, and BioPulse, the Disruptor and the Disabler stop a ship's systems.
         var bombs = OriginalWeaponBuilder.StoreBombs(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
         Assert.Equal(new[] { "Plasma Bomb", "Meson Bomb", "Moltor Bomb", "Tachyon Bomb", "Tetron Bomb", "Mega Moltor Bomb", "Blackout Bomb", "Fusion Bomb" }, bombs);
@@ -57,12 +58,15 @@ public sealed class WeaponStoreTests
     [InlineData(Asp, Torch, Plasma)]             // the Torch's skill logic leaves the Asp out
     [InlineData(Excelsior, Torch, Torch)]
     [InlineData(Excelsior, Torch + "," + Meson, Meson)]
-    [InlineData(Skithist, Plasma, Bio)]          // same price: the hull's own gun stays
-    [InlineData(RakKir, Plasma, DCannon)]
+    [InlineData(Skithist, Plasma, Plasma)]       // a bought gun replaces the hull's own, whatever its price
+    [InlineData(RakKir, Plasma, Plasma)]
+    [InlineData(Asp, Laser, Laser)]
+    [InlineData(RakKir, Laser + "," + Hel, Hel)]
+    [InlineData(RakKir, Particle, Particle)]
     [InlineData(Asp, DCannon + "," + Bio, Plasma)] // other races' cannons
     [InlineData(Legacy, "", null)]
     [InlineData(Legacy, Meson, Meson)]
-    public void TheHighestPricedGunTheHullCanCarryIsFitted(string hull, string owned, string? expected) =>
+    public void TheHighestPricedGunBoughtForTheHullIsFitted(string hull, string owned, string? expected) =>
         Assert.Equal(expected, WeaponFitting.Fitted(Station(), hull, owned.Split(',', StringSplitOptions.RemoveEmptyEntries), WeaponFitting.GunSlot)?.Id);
 
     [Theory]
@@ -112,6 +116,39 @@ public sealed class WeaponStoreTests
         Assert.Equal(20_000, session.Profile!.Wallet);
         var poor = await OpenAsync(new InMemoryProfileRepository(), station, Asp, 8_999);
         Assert.Equal(RejectionReason.InsufficientFunds, (await poor.BuyUpgradeAsync(Meson, station.X, station.Y)).Reason);
+    }
+
+    [Theory]
+    [InlineData(Laser, 65, 3, 250, 0.3f, 1500)]
+    [InlineData(Hel, 75, 4, 266, 0.35f, 2000)]
+    [InlineData(Particle, 95, 6, 300, 0.4f, 3500)]
+    public void ABeamIsFastAndKeepsFiftyFivePercentOfTheShipsSpeed(string id, float energy, float hull, float drain, float interval, long resale)
+    {
+        var roster = ShipRoster.FromJson(Data("ships", "roster.json"));
+        var beam = GameCatalog.WeaponFromJson(Data("weapons", roster.Weapons.Single(w => w.WeaponId == id).Definition));
+        Assert.Equal((energy, hull, (float?)drain, DamageType.Energy), (beam.EnergyCost, beam.Damage, beam.ShieldDrain, beam.DamageType));
+        Assert.Equal(interval, beam.CooldownSeconds, 0.0001f);
+        Assert.Equal(400, beam.MuzzleVelocity); // the cannons fly at 220
+        Assert.Equal(5.5f, beam.LifetimeSeconds);
+        Assert.Equal(0.55f, beam.InheritedVelocityShare!.Value, 0.0001f);
+        Assert.Null(beam.Ammo);
+        var sold = Station().Weapons.Single(w => w.Id == id);
+        Assert.Equal(resale, sold.Sell);
+        Assert.Equal(13, sold.Hulls.Count); // no licence: every original hull, and the Interceptor
+    }
+
+    [Fact]
+    public async Task ABeamThatCostsNoMoreThanTheShipsOwnGunCanBeBoughtAndSoldBack()
+    {
+        var station = Station();
+        foreach (var (hull, own) in new[] { (Asp, Plasma), (Skithist, Bio), (RakKir, DCannon) })
+        {
+            var session = await OpenAsync(new InMemoryProfileRepository(), station, hull, 2_000);
+            Assert.Equal(TransactionStatus.Applied, (await session.BuyUpgradeAsync(Laser, station.X, station.Y)).Status);
+            Assert.Equal((Laser, 0L), (session.FittedWeapon(WeaponFitting.GunSlot)!.Id, session.Profile!.Wallet));
+            Assert.Equal(TransactionStatus.Applied, (await session.SellUpgradeAsync(Laser, station.X, station.Y)).Status);
+            Assert.Equal((own, 1_500L), (session.FittedWeapon(WeaponFitting.GunSlot)!.Id, session.Profile!.Wallet));
+        }
     }
 
     private static async Task<StationProfileSession> OpenAsync(IProfileRepository repo, StationDefinition station, string hull, long wallet)

@@ -15,6 +15,7 @@ public static class FlightInput
         new("flight_right", "Rotate right", [Key.D, Key.Right]),
         new("flight_fire", "Primary weapon", [Key.Space]),
         new("flight_bomb", "Fire bomb", [Key.B]), // NEW key: no original binding for the bomb slot is known
+        new("flight_missile", "Fire missile", [Key.N]), // NEW key, for the same reason
         // Original Shift+thrust "hyper thrust" (RT archived keys.txt names the action; Shift is the generic Infantry modifier).
         new("flight_hyper", "Boost (hold with thrust)", [Key.Shift]),
         // Infantry's generic default lays a mine with Shift+Tab (MECHANICS H25); Tab alone lays one here too, as Shift is the boost.
@@ -75,7 +76,8 @@ public static class FlightInput
         Input.IsActionPressed("flight_fire"),
         Hyper: Input.IsActionPressed("flight_hyper"),
         LayMine: Input.IsActionPressed(MineAction),
-        Bomb: Input.IsActionPressed("flight_bomb"));
+        Bomb: Input.IsActionPressed("flight_bomb"),
+        Missile: Input.IsActionPressed("flight_missile"));
 
     /// <summary>True when <paramref name="key"/> is bound to any action in <see cref="Bindings"/>.</summary>
     public static bool IsBound(Key key) => Bindings.Any(binding =>

@@ -10,6 +10,8 @@ public sealed class ShipState
     public WeaponDefinition Weapon { get; internal set; }
     /// <summary>The bomb projector in the ship's bomb slot; null when it carries none.</summary>
     public WeaponDefinition? Bomb { get; internal set; }
+    /// <summary>The launcher in the ship's missile slot; null when it carries none.</summary>
+    public WeaponDefinition? Missile { get; internal set; }
     public Vector2 Position { get; internal set; }
     public Vector2 Velocity { get; internal set; }
     public float Heading { get; internal set; }
@@ -31,6 +33,8 @@ public sealed class ShipState
     internal long NextFireTick { get; set; }
     /// <summary>The bomb projector waits out its own delay, apart from the gun's.</summary>
     internal long NextBombTick { get; set; }
+    /// <summary>The missile launcher waits out its own delay too.</summary>
+    internal long NextMissileTick { get; set; }
 
     /// <summary>Back to full hull, shield and energy with no damage history (target group respawn).</summary>
     internal void Revive(Vector2 position, float heading)
