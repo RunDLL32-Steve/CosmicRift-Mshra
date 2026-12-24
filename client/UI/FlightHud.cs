@@ -14,6 +14,7 @@ public partial class FlightHud : CanvasLayer
     public event Action? QuitRequested;
     public event Action? OriginalContentRequested;
     public event Action? ReloadProfileRequested;
+    public event Action? StartOverRequested;
     /// <summary>The pause menu asks to change team (RT-F053): a team number, or -1 for the militia balance rule. The server decides.</summary>
     public event Action<int>? JoinTeamRequested;
     /// <summary>The Free Traders team number the menu button asks for; set by the client from the sector's team list, -1 hides the button.</summary>
@@ -296,8 +297,16 @@ public partial class FlightHud : CanvasLayer
         column.AddChild(_profileStatus);
         var reload = Button("RELOAD SAVED PROFILE");
         reload.Name = "ReloadProfile";
+        reload.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         reload.Pressed += () => ReloadProfileRequested?.Invoke();
-        column.AddChild(reload);
+        var profile = new HBoxContainer();
+        column.AddChild(profile);
+        profile.AddChild(reload);
+        var startOver = Button("START OVER");
+        startOver.Name = "StartOver";
+        startOver.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        startOver.Pressed += () => StartOverRequested?.Invoke();
+        profile.AddChild(startOver);
         var quit = Button("QUIT");
         quit.Pressed += () => QuitRequested?.Invoke();
         column.AddChild(quit);

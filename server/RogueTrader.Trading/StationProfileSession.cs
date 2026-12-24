@@ -147,6 +147,27 @@ public sealed class StationProfileSession
             : Task.FromResult(new ProfileOpenOutcome(false, false, ProfileLoadStatus.NotFound, -1, $"A new pilot cannot start in hull '{hullId}'."));
     }
 
+    /// <summary>
+    /// Starts over with another first ship (RT-F035, NWS/Rogue.nws 26-29 <c>?wipecharacter</c>; CFG [Event] SelfWipe wipes score,
+    /// inventory, cash and skills): the open profile becomes a new pilot's in one save, so leaving before the choice, or a failed save,
+    /// keeps the old pilot whole. Orders the old pilot placed are dropped, since a timed one would charge the new pilot. The caller saves
+    /// what the old pilot is still owed first.
+    /// </summary>
+    public async Task<ShipConditionResult> StartOverAsync(string hullId, ShipRoster roster, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        var profileId = RequireProfile();
+        if (roster.StartingShips.All(s => s.HullId != hullId)) return new ShipConditionResult(false, RejectionReason.InvalidRequest, Profile?.Revision ?? -1);
+        var result = await _processor.StartOverAsync(new TransactionContext(profileId, StationAccessVerified: false), profileId, hullId, Station.StartingWallet, ct)
+            .ConfigureAwait(false);
+        if (!result.Saved) return result;
+        _refineOrders.Clear();
+        _tradeOrders.Clear();
+        _repairOrders.Clear();
+        _productOrders.Clear();
+        return result;
+    }
+
     private async Task<ProfileOpenOutcome> CreateAsync(string profileId, string? hullId, CancellationToken ct)
     {
         ProfileId = profileId;

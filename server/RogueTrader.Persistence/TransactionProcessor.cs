@@ -214,6 +214,30 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         }, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Starts the pilot over (RT-F035, the original <c>?wipecharacter</c>): in one save the profile becomes a new pilot's, flying
+    /// <paramref name="hullId"/> with <paramref name="startingWallet"/> credits. Credits, hold, upgrades, weapons, ships, team, bounty and
+    /// reputation are all gone. The wallet ledger is kept and records the change, and so are the applied transaction ids: a reward the old
+    /// pilot was already paid stays a duplicate and can never be paid to the new one.
+    /// </summary>
+    public async Task<ShipConditionResult> StartOverAsync(TransactionContext ctx, string profileId, string hullId, long startingWallet, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (!IdOk(profileId) || !IdOk(hullId) || startingWallet < 0) return new ShipConditionResult(false, RejectionReason.InvalidRequest, -1);
+        return await MutateAsync(ctx, profileId, committed =>
+        {
+            var ledger = committed.Ledger.Add(new WalletLedgerEntry(committed.NextLedgerSequence, Guid.NewGuid().ToString("N"), TransactionKind.StartOver,
+                startingWallet - committed.Wallet, startingWallet, _time.GetUtcNow()));
+            if (ledger.Count > _options.LedgerRetention) ledger = ledger.RemoveRange(0, ledger.Count - _options.LedgerRetention);
+            return (RejectionReason.None, PlayerProfile.CreateNew(profileId, startingWallet, hullId) with
+            {
+                AppliedTransactions = committed.AppliedTransactions,
+                Ledger = ledger,
+                NextLedgerSequence = committed.NextLedgerSequence + 1,
+            });
+        }, ct).ConfigureAwait(false);
+    }
+
     public async Task<ShipConditionResult> SaveShipConditionAsync(TransactionContext ctx, string profileId, ShipCondition ship, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(ctx);

@@ -12,11 +12,14 @@ namespace RogueTrader.Client;
 public partial class ShipPicker : CanvasLayer
 {
     public event Action<string>? ShipChosen;
+    /// <summary>The pilot thought better of starting over.</summary>
+    public event Action? StartOverCancelled;
 
     private VBoxContainer _rows = null!;
     private Label _status = null!;
     private Label _title = null!;
     private Label _subtitle = null!;
+    private Button _cancel = null!;
 
     public ShipPicker() => Layer = 6;
 
@@ -54,6 +57,11 @@ public partial class ShipPicker : CanvasLayer
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = new Vector2(0, 36);
         column.AddChild(_status);
+        _cancel = FlightHud.Button("KEEP MY PILOT");
+        _cancel.Name = "CancelStartOver";
+        _cancel.Visible = false;
+        _cancel.Pressed += () => StartOverCancelled?.Invoke();
+        column.AddChild(_cancel);
     }
 
     /// <summary>Rebuilds the rows from the authoritative profile and shows the picker, focusing the active ship.</summary>
@@ -98,11 +106,13 @@ public partial class ShipPicker : CanvasLayer
 
     /// <summary>
     /// A new pilot's one choice (RT-F035, NWS/Rogue.nws 26-29): the starting ships in a column per race. Later ships are bought
-    /// and must be of the same race, so the screen says so before the choice is made.
+    /// and must be of the same race, so the screen says so before the choice is made. With <paramref name="startingOver"/> the same
+    /// choice replaces the pilot who is playing (the original's <c>?wipecharacter</c>), and the screen can be left without choosing.
     /// </summary>
-    public void ShowStartingShips(ShipRoster roster, Func<string, ShipDefinition?> definitionOf)
+    public void ShowStartingShips(ShipRoster roster, Func<string, ShipDefinition?> definitionOf, bool startingOver = false)
     {
-        Clear("CHOOSE YOUR FIRST SHIP", "You choose once, and it is free. It sets your race: the ships you can buy later, and many weapons, are for that race only.");
+        if (startingOver) Clear("START OVER", "Choosing a ship here deletes this pilot for good: credits, cargo, upgrades, weapons and every ship.");
+        else Clear("CHOOSE YOUR FIRST SHIP", "You choose once, and it is free. It sets your race: the ships you can buy later, and many weapons, are for that race only.");
         OfferedHulls = roster.StartingShips.Select(s => s.HullId).ToArray();
         var races = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         races.AddThemeConstantOverride("separation", 18);
@@ -130,6 +140,8 @@ public partial class ShipPicker : CanvasLayer
                 if (definition is not null) focus ??= choose;
             }
         }
+        _cancel.Visible = startingOver;
+        if (startingOver) focus = _cancel; // Enter must never delete a pilot by itself
         Visible = true;
         focus?.CallDeferred(Control.MethodName.GrabFocus);
     }
@@ -140,6 +152,7 @@ public partial class ShipPicker : CanvasLayer
         _title.Text = title;
         _subtitle.Text = subtitle;
         _status.Text = "";
+        _cancel.Visible = false;
     }
 
     /// <summary>Presses the FLY button of a hull, as a player would (acceptance fixture).</summary>
