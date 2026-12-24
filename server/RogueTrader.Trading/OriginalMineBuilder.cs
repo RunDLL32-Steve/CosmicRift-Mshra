@@ -76,7 +76,7 @@ public static class OriginalMineBuilder
         var off = OriginalWeaponBuilder.DisablesOf(item);
         List<string> notes = [];
         if (fragments is not null) notes.Add($"It bursts into {fragments.Sum(f => f.Count)} pieces (f[{ItmProjectileFields.ExplodeItem}]={projectile.ExplodeItem.Value}), which fly out in random directions and spare the pilot who laid it.");
-        if (off is not null) notes.Add($"It stops recharge, fire, thrust and turning for {off.RechargeSeconds:0.##}, {off.FireSeconds:0.##}, {off.ThrustSeconds:0.##} and {off.TurnSeconds:0.##} s on ships within {off.Radius:0} pixels of its blast (f[134..138], as in the emulator's Vehicle.applyExplosionDamage).");
+        if (off is not null) notes.Add($"It stops recharge, fire, thrust and turning for {off.RechargeSeconds:0.##}, {off.FireSeconds:0.##}, {off.ThrustSeconds:0.##} and {off.TurnSeconds:0.##} s on ships whose edge is within {off.Radius:0} pixels of it (f[134..138], as in the emulator's Vehicle.applyExplosionDamage).");
         var mine = new MineDefinition
         {
             Id = id,

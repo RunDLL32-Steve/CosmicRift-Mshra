@@ -2303,7 +2303,7 @@
           "Drain and damage fall linearly from inner at the centre to outer at the blast radius (the raw damage mode fields are kept unread).",
           "A mine never goes off for, or hurts, the pilot who laid it; a mine whose life runs out vanishes without a blast.",
           "Armour reduces the hull damage by its damage type as it does for cannon hits (RT-F041); f[132] maxLivePerTeam 15 is not applied (the sector has one pilot).",
-          "It stops recharge, fire, thrust and turning for 1.5, 1.5, 1.5 and 1.5 s on ships within 100 pixels of its blast (f[134..138], as in the emulator's Vehicle.applyExplosionDamage)."
+          "It stops recharge, fire, thrust and turning for 1.5, 1.5, 1.5 and 1.5 s on ships whose edge is within 100 pixels of it (f[134..138], as in the emulator's Vehicle.applyExplosionDamage)."
         ]
       },
       "hulls": [

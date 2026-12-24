@@ -365,7 +365,8 @@ public sealed record MineDefinition
         if (ProximityRadius <= 0 || BlastRadius <= 0 || LifetimeSeconds <= 0)
             throw new ArgumentException($"Mine '{Id}' needs a positive proximity radius, blast radius and lifetime.");
         if (MaxLivePerPlayer < 1) throw new ArgumentException($"Mine '{Id}' needs a live limit of at least 1.");
-        foreach (var shot in Fragments ?? []) GameCatalog.ValidateWeapon(shot.Projectile);
+        // What it switches off and bursts into keeps the same limits as a weapon's.
+        GameCatalog.ValidateWeapon(new WeaponDefinition { Id = Id, Disables = Disables, Fragments = Fragments });
     }
 }
 
