@@ -4,7 +4,7 @@ Reviewed October 13, 2026; documentation inspection only. Master: [§15 interfac
 
 ## Purpose and completed history
 
-[FlightHud.cs](FlightHud.cs) constructs provisional flight telemetry, target objectives, pause/resume/reset/quit, the persisted controls editor and inspector entry. It does not implement native shops, inventory, ship selection or a gameplay connection screen.
+[FlightHud.cs](FlightHud.cs) constructs provisional flight telemetry, target objectives, pause/resume/reset/quit, the persisted controls editor and inspector entry. The testbed's shops are in [StationScreen.cs](StationScreen.cs) and its ship selection in [ShipPicker.cs](ShipPicker.cs). None of these is the native interface, and there is no connection screen for online play.
 
 [OriginalContentInspector.cs](OriginalContentInspector.cs) constructs paused hull/sprite/map pages and OriginalAssetCanvas. Twelve hulls share explicit direction/column selection; 231 archive members retain individual row/column choices. Map navigation does not clamp hidden frame controls. Numeric editing, selector/button signals, remapped open/close, physical Escape and pause/input isolation passed RT-F374. The default hull row 16/column 5 is a preview.
 
@@ -16,6 +16,8 @@ Evidence: [source input record](../../artifacts/qa/original-input-source-record.
 -   [ ] **Investigating — RT-F023/RT-F074/RT-F075:** native color/shadow/blit/state choices before exact appearance acceptance.
 -   [ ] **Not started — M2 interfaces through the selected engine:** actual original cargo, refinery/trading, repairs, upgrades and progression.
 -   [ ] **Not started — M3/M6 acceptance:** verified native connection/game entry, supported resolutions/UI scaling/accessibility where required by the master.
+
+[StationScreen.cs](StationScreen.cs) holds the testbed store pages. Its Weapons page sells guns, bombs, beams, missile launchers and ammunition, and the flight HUD lists the fitted bomb projector and missile launcher with their keys (December 24, 2026).
 
 Testbed loop entries (Godot testbed, not native UI): [M8 HUD, station and save/load](plan.d/m8.md) and [M9 kill rewards, reload warning and loop](plan.d/m9.md).
 

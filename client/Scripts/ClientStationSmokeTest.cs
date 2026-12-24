@@ -419,16 +419,6 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(hud.TelemetryText.Contains($"{ammoGun.Name} x{50 - fired}"), $"The HUD must show the rounds left, got '{hud.TelemetryText}'.");
             GD.Print($"STATION SMOKE PASS: the {ammoGun.Name} fired {fired} {rounds.Name}; the use was saved once and shown on the HUD");
 
-            // N fires the missile slot. The Asp can carry no launcher, so the bomb projector stands in for one here.
-            readWorld().ApplyPlayerMissile(readWorld().Player.Bomb);
-            var shotsBeforeMissile = readWorld().ShotsFired;
-            SendKey(Key.N, true);
-            for (var frame = 0; frame < 30 && readWorld().ShotsFired == shotsBeforeMissile; frame++) await nextPhysicsFrame();
-            SendKey(Key.N, false);
-            Require(readWorld().ShotsFired == shotsBeforeMissile + 1, $"N must fire the missile slot once, got {readWorld().ShotsFired - shotsBeforeMissile} shots.");
-            readWorld().ApplyPlayerMissile(null);
-            GD.Print("STATION SMOKE PASS: N fires the missile slot");
-
             // A round fired in the last second is owed too: neither rebuilding the hold nor relaunching may give it back.
             foreach (var (what, act) in new (string, Action)[] { ("a profile reload", client.ReloadProfile), ("a relaunch", client.ReopenProfileFromDisk) })
             {
@@ -683,6 +673,49 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             client.ReopenProfileFromDisk();
             Require(client.ActiveHullId == "2001" && client.Session!.Profile!.OwnedShips.Count == 1, "A relaunch must keep the new pilot.");
             GD.Print("STATION SMOKE PASS: start over asked twice, was called off with Escape, then replaced the pilot and survived a relaunch");
+
+            // A launcher bought at the store reaches the missile slot, fires with N and is still fitted after a relaunch (#159 R3-1).
+            const string excelsior = "2011", tachyonLauncher = "1006";
+            client.ReopenProfileFromDisk(Path.Combine(secondRoot, "missile-pilot"));
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.Picker.Press(excelsior) && client.ActiveHullId == excelsior, $"Choosing the Excelsior must start the pilot in it: {client.Picker.StatusText}");
+            var gunner = client.Session!;
+            var launcher = station.Weapons.Single(w => w.Id == tachyonLauncher);
+            var rockets = station.Ammunition.Single(a => a.Id == launcher.AmmoItemId);
+            for (var wave = 0; gunner.Profile!.Wallet < launcher.Price + rockets.MaxCarried * rockets.Buy; wave++)
+                Require((await gunner.GrantKillRewardAsync("smoke-missile", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                    "The smoke credits must be saved before the launcher is bought.");
+            await DockAt(station.SitesOffering(SiteServices.Store)[0]);
+            Press($"weapon:{launcher.Id}");
+            Require(gunner.Profile!.Upgrades.Contains(launcher.Id) && readWorld().Player.Missile is null && FindAction($"weapon:{launcher.Id}").Text == "NO AMMO",
+                $"The {launcher.Name} must wait for its {rockets.Name}, got '{client.Station.StatusText}'.");
+            Press($"ammo:{rockets.Id}");
+            var loaded = gunner.Profile!.Inventory.GetValueOrDefault(rockets.Id);
+            Require(loaded > 1 && readWorld().Player.Missile?.Id == launcher.Id && FindAction($"weapon:{launcher.Id}").Text == "FITTED",
+                $"Buying {rockets.Name} must fit the {launcher.Name} to the ship being flown, got {loaded} aboard and '{readWorld().Player.Missile?.Name}'.");
+            await Undock();
+            Teleport(open);
+            await FireMissile(loaded - 1);
+            client.ReopenProfileFromDisk();
+            gunner = client.Session!;
+            Require(readWorld().Player.Missile?.Id == launcher.Id && readWorld().Cargo.Quantity(rockets.Id) == loaded - 1,
+                $"After a relaunch the {launcher.Name} must still be fitted with {loaded - 1} {rockets.Name}, got '{readWorld().Player.Missile?.Name}' and {readWorld().Cargo.Quantity(rockets.Id)}.");
+            Teleport(open);
+            await FireMissile(loaded - 2);
+            GD.Print($"STATION SMOKE PASS: the {launcher.Name} bought at the store was fitted, fired with N, used one of its {rockets.Name} a shot, saved once, and stayed fitted after a relaunch");
+
+            async Task FireMissile(int left)
+            {
+                var before = readWorld().ShotsFired;
+                SendKey(Key.N, true);
+                for (var frame = 0; frame < 30 && readWorld().ShotsFired == before; frame++) await nextPhysicsFrame();
+                SendKey(Key.N, false);
+                for (var frame = 0; frame < 180 && (gunner.Profile!.Inventory.GetValueOrDefault(rockets.Id) != left || client.PendingPickups > 0); frame++) await nextPhysicsFrame();
+                Require(readWorld().ShotsFired == before + 1 && readWorld().Cargo.Quantity(rockets.Id) == left && gunner.Profile!.Inventory.GetValueOrDefault(rockets.Id) == left,
+                    $"N must fire one of the {rockets.Name} and save it once, got {readWorld().ShotsFired - before} shots, {readWorld().Cargo.Quantity(rockets.Id)} aboard and {gunner.Profile!.Inventory.GetValueOrDefault(rockets.Id)} saved.");
+            }
+
             GD.Print("CLIENT_STATION_SMOKE_PASS: HUD, pickup save retry, kill reward and duplicate, no target re-arm on reset with a new world id, original mineral pickup kept across a failed save and reload then saved once, refinery dock and refine, Trading Post instant wreckage trade and timed refined-ore trade, Repair Dock timed original repair and guard, the 60-second dock rule's warning, spectator mode and return at the team spawn in the same or another owned ship, Cold Harbor store and hangar for the first pilot's team, upgrade effect and resale (kept across destruction and relaunch), inactive-upgrade and funds refusals, no pile respawn on reset, reload or relaunch, sector kept across relaunch, ship picker keeping hull damage, Full Repair for 500, destruction penalty with the cargo dropped into space, ship save, reload and reopen, Free Traders join into deep space kept across a relaunch verified.");
             return true;
         }
@@ -693,7 +726,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
         }
         finally
         {
-            foreach (var key in new[] { Key.W, Key.F, Key.Escape, Key.Space }) SendKey(key, false);
+            foreach (var key in new[] { Key.W, Key.F, Key.Escape, Key.Space, Key.N }) SendKey(key, false);
             client.ClearPickupSaveFailure();
             resetSector();
         }
