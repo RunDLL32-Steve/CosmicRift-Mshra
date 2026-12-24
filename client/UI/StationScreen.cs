@@ -309,9 +309,13 @@ public partial class StationScreen : CanvasLayer
                 ActionButton("FILL", $"munitionfill:{munition.Id}", affordable == 0, () => MunitionRequested?.Invoke(munition.Id, affordable)),
                 ActionButton("SELL 1", $"munitionsell:{munition.Id}", held == 0, () => MunitionRequested?.Invoke(munition.Id, -1))));
             var m = munition.Mine;
-            var extra = m.Fragments is { } pieces ? $" Bursts into {pieces.Sum(p => p.Count)} pieces." : m.Disables is { } off ? $" Stops thrust, turning, fire and recharge for {off.ThrustSeconds:0.#} s." : "";
             _upgrades.AddChild(FlightHud.Label(blocked is not null ? char.ToUpperInvariant(blocked[0]) + blocked[1..] + "." : $"Up to {m.MaxLivePerPlayer} at once, one every {m.DropIntervalSeconds:0.##} s; "
-                + $"goes off within {m.ProximityRadius:0} px, drains up to {m.ShieldDrainInner:0} shield and does up to {m.DamageInner:0} {m.DamageType} hull damage in {m.BlastRadius:0} px, lasts {m.LifetimeSeconds:0} s.{extra} Kept if the ship is destroyed.", 12, FlightHud.Muted));
+                + $"goes off within {m.ProximityRadius:0} px, drains up to {m.ShieldDrainInner:0} shield and does up to {m.DamageInner:0} {m.DamageType} hull damage in {m.BlastRadius:0} px, lasts {m.LifetimeSeconds:0} s. Kept if the ship is destroyed.", 12, FlightHud.Muted));
+            // What else the blast does stands on its own line, so the page grows no wider.
+            if (blocked is null && m.Fragments is [var piece, ..] all)
+                _upgrades.AddChild(FlightHud.Label($"Bursts into {all.Sum(p => p.Count)} pieces that fly out all round. Each drains {piece.Projectile.ShieldDrain ?? 0:0} shield or does {piece.Projectile.Damage:0} {piece.Projectile.DamageType} hull damage, and bounces off walls.", 12, FlightHud.Muted));
+            if (blocked is null && m.Disables is { } off)
+                _upgrades.AddChild(FlightHud.Label($"Stops thrust, turning, fire and energy recharge for {off.ThrustSeconds:0.#} s on enemy ships within {off.Radius:0} px.", 12, FlightHud.Muted));
         }
         if (_station.Structures.Count > 0)
             _upgrades.AddChild(FlightHud.Label($"STRUCTURE KITS  /  {FlightInput.Display(FlightInput.BuildAction)} IN FLIGHT TO BUILD", 11, FlightHud.Teal));
