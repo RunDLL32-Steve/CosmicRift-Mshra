@@ -233,6 +233,37 @@ public sealed record WeaponBlast
 /// <summary>The carried item a weapon uses up (ITM f[31] and f[32]): <see cref="PerShot"/> units of it leave the hold with every shot.</summary>
 public sealed record WeaponAmmo(string ItemId, int PerShot);
 
+/// <summary>
+/// A clip that refills itself while the weapon goes on firing (ITM f[33] ammoCapacity and f[60] reloadDelayAsynchronous): the refill starts with
+/// the first shot out of a full clip and fills the whole clip after <see cref="ReloadSeconds"/>. An empty clip does not fire.
+/// </summary>
+public sealed record WeaponClip(int Shots, float ReloadSeconds);
+
+/// <summary>A random turn away from the aimed direction, drawn once per shot between the two angles (ITM f[97] and f[98]); positive is to the right.</summary>
+public sealed record WeaponSpread(float FromDegrees, float ToDegrees);
+
+/// <summary>A shot that turns in flight between two ages (ITM f[111] to f[114]). Positive turns to the right.</summary>
+public sealed record WeaponCurve(float StartSeconds, float EndSeconds, float DegreesPerSecond, float DegreesPerSecondSquared)
+{
+    /// <summary>How far the shot has turned, in radians, at <paramref name="age"/> seconds.</summary>
+    public float TurnedAt(float age)
+    {
+        var t = Math.Clamp(age, StartSeconds, EndSeconds) - StartSeconds;
+        return (DegreesPerSecond * t + DegreesPerSecondSquared * t * t / 2) * MathF.PI / 180;
+    }
+}
+
+/// <summary>
+/// What a hit switches off, and for how long, on every ship whose edge is inside <see cref="Radius"/> (ITM f[134] to f[138], the anti-effects).
+/// </summary>
+public sealed record WeaponDisable(float Radius, float RechargeSeconds, float FireSeconds, float ThrustSeconds, float TurnSeconds);
+
+/// <summary>
+/// One of the shots a weapon fires at once, or that a shot bursts into: where it starts from (pixels to the right of and ahead of the
+/// firing point), how far it is turned from the aimed direction, and <see cref="Count"/> equal ones.
+/// </summary>
+public sealed record WeaponShot(WeaponDefinition Projectile, float Right = 0, float Forward = 0, float AngleDegrees = 0, int Count = 1);
+
 public sealed record WeaponDefinition
 {
     public string Id { get; init; } = "plasma_cannon";
@@ -260,6 +291,26 @@ public sealed record WeaponDefinition
     public WeaponAmmo? Ammo { get; init; }
     /// <summary>The blast that reaches other ships where a shot hits something; null for a weapon that only hurts the ship it strikes.</summary>
     public WeaponBlast? Blast { get; init; }
+    /// <summary>The clip the weapon fires from; null for one that only waits out its <see cref="CooldownSeconds"/>.</summary>
+    public WeaponClip? Clip { get; init; }
+    /// <summary>
+    /// The shots fired together with one pull; null for a weapon that fires a single one with its own values. The weapon's own
+    /// flight and damage values then only describe one of them.
+    /// </summary>
+    public IReadOnlyList<WeaponShot>? Shots { get; init; }
+    public WeaponSpread? Spread { get; init; }
+    public WeaponCurve? Curve { get; init; }
+    /// <summary>Seconds after firing before the shot can strike a ship or structure (it flies through them until then); null is at once.</summary>
+    public float? ArmSeconds { get; init; }
+    /// <summary>How many times the shot bounces off walls and rocks before it explodes on one; null is never.</summary>
+    public int? Bounces { get; init; }
+    /// <summary>True for a shot that flies through walls and rocks; it still ends on a ship or structure.</summary>
+    public bool? PassesThrough { get; init; }
+    public WeaponDisable? Disables { get; init; }
+    /// <summary>What the shot bursts into wherever it explodes; null for nothing.</summary>
+    public IReadOnlyList<WeaponShot>? Fragments { get; init; }
+    /// <summary>True for a shot that explodes when its life runs out; otherwise it vanishes.</summary>
+    public bool? ExplodesAtEnd { get; init; }
     /// <summary>Where the values come from (derived original weapons name their ITM row; null for hand-written fixtures).</summary>
     public string? Source { get; init; }
     /// <summary>Values that are placeholders rather than original data, one note each.</summary>
@@ -293,6 +344,10 @@ public sealed record MineDefinition
     public int MaxLivePerPlayer { get; init; }
     /// <summary>Mines with the same code count together towards <see cref="MaxLivePerPlayer"/> (ITM f[130]); 0 counts only its own kind.</summary>
     public int LiveCategory { get; init; }
+    /// <summary>The ship systems its blast switches off; null for none.</summary>
+    public WeaponDisable? Disables { get; init; }
+    /// <summary>What it bursts into when it goes off; null for nothing.</summary>
+    public IReadOnlyList<WeaponShot>? Fragments { get; init; }
     public string? Source { get; init; }
     public IReadOnlyList<string>? NewValues { get; init; }
 
@@ -310,6 +365,7 @@ public sealed record MineDefinition
         if (ProximityRadius <= 0 || BlastRadius <= 0 || LifetimeSeconds <= 0)
             throw new ArgumentException($"Mine '{Id}' needs a positive proximity radius, blast radius and lifetime.");
         if (MaxLivePerPlayer < 1) throw new ArgumentException($"Mine '{Id}' needs a live limit of at least 1.");
+        foreach (var shot in Fragments ?? []) GameCatalog.ValidateWeapon(shot.Projectile);
     }
 }
 

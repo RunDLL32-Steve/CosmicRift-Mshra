@@ -1,0 +1,129 @@
+{
+  "id": "3017",
+  "name": "Dual Rocket Pods",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 330,
+  "projectileRadius": 3,
+  "damage": 6,
+  "shieldDrain": 300,
+  "damageType": "Explosive",
+  "cooldownSeconds": 0.35,
+  "energyCost": 0,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "ammo": {
+    "itemId": "2018",
+    "perShot": 2
+  },
+  "blast": {
+    "hullRadius": 56,
+    "hullOuter": 2,
+    "drainRadius": 56,
+    "drainOuter": 0,
+    "hurtsOwner": false
+  },
+  "clip": {
+    "shots": 3,
+    "reloadSeconds": 2
+  },
+  "shots": [
+    {
+      "projectile": {
+        "id": "1077",
+        "name": "Rocket Pod",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 330,
+        "projectileRadius": 3,
+        "damage": 6,
+        "shieldDrain": 300,
+        "damageType": "Explosive",
+        "cooldownSeconds": 0.35,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.55,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 2,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": -3,
+          "toDegrees": 3
+        },
+        "armSeconds": 0.5,
+        "explodesAtEnd": true,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 158 (id 1077, 'Rocket/Missile Systems'): f[36] energy cost 0, f[54] fireDelay 35 (10 ms units), f[172] drain 300000, f[156] Explosive hull damage 6000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3300 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=16; meaning open).",
+          "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "A clip of 3 shots (f[33], counted per shot as in the emulator) refills in the background 2 s after its first shot (f[60] reloadDelayAsynchronous, RECONSTRUCTED from the name).",
+          "Recoil f[66]=400 is not applied (unit and direction undecoded).",
+          "f[115] inactiveTime 50: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+          "Scatter f[97..98] -3 to 3 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1077",
+        "name": "Rocket Pod",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 330,
+        "projectileRadius": 3,
+        "damage": 6,
+        "shieldDrain": 300,
+        "damageType": "Explosive",
+        "cooldownSeconds": 0.35,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.55,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 2,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": -3,
+          "toDegrees": 3
+        },
+        "armSeconds": 0.5,
+        "explodesAtEnd": true,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 158 (id 1077, 'Rocket/Missile Systems'): f[36] energy cost 0, f[54] fireDelay 35 (10 ms units), f[172] drain 300000, f[156] Explosive hull damage 6000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3300 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=16; meaning open).",
+          "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "A clip of 3 shots (f[33], counted per shot as in the emulator) refills in the background 2 s after its first shot (f[60] reloadDelayAsynchronous, RECONSTRUCTED from the name).",
+          "Recoil f[66]=400 is not applied (unit and direction undecoded).",
+          "f[115] inactiveTime 50: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+          "Scatter f[97..98] -3 to 3 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": -20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    }
+  ],
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 157 (id 3017, 'Rocket/Missile Systems', type 8): f[36] energy cost 0, f[54] fireDelay 35 (10 ms units); shots from f[97] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
+  "newValues": [
+    "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
+    "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides)."
+  ]
+}

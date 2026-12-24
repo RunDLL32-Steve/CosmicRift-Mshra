@@ -1,0 +1,76 @@
+{
+  "id": "1052",
+  "name": "BioShrapnel Bomb",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 200,
+  "projectileRadius": 3,
+  "damage": 5,
+  "shieldDrain": 750,
+  "damageType": "Explosive",
+  "cooldownSeconds": 1.5,
+  "energyCost": 450,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "blast": {
+    "hullRadius": 100,
+    "hullOuter": 3,
+    "drainRadius": 100,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "fragments": [
+    {
+      "projectile": {
+        "id": "1060",
+        "name": "Skithzar ClusterSchrap",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 250,
+        "projectileRadius": 3,
+        "damage": 3,
+        "shieldDrain": 250,
+        "damageType": "Energy",
+        "cooldownSeconds": 0.25,
+        "energyCost": 0,
+        "lifetimeSeconds": 5.5,
+        "inheritsShipVelocity": false,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 1,
+          "drainRadius": 10,
+          "drainOuter": 250,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": 0,
+          "toDegrees": 359
+        },
+        "armSeconds": 0.2,
+        "bounces": 10,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 59 (id 1060, 'ChildProjectiles'): f[36] energy cost 0, f[54] fireDelay 25 (10 ms units), f[172] drain 250000, f[160] Energy hull damage 3000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 550 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits none of the ship's velocity (f[94]=0; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "Bounces f[104]=10 times off walls and rocks with all its speed (f[103]=1000), by the emulator's wall bounce for ships, and explodes on the next one (RECONSTRUCTED).",
+          "Scatter f[97..98] 0 to 359 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 10
+    }
+  ],
+  "explodesAtEnd": true,
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 52 (id 1052, 'Energy Bomb Projectors'): f[36] energy cost 450000, f[54] fireDelay 150 (10 ms units), f[172] drain 750000, f[156] Explosive hull damage 5000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2000 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=56; meaning open).",
+    "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+    "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+    "Where it explodes it bursts into Skithzar ClusterBurst-Child (f[142]=3009). The pieces start along the shot's own course and take their inherited speed from the shot, not the ship (NEW)."
+  ]
+}

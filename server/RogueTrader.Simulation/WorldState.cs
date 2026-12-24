@@ -35,6 +35,15 @@ public sealed class ShipState
     internal long NextBombTick { get; set; }
     /// <summary>The missile launcher waits out its own delay too.</summary>
     internal long NextMissileTick { get; set; }
+    internal ClipState GunClip { get; } = new();
+    internal ClipState BombClip { get; } = new();
+    internal ClipState MissileClip { get; } = new();
+
+    /// <summary>First tick at which the ship's energy recharges again after a disabling hit; the same for firing, thrust and turning.</summary>
+    public long RechargeOffUntil { get; internal set; }
+    public long FireOffUntil { get; internal set; }
+    public long ThrustOffUntil { get; internal set; }
+    public long TurnOffUntil { get; internal set; }
 
     /// <summary>Back to full hull, shield and energy with no damage history (target group respawn).</summary>
     internal void Revive(Vector2 position, float heading)
@@ -46,6 +55,7 @@ public sealed class ShipState
         Shield = Definition.Defense.MaximumShield;
         Energy = Definition.Reactor.MaximumEnergy;
         LastDamagedByShipId = DestroyedByShipId = LastDamageWeaponId = null;
+        RechargeOffUntil = FireOffUntil = ThrustOffUntil = TurnOffUntil = 0;
     }
 
     internal ShipState(string id, ShipDefinition definition, WeaponDefinition weapon, Vector2 position, float heading)
@@ -59,6 +69,29 @@ public sealed class ShipState
         Shield = definition.Defense.MaximumShield;
         Energy = definition.Reactor.MaximumEnergy;
     }
+}
+
+/// <summary>How far one weapon slot's clip (<see cref="WeaponClip"/>) is spent.</summary>
+internal sealed class ClipState
+{
+    public int Used { get; private set; }
+    public long FullAt { get; private set; }
+
+    /// <summary>Whether the clip has a shot at <paramref name="tick"/>; a refill that is due happens first.</summary>
+    public bool HasShot(WeaponClip? clip, long tick)
+    {
+        if (Used > 0 && tick >= FullAt) Used = 0;
+        return clip is null || Used < clip.Shots;
+    }
+
+    public void Spend(WeaponClip? clip, long tick)
+    {
+        if (clip is null) return;
+        if (Used++ == 0) FullAt = tick + Math.Max(1, (int)MathF.Ceiling(clip.ReloadSeconds * WorldSimulation.TickRate));
+    }
+
+    /// <summary>Another weapon in the slot comes with a full clip.</summary>
+    public void Refill() => Used = 0;
 }
 
 /// <summary>One target destruction: which target, which ship fired the destroying projectile, and the tick it happened on.</summary>
@@ -87,8 +120,17 @@ public sealed class ProjectileState
     public long Id { get; }
     public string OwnerShipId { get; }
     public string WeaponId { get; }
+    public WeaponDefinition Weapon { get; }
     public Vector2 Position { get; internal set; }
-    public Vector2 Velocity { get; }
+    public Vector2 Velocity => Drift + Own;
+    /// <summary>The part of the velocity the shot took over from what fired it. A curving shot turns only its own part, so it circles the moving ship.</summary>
+    internal Vector2 Drift { get; private set; }
+    /// <summary>The part of the velocity its own launch gave it.</summary>
+    internal Vector2 Own { get; private set; }
+    public int BouncesLeft { get; private set; }
+    /// <summary>False while the shot still flies through ships (<see cref="WeaponDefinition.ArmSeconds"/>).</summary>
+    public bool IsArmed => AgeTicks >= _armTicks;
+    private readonly int _armTicks;
     public float Radius { get; }
     public float Damage { get; }
     /// <summary>The weapon's shield drain per hit; null for a weapon under the NEW point-for-point absorption rule.</summary>
@@ -100,19 +142,39 @@ public sealed class ProjectileState
     public int AgeTicks { get; internal set; }
     public int LifetimeTicks { get; }
 
-    internal ProjectileState(long id, string ownerId, WeaponDefinition weapon, Vector2 position, Vector2 velocity)
+    internal ProjectileState(long id, string ownerId, WeaponDefinition weapon, Vector2 position, Vector2 velocity, Vector2 drift = default)
     {
         Id = id;
         OwnerShipId = ownerId;
         WeaponId = weapon.Id;
+        Weapon = weapon;
         Position = position;
-        Velocity = velocity;
+        Own = velocity;
+        Drift = drift;
+        BouncesLeft = weapon.Bounces ?? 0;
+        _armTicks = (int)MathF.Ceiling((weapon.ArmSeconds ?? 0) * WorldSimulation.TickRate);
         Radius = weapon.ProjectileRadius;
         Damage = weapon.Damage;
         ShieldDrain = weapon.ShieldDrain;
         DamageType = weapon.DamageType;
         Blast = weapon.Blast;
         LifetimeTicks = Math.Max(1, (int)MathF.Ceiling(weapon.LifetimeSeconds * WorldSimulation.TickRate));
+    }
+
+    /// <summary>Turns the shot by this tick's part of its curve.</summary>
+    internal void Steer()
+    {
+        if (Weapon.Curve is not { } curve) return;
+        var turn = curve.TurnedAt((AgeTicks + 1) * WorldSimulation.TickDuration) - curve.TurnedAt(AgeTicks * WorldSimulation.TickDuration);
+        if (turn != 0) Own = Vector2.Transform(Own, Matrix3x2.CreateRotation(turn));
+    }
+
+    /// <summary>Throws the shot back off a surface: <paramref name="reflect"/> turns each part of its velocity.</summary>
+    internal void Bounce(Func<Vector2, Vector2> reflect)
+    {
+        BouncesLeft--;
+        Own = reflect(Own);
+        Drift = reflect(Drift);
     }
 }
 

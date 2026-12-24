@@ -1,0 +1,84 @@
+{
+  "id": "1050",
+  "name": "Shrapnel Missile Launcher",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 350,
+  "projectileRadius": 3,
+  "damage": 10,
+  "shieldDrain": 550,
+  "damageType": "Explosive",
+  "cooldownSeconds": 1.5,
+  "energyCost": 0,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "ammo": {
+    "itemId": "2009",
+    "perShot": 1
+  },
+  "blast": {
+    "hullRadius": 100,
+    "hullOuter": 3,
+    "drainRadius": 100,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "armSeconds": 0.5,
+  "fragments": [
+    {
+      "projectile": {
+        "id": "1057",
+        "name": "Shard Piece",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 200,
+        "projectileRadius": 3,
+        "damage": 5,
+        "shieldDrain": 320,
+        "damageType": "Explosive",
+        "cooldownSeconds": 0.25,
+        "energyCost": 0,
+        "lifetimeSeconds": 7,
+        "inheritsShipVelocity": false,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 2,
+          "drainRadius": 10,
+          "drainOuter": 320,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": 0,
+          "toDegrees": 359
+        },
+        "armSeconds": 0.2,
+        "bounces": 20,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 57 (id 1057, 'ChildProjectiles'): f[36] energy cost 0, f[54] fireDelay 25 (10 ms units), f[172] drain 320000, f[156] Explosive hull damage 5000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2000 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 700 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits none of the ship's velocity (f[94]=0; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "Bounces f[104]=20 times off walls and rocks with all its speed (f[103]=1000), by the emulator's wall bounce for ships, and explodes on the next one (RECONSTRUCTED).",
+          "Scatter f[97..98] 0 to 359 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 10
+    }
+  ],
+  "explodesAtEnd": true,
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 102 (id 1050, 'Rocket/Missile Systems'): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units), f[172] drain 550000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=32; meaning open).",
+    "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+    "Recoil f[66]=400 is not applied (unit and direction undecoded).",
+    "f[115] inactiveTime 50: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+    "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+    "Where it explodes it bursts into Shards (f[142]=3011). The pieces start along the shot's own course and take their inherited speed from the shot, not the ship (NEW)."
+  ]
+}

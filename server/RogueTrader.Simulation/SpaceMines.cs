@@ -151,6 +151,9 @@ public sealed partial class WorldSimulation
             ApplyDamage(ship, mine.OwnerShipId, d.Id, drain, damage, d.DamageType);
             hit.Add(ship.Id);
         }
+        if (d.Disables is { } off) Disable(mine.Position, off, mine.OwnerShipId, affectsOwner: false);
+        // The mine lies still, so its pieces have no course to follow and scatter all round.
+        if (d.Fragments is { } fragments) Launch(_projectiles, fragments, mine.OwnerShipId, mine.Position, 0, Vector2.Zero);
         _detonations.Add(new MineDetonation(mine.Id, mine.OwnerShipId, mine.Position.X, mine.Position.Y, triggeredBy, hit, TickNumber));
     }
 

@@ -1,0 +1,38 @@
+{
+  "id": "1053",
+  "name": "BioPulse Bomb",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 200,
+  "projectileRadius": 3,
+  "damage": 20,
+  "shieldDrain": 850,
+  "damageType": "Energy",
+  "cooldownSeconds": 1.5,
+  "energyCost": 500,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "blast": {
+    "hullRadius": 150,
+    "hullOuter": 5,
+    "drainRadius": 150,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "disables": {
+    "radius": 150,
+    "rechargeSeconds": 0.5,
+    "fireSeconds": 0,
+    "thrustSeconds": 0.5,
+    "turnSeconds": 0
+  },
+  "explodesAtEnd": true,
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 105 (id 1053, 'Energy Bomb Projectors'): f[36] energy cost 500000, f[54] fireDelay 150 (10 ms units), f[172] drain 850000, f[160] Energy hull damage 20000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2000 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -2000 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=56; meaning open).",
+    "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+    "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+    "Stops recharge, fire, thrust and turning for f[135..138] = 50, 0, 50 and 0 (10 ms units) inside f[134] pixels, as the emulator's Vehicle.applyExplosionDamage does (it leaves thrust to the client). Structures are not affected (NEW)."
+  ]
+}

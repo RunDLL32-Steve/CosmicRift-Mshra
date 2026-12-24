@@ -22,15 +22,16 @@ public sealed class WeaponStoreTests
     public void ShippedGunsKeepTheirOriginalPricesAndEveryOneHasADefinition()
     {
         var station = Station();
-        Assert.Equal(new[] { (Plasma, "Plasma Cannon", 2000L), (Meson, "Meson Cannon", 9000L), (Bio, "Bio Cannon", 2000L), (DCannon, "D-Cannon", 5000L), (Hel, "HEL Cannon", 3000L), (Particle, "Particle Beam", 5000L), (Laser, "Laser Cannon", 2000L), (Torch, "Fusion Torch", 5500L) },
+        Assert.Equal(new[] { (Plasma, "Plasma Cannon", 2000L), (Meson, "Meson Cannon", 9000L), (Bio, "Bio Cannon", 2000L), (DCannon, "D-Cannon", 5000L), ("3005", "Dual Bio Cannon", 4000L), (Hel, "HEL Cannon", 3000L), (Particle, "Particle Beam", 5000L), (Laser, "Laser Cannon", 2000L), ("3016", "Dual Laser Cannon", 4000L), (Torch, "Fusion Torch", 5500L) },
             station.Weapons.Where(w => w.HeldCategory == WeaponFitting.GunSlot && w.AmmoItemId is null).Select(w => (w.Id, w.Name, w.Price)));
         Assert.Equal(new[]
             {
                 (PlasmaBomb, "Plasma Bomb", 5000L), (MesonBomb, "Meson Bomb", 6000L), ("1042", "Moltor Bomb", 5500L), ("1000", "Tachyon Bomb", 6000L),
-                ("1075", "Tetron Bomb", 7500L), ("1015", "Mega Moltor Bomb", 7500L), (BlackoutBomb, "Blackout Bomb", 8500L), (FusionBomb, "Fusion Bomb", 6500L),
+                ("1052", "BioShrapnel Bomb", 8500L), ("1075", "Tetron Bomb", 7500L), ("1015", "Mega Moltor Bomb", 7500L), ("1051", "Disruptor Projector", 5000L),
+                ("1053", "BioPulse Bomb", 6000L), ("1067", "Reflex Bomb", 7000L), ("1069", "X-Laser", 10000L), (BlackoutBomb, "Blackout Bomb", 8500L), ("1076", "Disabler", 9000L), (FusionBomb, "Fusion Bomb", 6500L),
             },
             station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot).Select(w => (w.Id, w.Name, w.Price)));
-        Assert.Equal(22, station.Weapons.Count); // with the four ammunition guns of WeaponAmmoTests
+        Assert.Equal(40, station.Weapons.Count); // with the six ammunition guns and the ten launchers
         var roster = ShipRoster.FromJson(Data("ships", "roster.json"));
         foreach (var weapon in station.Weapons)
             Assert.Equal(weapon.Id, GameCatalog.WeaponFromJson(Data("weapons", roster.Weapons.Single(w => w.WeaponId == weapon.Id).Definition)).Id);
@@ -40,14 +41,13 @@ public sealed class WeaponStoreTests
     }
 
     [RequiresOriginalAssetsFact]
-    public void OnlyGunsWhoseRulesAreKnownAreSold()
+    public void EveryPricedWeaponOfTheThreeSlotsIsSold()
     {
-        // The X-Laser is a bomb-slot beam that passes through things, and the Dual guns are child chains: both are left out.
-        var names = OriginalWeaponBuilder.StoreGuns(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
-        Assert.Equal(new[] { "Plasma Cannon", "Mass Driver", "Meson Cannon", "Bio Cannon", "D-Cannon", "Light Mass Driver", "Heavy Mass Driver", "HEL Cannon", "Particle Beam", "Moltor Cannon", "Laser Cannon", "Fusion Torch" }, names);
-        // Reflex bounces, BioShrapnel splits, and BioPulse, the Disruptor and the Disabler stop a ship's systems.
-        var bombs = OriginalWeaponBuilder.StoreBombs(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name);
-        Assert.Equal(new[] { "Plasma Bomb", "Meson Bomb", "Moltor Bomb", "Tachyon Bomb", "Tetron Bomb", "Mega Moltor Bomb", "Blackout Bomb", "Fusion Bomb" }, bombs);
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var sold = OriginalWeaponBuilder.StoreGuns(items).Concat(OriginalWeaponBuilder.StoreBombs(items)).Concat(OriginalWeaponBuilder.StoreMissiles(items)).Select(i => i.Id.ToString());
+        Assert.Equal(Station().Weapons.Select(w => w.Id), sold);
+        // ITM f[20] is the slot: nothing with a price and a gun, bomb or missile slot is left out.
+        Assert.Equal(40, items.Items.Count(i => i.Buy.Value > 0 && (i.RecordType is 6 or 8) && (i.Record.Int(20).Value is 5 or 6 or 9)));
     }
 
     [Theory]

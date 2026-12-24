@@ -38,11 +38,10 @@ public sealed class WeaponAmmoTests
                 (LightPellets, "Light Mass Driver Pellets", 1L, 1L, 500), (MassPellets, "Mass Driver Pellets", 2L, 2L, 250),
                 (HeavyPellets, "Heavy Mass Driver Pellets", 3L, 3L, 150), (MoltorRocks, "Moltor Rocks", 2L, 2L, 250),
             },
-            // The two missile kinds are in MissileTests.
-            station.Ammunition.Where(a => a.Id is not ("2007" or "2010")).Select(a => (a.Id, a.Name, a.Buy, a.Sell, a.MaxCarried)));
+            station.Ammunition.Where(a => station.Weapons.Any(w => w.AmmoItemId == a.Id && w.HeldCategory == WeaponFitting.GunSlot)).Select(a => (a.Id, a.Name, a.Buy, a.Sell, a.MaxCarried)));
         Assert.Equal(new[] { (Mass, MassPellets, 5000L, 3500L), (Light, LightPellets, 2500L, 1500L), (Heavy, HeavyPellets, 8500L, 6000L), (Moltor, MoltorRocks, 5000L, 3500L) },
-            station.Weapons.Where(w => w.AmmoItemId is not null && w.HeldCategory == WeaponFitting.GunSlot).Select(w => (w.Id, w.AmmoItemId!, w.Price, w.Sell!.Value)));
-        Assert.All(station.Weapons.Where(w => w.AmmoItemId is not null), w => Assert.Equal(new WeaponAmmo(w.AmmoItemId!, 1), Gun(w.Id).Ammo));
+            station.Weapons.Where(w => w.AmmoItemId is not null && w.HeldCategory == WeaponFitting.GunSlot && !w.Name.StartsWith("Dual", StringComparison.Ordinal)).Select(w => (w.Id, w.AmmoItemId!, w.Price, w.Sell!.Value)));
+        Assert.All(station.Weapons.Where(w => w.AmmoItemId is not null), w => Assert.Equal(new WeaponAmmo(w.AmmoItemId!, w.Name.StartsWith("Dual", StringComparison.Ordinal) ? 2 : 1), Gun(w.Id).Ammo));
     }
 
     [Fact]

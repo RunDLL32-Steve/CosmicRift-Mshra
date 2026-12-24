@@ -1,0 +1,130 @@
+{
+  "id": "1072",
+  "name": "Moltor Shower Launcher",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 350,
+  "projectileRadius": 3,
+  "damage": 20,
+  "shieldDrain": 550,
+  "damageType": "Explosive",
+  "cooldownSeconds": 4,
+  "energyCost": 150,
+  "lifetimeSeconds": 0.85,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "ammo": {
+    "itemId": "2017",
+    "perShot": 1
+  },
+  "blast": {
+    "hullRadius": 150,
+    "hullOuter": 0,
+    "drainRadius": 200,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "armSeconds": 0.5,
+  "fragments": [
+    {
+      "projectile": {
+        "id": "1071",
+        "name": "MoltorShowerMd-Child",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 220,
+        "projectileRadius": 3,
+        "damage": 6,
+        "shieldDrain": 250,
+        "damageType": "Explosive",
+        "cooldownSeconds": 0.25,
+        "energyCost": 0,
+        "lifetimeSeconds": 0.8,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.55,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 2,
+          "drainRadius": 10,
+          "drainOuter": 0,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": -65,
+          "toDegrees": 65
+        },
+        "armSeconds": 0.1,
+        "fragments": [
+          {
+            "projectile": {
+              "id": "1070",
+              "name": "MoltorShowerSm-Child",
+              "evidenceClassification": "ORIGINAL+NEW",
+              "muzzleVelocity": 220,
+              "projectileRadius": 3,
+              "damage": 6,
+              "shieldDrain": 250,
+              "damageType": "Explosive",
+              "cooldownSeconds": 0.25,
+              "energyCost": 0,
+              "lifetimeSeconds": 5.5,
+              "inheritsShipVelocity": true,
+              "inheritedVelocityShare": 0.55,
+              "blast": {
+                "hullRadius": 10,
+                "hullOuter": 2,
+                "drainRadius": 10,
+                "drainOuter": 0,
+                "hurtsOwner": false
+              },
+              "spread": {
+                "fromDegrees": 0,
+                "toDegrees": 359
+              },
+              "explodesAtEnd": true,
+              "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 143 (id 1070, 'ChildProjectiles'): f[36] energy cost 0, f[54] fireDelay 25 (10 ms units), f[172] drain 250000, f[156] Explosive hull damage 6000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -550 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+              "newValues": [
+                "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+                "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+                "Inherits 55% of the ship's velocity (f[94]=550; read as per mille, unvalidated).",
+                "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+                "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+                "Scatter f[97..98] 0 to 359 is read as degrees, evenly drawn (RECONSTRUCTED)."
+              ]
+            },
+            "right": 0,
+            "forward": 0,
+            "angleDegrees": 0,
+            "count": 5
+          }
+        ],
+        "explodesAtEnd": true,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 144 (id 1071, 'ChildProjectiles'): f[36] energy cost 0, f[54] fireDelay 25 (10 ms units), f[172] drain 250000, f[156] Explosive hull damage 6000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -80 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits 55% of the ship's velocity (f[94]=550; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "f[115] inactiveTime 10: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+          "Where it explodes it bursts into MoltorClusterSm (f[142]=3014). The pieces start along the shot's own course and take their inherited speed from the shot, not the ship (NEW).",
+          "Scatter f[97..98] -65 to 65 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 5
+    }
+  ],
+  "explodesAtEnd": true,
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 147 (id 1072, 'Rocket/Missile Systems'): f[36] energy cost 150000, f[54] fireDelay 400 (10 ms units), f[172] drain 550000, f[156] Explosive hull damage 20000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -85 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=56; meaning open).",
+    "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+    "Recoil f[66]=400 is not applied (unit and direction undecoded).",
+    "f[115] inactiveTime 50: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+    "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+    "Where it explodes it bursts into MoltorClusterMd (f[142]=3015). The pieces start along the shot's own course and take their inherited speed from the shot, not the ship (NEW)."
+  ]
+}

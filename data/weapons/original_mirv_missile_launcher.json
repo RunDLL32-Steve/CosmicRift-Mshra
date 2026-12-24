@@ -1,0 +1,297 @@
+{
+  "id": "1047",
+  "name": "MIRV Missile Launcher",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 275,
+  "projectileRadius": 3,
+  "damage": 0,
+  "shieldDrain": 0,
+  "cooldownSeconds": 4,
+  "energyCost": 150,
+  "lifetimeSeconds": 0.65,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "ammo": {
+    "itemId": "2002",
+    "perShot": 1
+  },
+  "armSeconds": 0.65,
+  "fragments": [
+    {
+      "projectile": {
+        "id": "1045",
+        "name": "MicroMissile-Child-Left1",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 150,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 350,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0,
+          "endSeconds": 0.22,
+          "degreesPerSecond": -52.500004,
+          "degreesPerSecondSquared": 1125
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 2 (id 1045, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 350000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 1500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": -5,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1048",
+        "name": "MicroMissile-Child-Left2",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 125,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 350,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0,
+          "endSeconds": 0.22,
+          "degreesPerSecond": -52.500004,
+          "degreesPerSecondSquared": 750.00006
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 3 (id 1048, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 350000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 1250 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": -10,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1045",
+        "name": "MicroMissile-Child-Left1",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 150,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 350,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0,
+          "endSeconds": 0.22,
+          "degreesPerSecond": -52.500004,
+          "degreesPerSecondSquared": 1125
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 2 (id 1045, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 350000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 1500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": -15,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1046",
+        "name": "MicroMissile-Child-Right1",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 150,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 350,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0,
+          "endSeconds": 0.22,
+          "degreesPerSecond": 52.500004,
+          "degreesPerSecondSquared": -1125
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 4 (id 1046, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 350000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 1500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": 5,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1049",
+        "name": "MicroMissile-Child-Right2",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 125,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 350,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0,
+          "endSeconds": 0.22,
+          "degreesPerSecond": 52.500004,
+          "degreesPerSecondSquared": -750.00006
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 5 (id 1049, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 350000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 1250 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": 10,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1046",
+        "name": "MicroMissile-Child-Right1",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 150,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 350,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0,
+          "endSeconds": 0.22,
+          "degreesPerSecond": 52.500004,
+          "degreesPerSecondSquared": -1125
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 4 (id 1046, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 350000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 1500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": 0,
+      "forward": 0,
+      "angleDegrees": 15,
+      "count": 1
+    }
+  ],
+  "explodesAtEnd": true,
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 6 (id 1047, 'Rocket/Missile Systems'): f[36] energy cost 150000, f[54] fireDelay 400 (10 ms units), f[172] drain 0, no hull damage; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2750 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -65 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=0; meaning open).",
+    "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+    "Recoil f[66]=400 is not applied (unit and direction undecoded).",
+    "f[115] inactiveTime 65: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+    "A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).",
+    "Where it explodes it bursts into MIRV Missile-Blast (f[142]=3008). The pieces start along the shot's own course and take their inherited speed from the shot, not the ship (NEW)."
+  ]
+}

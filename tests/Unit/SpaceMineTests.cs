@@ -292,7 +292,7 @@ public sealed class SpaceMineTests
         // Shipped data matches the derivation.
         var shipped = LoadStation().Munitions;
         Assert.Equal(derived.Select(d => d with { Mine = munition.Mine, Hulls = [] }), shipped.Select(s => s with { Mine = munition.Mine, Hulls = [] }));
-        Assert.Equal(derived.Select(d => d.Mine with { NewValues = null }), shipped.Select(s => s.Mine with { NewValues = null }));
+        Assert.Equal(derived.Select(d => d.Mine with { NewValues = null, Fragments = null }), shipped.Select(s => s.Mine with { NewValues = null, Fragments = null }));
         Assert.All(derived.Zip(shipped), p => Assert.Equal(p.First.Hulls, p.Second.Hulls));
     }
 

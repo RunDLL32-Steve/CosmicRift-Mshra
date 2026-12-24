@@ -8,7 +8,7 @@ using RogueTrader.UnitTests.Persistence;
 
 namespace RogueTrader.UnitTests.Trading;
 
-/// <summary>The two missile launchers with a known flight and the missile slot, over the shipped derived data. Wallets and positions are NEW fixtures.</summary>
+/// <summary>The two single-missile launchers and the missile slot, over the shipped derived data. Wallets and positions are NEW fixtures.</summary>
 public sealed class MissileTests
 {
     private const string Tachyon = "1006", Crystal = "1054", TachyonRockets = "2007", Crystals = "2010", Plasma = "1004", PlasmaBomb = "1026";
@@ -28,8 +28,8 @@ public sealed class MissileTests
     }
 
     [RequiresOriginalAssetsFact]
-    public void OnlyLaunchersWithOneStraightMissileAreSold() =>
-        Assert.Equal(new[] { "Tachyon Rocket Launcher", "Moltor Crystal Launcher" },
+    public void EveryLauncherIsSold() =>
+        Assert.Equal(new[] { "MIRV Missile Launcher", "Tachyon Rocket Launcher", "Cluster Rocket Launcher", "Shrapnel Missile Launcher", "Moltor Crystal Launcher", "Bio Missile Launcher", "BioMissile Storm Launcher", "Moltor Shower Launcher", "Dual Rocket Pods", "Rocket Pod" },
             OriginalWeaponBuilder.StoreMissiles(OriginalItemCatalog.Load(OriginalAssets.Root!)).Select(i => i.Name));
 
     [Theory]

@@ -101,47 +101,24 @@ public static class OriginalWeaponBuilder
     private const int SkillLogicField = 5;
 
     /// <summary>
-    /// The guns a store sells, in ITM order: projectile rows of the gun slot with a buy price that carry the ship's
-    /// own speed forward (see <see cref="InheritedShare"/>) and live a positive time. That is twelve: Plasma, Meson, Bio and D-Cannon and the Fusion Torch, the Light,
-    /// Mass and Heavy Mass Driver and the Moltor Cannon, which use ammunition, and the HEL Cannon, Particle Beam and Laser Cannon.
+    /// The weapons a store sells in one slot, in ITM order: every row of the slot with a buy price, single projectiles (type 6) and
+    /// groups of them (type 8, the dual guns and the volley launchers) alike.
     /// </summary>
-    public static IReadOnlyList<OriginalItem> StoreGuns(OriginalItemCatalog items) => Sold(items, GunHeldCategory).ToList();
-
-    private static IEnumerable<OriginalItem> Sold(OriginalItemCatalog items, int heldCategory)
+    private static IReadOnlyList<OriginalItem> Sold(OriginalItemCatalog items, int heldCategory)
     {
         ArgumentNullException.ThrowIfNull(items);
-        return items.Items.Where(i => OriginalProjectile.TryOf(i, out var p) && i.Buy.Value > 0
-            && (heldCategory == GunHeldCategory || i.Record.Int(WeaponChainFields.AmmoItem).Value == 0)
-            && i.Record.Int(HeldCategoryField).Value == heldCategory
-            && (p!.InheritedSpeed.Value >= 0 || (IsBeam(i) && heldCategory == GunHeldCategory)) && p.AliveTime.Value > 0);
+        return items.Items.Where(i => (OriginalProjectile.TryOf(i, out _) || i.RecordType == OriginalWeaponChain.MultiItemType) && i.Buy.Value > 0
+            && i.Record.Int(HeldCategoryField).Value == heldCategory).ToList();
     }
 
-    /// <summary>
-    /// The bomb projectors a store sells, in ITM order: projectile rows of the bomb slot with the same known rules as the guns, and
-    /// no wall bounces, child projectile or stopped recharge, fire or thrust. That leaves out the Reflex, BioShrapnel and BioPulse
-    /// Bombs, the Disruptor Projector, the Disabler and the X-Laser.
-    /// </summary>
-    public static IReadOnlyList<OriginalItem> StoreBombs(OriginalItemCatalog items) =>
-        Sold(items, BombHeldCategory).Where(i =>
-        {
-            var p = OriginalProjectile.Of(i);
-            return p.BounceCount.Value == 0 && p.ExplodeItem.Value == 0 && p.AntiRecharge.Value == 0 && p.AntiFire.Value == 0 && p.AntiThrust.Value == 0;
-        }).ToList();
+    /// <summary>The sixteen guns: every energy cannon, mass driver and beam, and the four dual guns.</summary>
+    public static IReadOnlyList<OriginalItem> StoreGuns(OriginalItemCatalog items) => Sold(items, GunHeldCategory);
 
-    /// <summary>
-    /// The missile launchers a store sells, in ITM order: single projectiles of the missile slot that fly straight, do their own
-    /// damage and are ready again when their fire delay ends (no f[33] clip). Those are the Tachyon Rocket Launcher and the Moltor
-    /// Crystal Launcher. Left out are the launchers whose missile splits (f[142] explodeItem: MIRV, Shrapnel, BioMissile Storm and
-    /// Moltor Shower), the child chains (Cluster, Bio Missile and Dual Rocket Pods) and the Rocket Pod, whose clip reload
-    /// (f[60]) and scatter (f[97] and f[98]) have no known rule.
-    /// </summary>
-    public static IReadOnlyList<OriginalItem> StoreMissiles(OriginalItemCatalog items)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        return items.Items.Where(i => OriginalProjectile.TryOf(i, out var p) && i.Buy.Value > 0
-            && i.Record.Int(HeldCategoryField).Value == MissileHeldCategory && i.Record.Int(WeaponChainFields.AmmoItem).Value != 0
-            && i.Record.Int(WeaponChainFields.AmmoCapacity).Value == 0 && p!.ExplodeItem.Value == 0 && p.BounceCount.Value == 0).ToList();
-    }
+    /// <summary>What the bomb slot takes: the energy bombs, the X-Laser, the Disruptor Projector and the Disabler.</summary>
+    public static IReadOnlyList<OriginalItem> StoreBombs(OriginalItemCatalog items) => Sold(items, BombHeldCategory);
+
+    /// <summary>The missile and rocket launchers.</summary>
+    public static IReadOnlyList<OriginalItem> StoreMissiles(OriginalItemCatalog items) => Sold(items, MissileHeldCategory);
 
     /// <summary>Every weapon with a derived definition file: the starting weapons, then the other store weapons.</summary>
     public static IReadOnlyList<OriginalItem> AllWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items) =>
@@ -222,7 +199,7 @@ public static class OriginalWeaponBuilder
     /// their radius of 10 pixels unapplied, as before.
     /// </summary>
     public static WeaponDefinition Definition(OriginalItem item, OriginalHullCatalog hulls, OriginalItemCatalog items) =>
-        Weapon(item, blast: StartingWeapons(hulls, items).All(s => s.Id != item.Id));
+        Complete(item, items, blast: StartingWeapons(hulls, items).All(s => s.Id != item.Id));
 
     /// <summary>ITM f[116] damageMode 0: the emulator's <c>applyExplosionDamage</c> filters no one out; 2 spares the shooter's team.</summary>
     private const int EveryoneDamageMode = 0;
@@ -244,11 +221,14 @@ public static class OriginalWeaponBuilder
         var r = item.Record;
         var hullDamages = new[] { ItmDamageFields.KineticDamageInner, ItmDamageFields.ExplosiveDamageInner, ItmDamageFields.ElectronicDamageInner }
             .Select(f => (Field: f, Raw: r.Int(f).Value)).Where(d => d.Raw != 0).ToList();
-        if (hullDamages.Count != 1)
+        // A missile that only carries others (MIRV, BioMissile Storm) and the Disabler do no hull damage.
+        var harmless = hullDamages.Count == 0 && (projectile.ExplodeItem.Value != 0 || projectile.AntiThrust.Value != 0);
+        if (hullDamages.Count != 1 && !harmless)
             throw new OriginalDataException($"{item.Name} (ITM row {item.RowNumber}) carries {hullDamages.Count} hull damage types, not one.");
-        var (hullField, hullRaw) = hullDamages[0];
+        var (hullField, hullRaw) = harmless ? (ItmDamageFields.ElectronicDamageInner, 0) : hullDamages[0];
         var energyCost = r.Int(ItmDamageFields.EnergyCostTerrain0).Value;
         var drain = r.Int(ItmDamageFields.EnergyDamageInner).Value;
+        var blastOf = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null;
         return new WeaponDefinition
         {
             Id = WeaponId(item),
@@ -258,17 +238,17 @@ public static class OriginalWeaponBuilder
             ProjectileRadius = Fixture.ProjectileRadius,
             Damage = OriginalEnergyScale.ItemEnergy(hullRaw),
             ShieldDrain = OriginalEnergyScale.ItemEnergy(drain),
-            DamageType = DamageTypeOf(hullField),
+            DamageType = harmless ? null : DamageTypeOf(hullField),
             CooldownSeconds = OriginalShipPhysics.FireIntervalSeconds(projectile),
             EnergyCost = OriginalEnergyScale.ItemEnergy(energyCost),
-            LifetimeSeconds = IsMissile(item) ? MissileLifetimeSeconds(projectile) : OriginalShipPhysics.LifetimeSeconds(projectile),
-            InheritsShipVelocity = Fixture.InheritsShipVelocity,
+            LifetimeSeconds = Math.Abs(projectile.AliveTime.Value) / OriginalShipPhysics.ProjectileTimeTicksPerSecond,
+            InheritsShipVelocity = Fixture.InheritsShipVelocity && projectile.InheritedSpeed.Value != 0,
             InheritedVelocityShare = InheritedShare(projectile),
             Ammo = AmmoOf(item),
-            Blast = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null,
+            Blast = blastOf is { Reach: > 0 } ? blastOf : null,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
                 + $"f[{ItmDamageFields.EnergyCostTerrain0}] energy cost {energyCost}, f[{ItmProjectileFields.FireDelay}] fireDelay {projectile.FireDelay.Value} (10 ms units), "
-                + $"f[{ItmDamageFields.EnergyDamageInner}] drain {drain}, f[{hullField}] {DamageTypeOf(hullField)} hull damage {hullRaw}; energy amounts in thousandths (OriginalEnergyScale); "
+                + $"f[{ItmDamageFields.EnergyDamageInner}] drain {drain}, " + (harmless ? "no hull damage" : $"f[{hullField}] {DamageTypeOf(hullField)} hull damage {hullRaw}") + "; energy amounts in thousandths (OriginalEnergyScale); "
                 + $"f[{ItmProjectileFields.MuzzleVelocity}] muzzleVelocity {projectile.MuzzleVelocity.Value} (thousandths of a pixel per 10 ms, G10 W2), "
                 + $"f[{ItmProjectileFields.AliveTime}] aliveTime {projectile.AliveTime.Value} (10 ms units, G10 W3)"
                 + (blast ? $"; damage radii f[{hullField - ItmDamageFields.RadiusBeforeInner}] and f[{ItmDamageFields.EnergyDamageInner - ItmDamageFields.RadiusBeforeInner}] in pixels, outer values one field after the inner ones." : "."),
@@ -276,17 +256,160 @@ public static class OriginalWeaponBuilder
         };
     }
 
-    /// <summary>f[94] inheritedSpeed of a shot that keeps all of the ship's velocity, read as per mille.</summary>
-    private const int WholeInheritedSpeed = 1000;
-    private const string BeamCategory = "Beam Weapons";
-    private static bool IsBeam(OriginalItem item) => item.Category == BeamCategory;
-    private static bool IsMissile(OriginalItem item) => item.Record.Int(HeldCategoryField).Value == MissileHeldCategory;
+    /// <summary>
+    /// <paramref name="item"/> with everything its row says about flight: clip, curve, scatter, arm time, bounces, switched-off systems and
+    /// what it bursts into; for a type-8 row, the shots it fires together.
+    /// </summary>
+    private static WeaponDefinition Complete(OriginalItem item, OriginalItemCatalog items, bool blast)
+    {
+        if (item.RecordType == OriginalWeaponChain.MultiItemType) return Group(item, items);
+        var p = OriginalProjectile.Of(item);
+        var r = item.Record;
+        int F(int field) => r.Int(field).Value;
+        static float Time(int raw) => raw / OriginalShipPhysics.ProjectileTimeTicksPerSecond;
+        var notes = new List<string>();
+        WeaponCurve? curve = null;
+        if (F(TurnSpeedField) != 0 || F(TurnAccelerationField) != 0)
+        {
+            curve = new WeaponCurve(Time(F(TurnStartField)), Time(F(TurnEndField)), F(TurnSpeedField) * DegreesPerSecondPerTurnUnit,
+                F(TurnAccelerationField) * DegreesPerSecondPerTurnUnit * OriginalShipPhysics.ProjectileTimeTicksPerSecond);
+            notes.Add($"The shot turns from f[{TurnStartField}] to f[{TurnEndField}] at f[{TurnSpeedField}] plus f[{TurnAccelerationField}] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. "
+                + "No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).");
+        }
+        if (p.InactiveTime.Value > 0)
+            notes.Add($"f[{ItmProjectileFields.InactiveTime}] inactiveTime {p.InactiveTime.Value}: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).");
+        if (p.BounceCount.Value > 0)
+            notes.Add($"Bounces f[{ItmProjectileFields.BounceCount}]={p.BounceCount.Value} times off walls and rocks with all its speed (f[{BounceSpeedField}]={F(BounceSpeedField)}), by the emulator's wall bounce for ships, and explodes on the next one (RECONSTRUCTED).");
+        if (p.BounceCount.Value < 0)
+            notes.Add($"f[{ItmProjectileFields.BounceCount}]={p.BounceCount.Value} is read from the item text, \"it can fire through intervening objects\": walls and rocks do not stop the shot, and it ends on the first ship or structure (NEW).");
+        if (p.AliveTime.Value < 0)
+            notes.Add($"A negative aliveTime explodes when it runs out and a positive one vanishes: NWS/Rogue.nws 421 says the Fusion Torch, whose value is positive, \"no longer explodes at the end of it's lifetime\", and every carrier's value is negative (RECONSTRUCTED).");
+        var off = DisablesOf(item);
+        if (F(AntiEffectsRadiusField) == 0 && p.AntiRotate.Value != 0)
+            notes.Add($"The {p.AntiRotate.Value * 10} ms stop to turning (f[{ItmProjectileFields.AntiRotate}]) reaches no one: its radius f[{AntiEffectsRadiusField}] is 0.");
+        if (off is not null)
+        {
+            notes.Add($"Stops recharge, fire, thrust and turning for f[{ItmProjectileFields.AntiRecharge}..{ItmProjectileFields.AntiRotate}] = {p.AntiRecharge.Value}, {p.AntiFire.Value}, {p.AntiThrust.Value} and {p.AntiRotate.Value} (10 ms units) inside f[{AntiEffectsRadiusField}] pixels, "
+                + "as the emulator's Vehicle.applyExplosionDamage does (it leaves thrust to the client). Structures are not affected (NEW).");
+        }
+        IReadOnlyList<WeaponShot>? fragments = null;
+        if (p.ExplodeItem.Value != 0)
+        {
+            var burst = items.ById(p.ExplodeItem.Value);
+            fragments = Shots(burst, items);
+            notes.Add($"Where it explodes it bursts into {burst.Name} (f[{ItmProjectileFields.ExplodeItem}]={burst.Id}). The pieces start along the shot's own course and take their inherited speed from the shot, not the ship (NEW).");
+        }
+        WeaponSpread? spread = null;
+        if (F(LowAngleField) != 0 || F(HighAngleField) != 0)
+        {
+            spread = new WeaponSpread(F(LowAngleField), F(HighAngleField));
+            notes.Add($"Scatter f[{LowAngleField}..{HighAngleField}] {spread.FromDegrees} to {spread.ToDegrees} is read as degrees, evenly drawn (RECONSTRUCTED).");
+        }
+        var weapon = Weapon(item, blast);
+        return weapon with
+        {
+            Clip = ClipOf(item),
+            Curve = curve,
+            ArmSeconds = p.InactiveTime.Value > 0 ? Time(p.InactiveTime.Value) : null,
+            Bounces = p.BounceCount.Value > 0 ? p.BounceCount.Value : null,
+            PassesThrough = p.BounceCount.Value < 0 ? true : null,
+            ExplodesAtEnd = p.AliveTime.Value < 0 ? true : null,
+            Spread = spread,
+            Disables = off,
+            Fragments = fragments,
+            NewValues = [.. weapon.NewValues!, .. notes],
+        };
+    }
+
+    /// <summary>The systems a hit switches off (f[134] to f[138]); null when it does nothing or reaches no one.</summary>
+    internal static WeaponDisable? DisablesOf(OriginalItem item)
+    {
+        var p = OriginalProjectile.Of(item);
+        var radius = item.Record.Int(AntiEffectsRadiusField).Value;
+        if (radius <= 0 || p.AntiRecharge.Value == 0 && p.AntiFire.Value == 0 && p.AntiThrust.Value == 0 && p.AntiRotate.Value == 0) return null;
+        static float Time(int raw) => raw / OriginalShipPhysics.ProjectileTimeTicksPerSecond;
+        return new WeaponDisable(radius, Time(p.AntiRecharge.Value), Time(p.AntiFire.Value), Time(p.AntiThrust.Value), Time(p.AntiRotate.Value));
+    }
 
     /// <summary>
-    /// f[110] of the two launchers is -2000. The sign is open; the size is the 2000 (20 s) of the bombs and the Cluster Rockets, so it is
-    /// read as that life (NEW). A missile then vanishes like every other shot.
+    /// A type-8 weapon: its own price, energy, delay, ammunition and clip, and its shots. Its flight and damage values repeat the first
+    /// shot's, for the store page.
     /// </summary>
-    private static float MissileLifetimeSeconds(OriginalProjectile projectile) => Math.Abs(projectile.AliveTime.Value) / OriginalShipPhysics.ProjectileTimeTicksPerSecond;
+    private static WeaponDefinition Group(OriginalItem item, OriginalItemCatalog items)
+    {
+        var r = item.Record;
+        var shots = Shots(item, items);
+        var first = shots[0].Projectile;
+        var delay = r.Int(ItmProjectileFields.FireDelay).Value;
+        var cost = r.Int(ItmDamageFields.EnergyCostTerrain0).Value;
+        return new WeaponDefinition
+        {
+            Id = WeaponId(item),
+            Name = item.Name,
+            EvidenceClassification = "ORIGINAL+NEW",
+            MuzzleVelocity = first.MuzzleVelocity,
+            ProjectileRadius = first.ProjectileRadius,
+            Damage = first.Damage,
+            ShieldDrain = first.ShieldDrain,
+            DamageType = first.DamageType,
+            CooldownSeconds = delay / OriginalShipPhysics.ProjectileTimeTicksPerSecond,
+            EnergyCost = OriginalEnergyScale.ItemEnergy(cost),
+            LifetimeSeconds = first.LifetimeSeconds,
+            InheritedVelocityShare = first.InheritedVelocityShare,
+            Ammo = AmmoOf(item),
+            Clip = ClipOf(item),
+            Blast = first.Blast,
+            Shots = shots,
+            Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}', type 8): f[{ItmDamageFields.EnergyCostTerrain0}] energy cost {cost}, "
+                + $"f[{ItmProjectileFields.FireDelay}] fireDelay {delay} (10 ms units); shots from f[{OriginalWeaponChain.MultiItemFirstEntryField}] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
+            NewValues =
+            [
+                "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
+                "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides).",
+            ],
+        };
+    }
+
+    /// <summary>The shots a type-8 row fires together or bursts into.</summary>
+    internal static IReadOnlyList<WeaponShot> Shots(OriginalItem group, OriginalItemCatalog items)
+    {
+        var entries = OriginalWeaponChain.MultiItemEntries(items, group);
+        if (entries.Count == 0) throw new OriginalDataException($"{group.Name} (ITM row {group.RowNumber}) lists no shots.");
+        var shots = new List<WeaponShot>();
+        for (var i = 0; i < entries.Count;)
+        {
+            var e = entries[i];
+            var count = entries.Skip(i).TakeWhile(x => x.RawFields.SequenceEqual(e.RawFields)).Count();
+            if (e.DeltaZ != 0 || e.MultiLinkMode != 0) throw new OriginalDataException($"{group.Name} (ITM row {group.RowNumber}) uses a height or a link mode.");
+            // A piece costs nothing: the weapon that fired it paid.
+            shots.Add(new WeaponShot(Complete(e.Item!, items, blast: true) with { EnergyCost = 0, Ammo = null, Clip = null }, e.DeltaX, e.DeltaY, e.DeltaAngle, count));
+            i += count;
+        }
+        return shots;
+    }
+
+    /// <summary>f[33] shots, refilled in the background: f[60] reloadDelayAsynchronous (the same as f[61], for a part-used clip, on every row).</summary>
+    private static WeaponClip? ClipOf(OriginalItem item)
+    {
+        var shots = item.Record.Int(WeaponChainFields.AmmoCapacity).Value;
+        var reload = item.Record.Int(AsyncReloadDelayField).Value;
+        return shots > 0 && reload > 0 && item.Record.Int(WeaponChainFields.AmmoItem).Value != 0
+            ? new WeaponClip(shots, reload / OriginalShipPhysics.ProjectileTimeTicksPerSecond) : null;
+    }
+
+    /// <summary>Projectile fields named by the emulator's <c>ItmInfo.Projectile.cs</c>, as 0-based indexes.</summary>
+    private const int LowAngleField = 97, HighAngleField = 98, BounceSpeedField = 103, TurnStartField = 111, TurnEndField = 112,
+        TurnSpeedField = 113, TurnAccelerationField = 114, AntiEffectsRadiusField = 134;
+
+    /// <summary>
+    /// Thousandths of a yaw unit (240 to the circle) per 10 ms, as degrees per second. The Bio Orbitor's shots turn from 25 to 110 at
+    /// -350 plus 75 every 10 ms: -350 x 85 + 75 x 85 x 85 / 2 = 241,188 thousandths, one circle of 240 units.
+    /// </summary>
+    private const float DegreesPerSecondPerTurnUnit = 0.15f;
+
+    /// <summary>f[94] inheritedSpeed of a shot that keeps all of the ship's velocity, read as per mille.</summary>
+    private const int WholeInheritedSpeed = 1000;
+    private static bool IsMissile(OriginalItem item) => item.Record.Int(HeldCategoryField).Value == MissileHeldCategory;
 
     /// <summary>
     /// The share of the ship's velocity a shot keeps, or null for all of it. f[94] is -550 on every beam and missile launcher, and
@@ -296,11 +419,11 @@ public static class OriginalWeaponBuilder
     private static float? InheritedShare(OriginalProjectile projectile)
     {
         var raw = Math.Abs(projectile.InheritedSpeed.Value);
-        return raw is > 0 and < WholeInheritedSpeed ? raw / (float)WholeInheritedSpeed : null;
+        return raw is 0 or WholeInheritedSpeed ? null : raw / (float)WholeInheritedSpeed;
     }
 
-    /// <summary>f[58] reloadDelayNormal, f[60] reloadDelayAsync and f[66] recoil (the emulator's Docs/Itm/Projectile.txt elements 59, 61 and 67).</summary>
-    private const int ReloadDelayField = 58, AsyncReloadDelayField = 60, RecoilField = 66;
+    /// <summary>f[60] reloadDelayAsync and f[66] recoil (the emulator's Docs/Itm/Projectile.txt elements 61 and 67).</summary>
+    private const int AsyncReloadDelayField = 60, RecoilField = 66;
 
     private static IReadOnlyList<string> Notes(OriginalItem item, OriginalProjectile projectile, bool blast)
     {
@@ -310,7 +433,7 @@ public static class OriginalWeaponBuilder
         [
             "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
             $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
-            $"Inherits {(share is null ? "the ship's whole velocity" : $"{share * 100:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille{(projectile.InheritedSpeed.Value < 0 ? ", the sign unexplained; " + (IsMissile(item) ? "read like the beams" : "owner's choice, December 24, 2026") : "")}, unvalidated).",
+            $"Inherits {(projectile.InheritedSpeed.Value == 0 ? "none of the ship's velocity" : share is null ? "the ship's whole velocity" : $"{share * 100:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille{(projectile.InheritedSpeed.Value < 0 ? ", the sign unexplained; " + (IsMissile(item) ? "read like the beams" : "owner's choice, December 24, 2026") : "")}, unvalidated).",
             blast
                 ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). "
                     + (projectile.DamageMode.Value == EveryoneDamageMode
@@ -318,18 +441,10 @@ public static class OriginalWeaponBuilder
                         : $"f[{ItmProjectileFields.DamageMode}] damageMode {projectile.DamageMode.Value} spares the firing ship.")
                 : "Drain and hull damage use the inner value at the point of impact (the radius and outer value are not applied).",
         ];
-        if (blast && projectile.BounceCount.Value != 0)
-            notes.Add($"The shot explodes on the first wall (f[{ItmProjectileFields.BounceCount}] bounceCount={projectile.BounceCount.Value} is not applied).");
-        if (projectile.AntiRotate.Value != 0)
-            notes.Add($"The {projectile.AntiRotate.Value * 10} ms stop to the struck ship's turning (f[{ItmProjectileFields.AntiRotate}]) is not applied: no ship it can hit steers yet.");
-        if (record.Int(WeaponChainFields.AmmoItem).Value != 0)
-        {
-            if (projectile.AmmoCapacity.Value != 0)
-                notes.Add($"The clip of {projectile.AmmoCapacity.Value} (f[{ItmProjectileFields.AmmoCapacity}] ammoCapacity) adds no pause: its normal reload delay f[{ReloadDelayField}] is {record.Int(ReloadDelayField).Value}, "
-                    + $"which the emulator applies when a clip runs out; the asynchronous reload f[{AsyncReloadDelayField}]={record.Int(AsyncReloadDelayField).Value} is undecoded.");
-            if (record.Int(RecoilField).Value is var recoil and not 0)
-                notes.Add($"Recoil f[{RecoilField}]={recoil} is not applied (unit and direction undecoded).");
-        }
+        if (ClipOf(item) is { } clip)
+            notes.Add($"A clip of {clip.Shots} shots (f[{ItmProjectileFields.AmmoCapacity}], counted per shot as in the emulator) refills in the background {clip.ReloadSeconds:0.##} s after its first shot (f[{AsyncReloadDelayField}] reloadDelayAsynchronous, RECONSTRUCTED from the name).");
+        if (record.Int(WeaponChainFields.AmmoItem).Value != 0 && record.Int(RecoilField).Value is var recoil and not 0)
+            notes.Add($"Recoil f[{RecoilField}]={recoil} is not applied (unit and direction undecoded).");
         return notes;
     }
 

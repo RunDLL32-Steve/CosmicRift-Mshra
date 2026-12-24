@@ -146,6 +146,14 @@
       "definition": "original_heavy_mass_driver.json"
     },
     {
+      "weaponId": "3005",
+      "definition": "original_dual_bio_cannon.json"
+    },
+    {
+      "weaponId": "3006",
+      "definition": "original_dual_light_mass_drivers.json"
+    },
+    {
       "weaponId": "1040",
       "definition": "original_hel_cannon.json"
     },
@@ -158,8 +166,16 @@
       "definition": "original_moltor_cannon.json"
     },
     {
+      "weaponId": "3013",
+      "definition": "original_dual_moltor_cannon.json"
+    },
+    {
       "weaponId": "1073",
       "definition": "original_laser_cannon.json"
+    },
+    {
+      "weaponId": "3016",
+      "definition": "original_dual_laser_cannon.json"
     },
     {
       "weaponId": "1085",
@@ -182,6 +198,10 @@
       "definition": "original_tachyon_bomb.json"
     },
     {
+      "weaponId": "1052",
+      "definition": "original_bioshrapnel_bomb.json"
+    },
+    {
       "weaponId": "1075",
       "definition": "original_tetron_bomb.json"
     },
@@ -190,20 +210,72 @@
       "definition": "original_mega_moltor_bomb.json"
     },
     {
+      "weaponId": "1051",
+      "definition": "original_disruptor_projector.json"
+    },
+    {
+      "weaponId": "1053",
+      "definition": "original_biopulse_bomb.json"
+    },
+    {
+      "weaponId": "1067",
+      "definition": "original_reflex_bomb.json"
+    },
+    {
+      "weaponId": "1069",
+      "definition": "original_x_laser.json"
+    },
+    {
       "weaponId": "1074",
       "definition": "original_blackout_bomb.json"
+    },
+    {
+      "weaponId": "1076",
+      "definition": "original_disabler.json"
     },
     {
       "weaponId": "1081",
       "definition": "original_fusion_bomb.json"
     },
     {
+      "weaponId": "1047",
+      "definition": "original_mirv_missile_launcher.json"
+    },
+    {
       "weaponId": "1006",
       "definition": "original_tachyon_rocket_launcher.json"
     },
     {
+      "weaponId": "3003",
+      "definition": "original_cluster_rocket_launcher.json"
+    },
+    {
+      "weaponId": "1050",
+      "definition": "original_shrapnel_missile_launcher.json"
+    },
+    {
       "weaponId": "1054",
       "definition": "original_moltor_crystal_launcher.json"
+    },
+    {
+      "weaponId": "3010",
+      "definition": "original_bio_missile_launcher.json"
+    },
+    {
+      "weaponId": "1063",
+      "definition": "original_biomissile_storm_launcher.json"
+    },
+    {
+      "weaponId": "1072",
+      "definition": "original_moltor_shower_launcher.json"
+    },
+    {
+      "weaponId": "3017",
+      "definition": "original_dual_rocket_pods.json"
+    },
+    {
+      "weaponId": "1077",
+      "definition": "original_rocket_pod.json"
     },
     {
       "weaponId": "plasma_cannon",

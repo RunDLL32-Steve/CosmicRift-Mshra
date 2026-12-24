@@ -1,0 +1,106 @@
+{
+  "id": "3006",
+  "name": "Dual Light Mass Drivers",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 240,
+  "projectileRadius": 3,
+  "damage": 3,
+  "shieldDrain": 250,
+  "damageType": "Kinetic",
+  "cooldownSeconds": 0.2,
+  "energyCost": 20,
+  "lifetimeSeconds": 5.5,
+  "inheritsShipVelocity": true,
+  "ammo": {
+    "itemId": "2000",
+    "perShot": 2
+  },
+  "blast": {
+    "hullRadius": 10,
+    "hullOuter": 1,
+    "drainRadius": 10,
+    "drainOuter": 250,
+    "hurtsOwner": false
+  },
+  "clip": {
+    "shots": 5,
+    "reloadSeconds": 1.25
+  },
+  "shots": [
+    {
+      "projectile": {
+        "id": "1028",
+        "name": "Light Mass Driver",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 240,
+        "projectileRadius": 3,
+        "damage": 3,
+        "shieldDrain": 250,
+        "damageType": "Kinetic",
+        "cooldownSeconds": 0.2,
+        "energyCost": 0,
+        "lifetimeSeconds": 5.5,
+        "inheritsShipVelocity": true,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 1,
+          "drainRadius": 10,
+          "drainOuter": 250,
+          "hurtsOwner": false
+        },
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 86 (id 1028, 'Cannon'): f[36] energy cost 10000, f[54] fireDelay 20 (10 ms units), f[172] drain 250000, f[152] Kinetic hull damage 3000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2400 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 550 (10 ms units, G10 W3); damage radii f[151] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "Recoil f[66]=25 is not applied (unit and direction undecoded)."
+        ]
+      },
+      "right": 20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1028",
+        "name": "Light Mass Driver",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 240,
+        "projectileRadius": 3,
+        "damage": 3,
+        "shieldDrain": 250,
+        "damageType": "Kinetic",
+        "cooldownSeconds": 0.2,
+        "energyCost": 0,
+        "lifetimeSeconds": 5.5,
+        "inheritsShipVelocity": true,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 1,
+          "drainRadius": 10,
+          "drainOuter": 250,
+          "hurtsOwner": false
+        },
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 86 (id 1028, 'Cannon'): f[36] energy cost 10000, f[54] fireDelay 20 (10 ms units), f[172] drain 250000, f[152] Kinetic hull damage 3000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2400 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 550 (10 ms units, G10 W3); damage radii f[151] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "Recoil f[66]=25 is not applied (unit and direction undecoded)."
+        ]
+      },
+      "right": -20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    }
+  ],
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 97 (id 3006, 'Cannon', type 8): f[36] energy cost 20000, f[54] fireDelay 20 (10 ms units); shots from f[97] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
+  "newValues": [
+    "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
+    "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides)."
+  ]
+}

@@ -112,6 +112,11 @@ public static class WorldStateHasher
         hash = Add(hash, ship.NextFireTick);
         if (ship.NextBombTick != 0) hash = Add(hash, ship.NextBombTick); // digests of worlds without bombs are unchanged
         if (ship.NextMissileTick != 0) hash = Add(Add(hash, "missile"), ship.NextMissileTick); // named, so it never reads as a bomb delay
+        // Clips and disabled systems are named and hashed only once used, so older digests are unchanged.
+        foreach (var (name, clip) in new[] { ("gun clip", ship.GunClip), ("bomb clip", ship.BombClip), ("missile clip", ship.MissileClip) })
+            if (clip.Used != 0) hash = Add(Add(Add(hash, name), clip.Used), clip.FullAt);
+        foreach (var (name, until) in new[] { ("recharge", ship.RechargeOffUntil), ("fire", ship.FireOffUntil), ("thrust", ship.ThrustOffUntil), ("turn", ship.TurnOffUntil) })
+            if (until != 0) hash = Add(Add(hash, name), until);
         hash = Add(hash, ship.LastDamagedByShipId);
         hash = Add(hash, ship.DestroyedByShipId);
         return Add(hash, ship.LastDamageWeaponId);
