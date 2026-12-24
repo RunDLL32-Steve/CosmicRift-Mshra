@@ -93,6 +93,8 @@ public sealed partial class WorldSimulation
     private void TryLayMine()
     {
         if (PlayerMine is not { } mine || TickNumber < _nextMineDropTick) return;
+        // A mine is laid by firing its item (f[54] fireDelay), so a stop to fire stops it too.
+        if (TickNumber < Player.FireOffUntil) return;
         // No weapon is used in a safe zone (RT-F065), mines included.
         if (IsSafe(Player)) return;
         if (LiveMines(mine) >= mine.MaxLivePerPlayer) return;
