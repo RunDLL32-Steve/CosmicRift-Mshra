@@ -13,10 +13,11 @@ public readonly record struct StateCheckpoint(long Tick, ulong Hash);
 public sealed class SimulationRecording
 {
     /// <summary>
-    /// Version 5 adds firing a bomb as bit 3 of the input flag byte; version 4 added laying a space mine as bit 2 and version 3 the
-    /// Shift boost as bit 1. Version 2 (mine flag 0 or 1), version 3 and version 4 recordings still read.
+    /// Version 6 adds firing a missile as bit 4 of the input flag byte; version 5 added firing a bomb as bit 3, version 4 laying a space mine as bit 2 and version 3 the
+    /// Shift boost as bit 1. Version 2 (mine flag 0 or 1), version 3, version 4 and version 5 recordings still read.
     /// </summary>
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
+    private const int BombFormatVersion = 5;
     private const int MineFormatVersion = 4;
     private const int BoostFormatVersion = 3;
     private const int PreviousFormatVersion = 2;
@@ -60,8 +61,8 @@ public sealed class SimulationRecording
                 writer.Write(input.Thrust);
                 writer.Write(input.Turn);
                 writer.Write(input.Fire ? (byte)1 : (byte)0);
-                // Flag byte: bit 0 mining, bit 1 Shift boost (version 3), bit 2 lay a space mine (version 4), bit 3 bomb (version 5).
-                writer.Write((byte)((input.Mine ? 1 : 0) | (input.Hyper ? 2 : 0) | (input.LayMine ? 4 : 0) | (input.Bomb ? 8 : 0)));
+                // Flag byte: bit 0 mining, bit 1 Shift boost (version 3), bit 2 lay a space mine (version 4), bit 3 bomb (version 5), bit 4 missile (version 6).
+                writer.Write((byte)((input.Mine ? 1 : 0) | (input.Hyper ? 2 : 0) | (input.LayMine ? 4 : 0) | (input.Bomb ? 8 : 0) | (input.Missile ? 16 : 0)));
             }
             writer.Write(Checkpoints.Count);
             foreach (var checkpoint in Checkpoints)
@@ -74,7 +75,7 @@ public sealed class SimulationRecording
         return stream.ToArray();
     }
 
-    /// <exception cref="InvalidDataException">The bytes are truncated, oversized or not a version-2 to version-5 recording.</exception>
+    /// <exception cref="InvalidDataException">The bytes are truncated, oversized or not a version-2 to version-6 recording.</exception>
     public static SimulationRecording FromBytes(ReadOnlySpan<byte> bytes)
     {
         using var stream = new MemoryStream(bytes.ToArray(), writable: false);
@@ -84,9 +85,9 @@ public sealed class SimulationRecording
             if (!reader.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic))
                 throw new InvalidDataException("Not a simulation recording.");
             var version = reader.ReadUInt16();
-            if (version is not (FormatVersion or MineFormatVersion or BoostFormatVersion or PreviousFormatVersion))
+            if (version is not (FormatVersion or BombFormatVersion or MineFormatVersion or BoostFormatVersion or PreviousFormatVersion))
                 throw new InvalidDataException("Unsupported recording version.");
-            var knownFlags = version switch { FormatVersion => 15, MineFormatVersion => 7, BoostFormatVersion => 3, _ => 1 };
+            var knownFlags = version switch { FormatVersion => 31, BombFormatVersion => 15, MineFormatVersion => 7, BoostFormatVersion => 3, _ => 1 };
             if (reader.ReadUInt16() != WorldSimulation.TickRate)
                 throw new InvalidDataException("Recording tick rate differs from the simulation tick rate.");
             var interval = reader.ReadInt32();
@@ -104,7 +105,7 @@ public sealed class SimulationRecording
                     throw new InvalidDataException("Invalid fire flag.");
                 var mine = reader.ReadByte();
                 if ((mine & ~knownFlags) != 0) throw new InvalidDataException("Invalid mine flag.");
-                inputs[index] = new ShipInput(thrust, turn, fire == 1, (mine & 1) != 0, (mine & 2) != 0, (mine & 4) != 0, (mine & 8) != 0);
+                inputs[index] = new ShipInput(thrust, turn, fire == 1, (mine & 1) != 0, (mine & 2) != 0, (mine & 4) != 0, (mine & 8) != 0, (mine & 16) != 0);
             }
             var checkpointCount = reader.ReadInt32();
             RequireRemaining(stream, checkpointCount, CheckpointBytes);

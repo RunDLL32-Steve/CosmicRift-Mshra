@@ -419,6 +419,16 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(hud.TelemetryText.Contains($"{ammoGun.Name} x{50 - fired}"), $"The HUD must show the rounds left, got '{hud.TelemetryText}'.");
             GD.Print($"STATION SMOKE PASS: the {ammoGun.Name} fired {fired} {rounds.Name}; the use was saved once and shown on the HUD");
 
+            // N fires the missile slot. The Asp can carry no launcher, so the bomb projector stands in for one here.
+            readWorld().ApplyPlayerMissile(readWorld().Player.Bomb);
+            var shotsBeforeMissile = readWorld().ShotsFired;
+            SendKey(Key.N, true);
+            for (var frame = 0; frame < 30 && readWorld().ShotsFired == shotsBeforeMissile; frame++) await nextPhysicsFrame();
+            SendKey(Key.N, false);
+            Require(readWorld().ShotsFired == shotsBeforeMissile + 1, $"N must fire the missile slot once, got {readWorld().ShotsFired - shotsBeforeMissile} shots.");
+            readWorld().ApplyPlayerMissile(null);
+            GD.Print("STATION SMOKE PASS: N fires the missile slot");
+
             // A round fired in the last second is owed too: neither rebuilding the hold nor relaunching may give it back.
             foreach (var (what, act) in new (string, Action)[] { ("a profile reload", client.ReloadProfile), ("a relaunch", client.ReopenProfileFromDisk) })
             {

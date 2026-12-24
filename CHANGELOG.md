@@ -1,5 +1,12 @@
 # Changelog
 
+## Two missile launchers and the missile slot — December 24, 2026
+
+-   Home stores sell the Tachyon Rocket Launcher (7,000 credits) and the Moltor Crystal Launcher (12,000) with their missiles at 65 credits each. A launcher fits a slot of its own beside the gun and the bombs, and N fires it (NEW key, rebindable). Four ships can carry the Tachyon launcher and only the Rip'Pir the Moltor Crystal one, as in the original.
+-   A missile costs no energy, only a round. It explodes on contact with a wide blast: 15 hull damage for a Tachyon Rocket and 25 for a Moltor Crystal. The Moltor Crystal's blast also hurts your own ship.
+-   NEW: missiles keep 55% of your ship's speed, like the beams, and last 20 seconds.
+-   Not sold: launchers whose missiles split in flight, the double launchers and the Rocket Pod, whose rules are not known.
+
 ## Structure kits: what changing team costs — December 24, 2026
 
 -   Changing team takes every structure kit in your hold, including a 5,000-credit Trading Post kit you have not built yet. This is the original's rule; build or sell your kits first. Kits still stay with you when the ship is destroyed or you become a spectator.

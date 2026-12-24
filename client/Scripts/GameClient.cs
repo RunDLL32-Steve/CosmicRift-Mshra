@@ -832,6 +832,9 @@ public partial class GameClient : Node2D
     /// <summary>The bomb projector the profile has fitted to this hull, or null.</summary>
     private WeaponDefinition? FittedBomb() => _session?.FittedWeapon(WeaponFitting.BombSlot) is { } bomb ? _weapons[bomb.Id] : null;
 
+    /// <summary>The missile launcher the profile has fitted to this hull, or null.</summary>
+    private WeaponDefinition? FittedMissile() => _session?.FittedWeapon(WeaponFitting.MissileSlot) is { } launcher ? _weapons[launcher.Id] : null;
+
     /// <summary>Tells the player when cargo collected in a sector could not be saved before that sector instance ended.</summary>
     private void WarnLostPickups(IReadOnlyList<CargoPickup> lost, string why)
     {
@@ -953,6 +956,7 @@ public partial class GameClient : Node2D
             PilotOrigin = LocalInstallOrigin,
         };
         world.ApplyPlayerBomb(FittedBomb());
+        world.ApplyPlayerMissile(FittedMissile());
         if (sector is not null && !world.RestoreSector(sector))
             Notice("The saved sector belongs to another sector and was not used.", warning: true);
         // Real time keeps running toward a pending target respawn while nobody is in the sector (owner rule, Nov 1 2026).
@@ -986,6 +990,7 @@ public partial class GameClient : Node2D
         _world.ApplyPlayerDefinition(_playCatalog.Ship);
         _world.ApplyPlayerWeapon(_playCatalog.Weapon);
         _world.ApplyPlayerBomb(FittedBomb());
+        _world.ApplyPlayerMissile(FittedMissile());
     }
 
     /// <summary>The saved sector, or null (with a notice when it was unreadable) when the sector must start afresh.</summary>
@@ -1696,7 +1701,7 @@ public partial class GameClient : Node2D
             $"{_profileStatus}\nSave folder: {_profileRoot}");
         if (rebuildStation && _stationVisible && profile is not null)
             _stationScreen.Refresh(profile, _world.Cargo.TotalWeight, _world.Cargo.Capacity, _world.Player.Hull, _playCatalog.Ship.Defense.MaximumHull,
-                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey, [_playCatalog.Weapon.Id, _world.Player.Bomb?.Id ?? ""], id => _weapons[id]);
+                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey, [_playCatalog.Weapon.Id, _world.Player.Bomb?.Id ?? "", _world.Player.Missile?.Id ?? ""], id => _weapons[id]);
     }
 
     /// <summary>The local services do file I/O without capturing a context, so blocking here cannot deadlock the main thread.</summary>

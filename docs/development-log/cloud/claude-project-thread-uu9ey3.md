@@ -64,3 +64,13 @@ Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not 
 Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
 
 Resume point: independent review.
+
+## December 24, 2026: missile slot and two launchers
+
+Scope: playable slices of RT-F142 and RT-F176. Details, evidence classes and open questions: [plan entry](../../../server/RogueTrader.Trading/plan.d/missiles.md).
+
+-   A third weapon slot (held category 9) with its own key and delay, the Tachyon Rocket Launcher and the Moltor Crystal Launcher.
+-   Replay format 6 (missile flag).
+-   RT-F058 (stealing structures) was looked at and left for online play: only another team's structure can be stolen, and no source names the action.
+
+Verified in the cloud container: 1,632 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed, with a new step that fires the slot with N.

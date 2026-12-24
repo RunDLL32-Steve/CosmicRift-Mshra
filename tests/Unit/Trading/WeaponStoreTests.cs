@@ -30,7 +30,7 @@ public sealed class WeaponStoreTests
                 ("1075", "Tetron Bomb", 7500L), ("1015", "Mega Moltor Bomb", 7500L), (BlackoutBomb, "Blackout Bomb", 8500L), (FusionBomb, "Fusion Bomb", 6500L),
             },
             station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot).Select(w => (w.Id, w.Name, w.Price)));
-        Assert.Equal(20, station.Weapons.Count); // with the four ammunition guns of WeaponAmmoTests
+        Assert.Equal(22, station.Weapons.Count); // with the four ammunition guns of WeaponAmmoTests
         var roster = ShipRoster.FromJson(Data("ships", "roster.json"));
         foreach (var weapon in station.Weapons)
             Assert.Equal(weapon.Id, GameCatalog.WeaponFromJson(Data("weapons", roster.Weapons.Single(w => w.WeaponId == weapon.Id).Definition)).Id);

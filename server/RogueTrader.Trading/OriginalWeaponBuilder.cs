@@ -95,6 +95,8 @@ public static class OriginalWeaponBuilder
     public const int GunHeldCategory = 5;
     /// <summary>ITM f[20] and CFG [HeldCategory] Limit6=1: the one bomb slot.</summary>
     public const int BombHeldCategory = 6;
+    /// <summary>ITM f[20] and CFG [HeldCategory] Limit9=1: the one missile slot.</summary>
+    public const int MissileHeldCategory = 9;
     private const int HeldCategoryField = 20;
     private const int SkillLogicField = 5;
 
@@ -126,19 +128,34 @@ public static class OriginalWeaponBuilder
             return p.BounceCount.Value == 0 && p.ExplodeItem.Value == 0 && p.AntiRecharge.Value == 0 && p.AntiFire.Value == 0 && p.AntiThrust.Value == 0;
         }).ToList();
 
-    /// <summary>Every weapon with a derived definition file: the starting weapons, then the other store guns.</summary>
+    /// <summary>
+    /// The missile launchers a store sells, in ITM order: single projectiles of the missile slot that fly straight, do their own
+    /// damage and are ready again when their fire delay ends (no f[33] clip). Those are the Tachyon Rocket Launcher and the Moltor
+    /// Crystal Launcher. Left out are the launchers whose missile splits (f[142] explodeItem: MIRV, Shrapnel, BioMissile Storm and
+    /// Moltor Shower), the child chains (Cluster, Bio Missile and Dual Rocket Pods) and the Rocket Pod, whose clip reload
+    /// (f[60]) and scatter (f[97] and f[98]) have no known rule.
+    /// </summary>
+    public static IReadOnlyList<OriginalItem> StoreMissiles(OriginalItemCatalog items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return items.Items.Where(i => OriginalProjectile.TryOf(i, out var p) && i.Buy.Value > 0
+            && i.Record.Int(HeldCategoryField).Value == MissileHeldCategory && i.Record.Int(WeaponChainFields.AmmoItem).Value != 0
+            && i.Record.Int(WeaponChainFields.AmmoCapacity).Value == 0 && p!.ExplodeItem.Value == 0 && p.BounceCount.Value == 0).ToList();
+    }
+
+    /// <summary>Every weapon with a derived definition file: the starting weapons, then the other store weapons.</summary>
     public static IReadOnlyList<OriginalItem> AllWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items) =>
-        StartingWeapons(hulls, items).Concat(StoreGuns(items)).Concat(StoreBombs(items)).DistinctBy(i => i.Id).ToList();
+        StartingWeapons(hulls, items).Concat(StoreGuns(items)).Concat(StoreBombs(items)).Concat(StoreMissiles(items)).DistinctBy(i => i.Id).ToList();
 
     /// <summary>
-    /// The store rows of <see cref="StoreGuns"/>, then of <see cref="StoreBombs"/>. A plain number in the row's skill logic is an RPG hull licence, so it names the
+    /// The store rows of <see cref="StoreGuns"/>, of <see cref="StoreBombs"/> and of <see cref="StoreMissiles"/>. A plain number in the row's skill logic is an RPG hull licence, so it names the
     /// hull with that skill id; <c>%1</c> is "the flown vehicle's class is 1" (the emulator's <c>Assets.Skills.cs</c>), and every
     /// hull is class 0 (VEH f[8]).
     /// </summary>
     public static IReadOnlyList<StationWeapon> StationWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items)
     {
         ArgumentNullException.ThrowIfNull(hulls);
-        return StoreGuns(items).Concat(StoreBombs(items)).Select(item =>
+        return StoreGuns(items).Concat(StoreBombs(items)).Concat(StoreMissiles(items)).Select(item =>
         {
             var raw = item.Record.Value(SkillLogicField);
             var starts = hulls.Hulls.Where(h => StartingWeapon(h, items).Id == item.Id).Select(HullId).ToList();
@@ -179,12 +196,12 @@ public static class OriginalWeaponBuilder
         return id == 0 ? null : new WeaponAmmo(id.ToString(CultureInfo.InvariantCulture), item.Record.Int(WeaponChainFields.AmmoUsedPerShot).Value);
     }
 
-    /// <summary>The ammunition rows the store guns use, in ITM order.</summary>
+    /// <summary>The ammunition rows the store guns and launchers use, in ITM order.</summary>
     public static IReadOnlyList<StationAmmo> StoreAmmunition(OriginalItemCatalog items)
     {
-        var used = StoreGuns(items).Select(g => AmmoOf(g)?.ItemId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var used = StoreGuns(items).Concat(StoreMissiles(items)).Select(g => AmmoOf(g)?.ItemId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var rows = items.Items.Where(i => used.Contains(WeaponId(i))).ToList();
-        if (rows.Count != used.Count) throw new OriginalDataException($"The store guns use {used.Count} ammunition items, but {rows.Count} ITM rows have those ids.");
+        if (rows.Count != used.Count) throw new OriginalDataException($"The store weapons use {used.Count} ammunition items, but {rows.Count} ITM rows have those ids.");
         return rows.Select(i =>
         {
             var maxAllowed = i.Record.Int(OriginalMineBuilder.MaxAllowedField).Value;
@@ -244,9 +261,9 @@ public static class OriginalWeaponBuilder
             DamageType = DamageTypeOf(hullField),
             CooldownSeconds = OriginalShipPhysics.FireIntervalSeconds(projectile),
             EnergyCost = OriginalEnergyScale.ItemEnergy(energyCost),
-            LifetimeSeconds = OriginalShipPhysics.LifetimeSeconds(projectile),
+            LifetimeSeconds = IsMissile(item) ? MissileLifetimeSeconds(projectile) : OriginalShipPhysics.LifetimeSeconds(projectile),
             InheritsShipVelocity = Fixture.InheritsShipVelocity,
-            InheritedVelocityShare = InheritedShare(item, projectile),
+            InheritedVelocityShare = InheritedShare(projectile),
             Ammo = AmmoOf(item),
             Blast = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
@@ -263,15 +280,22 @@ public static class OriginalWeaponBuilder
     private const int WholeInheritedSpeed = 1000;
     private const string BeamCategory = "Beam Weapons";
     private static bool IsBeam(OriginalItem item) => item.Category == BeamCategory;
+    private static bool IsMissile(OriginalItem item) => item.Record.Int(HeldCategoryField).Value == MissileHeldCategory;
 
     /// <summary>
-    /// The share of the ship's velocity a shot keeps, or null for all of it. A beam's f[94] is -550, whose sign no source explains.
-    /// It is read as 55%: NWS/Rogue.nws 142 says beams "do not use your forward momentum as much as other projectiles" (the
-    /// reading Steve chose on December 24, 2026).
+    /// f[110] of the two launchers is -2000. The sign is open; the size is the 2000 (20 s) of the bombs and the Cluster Rockets, so it is
+    /// read as that life (NEW). A missile then vanishes like every other shot.
     /// </summary>
-    private static float? InheritedShare(OriginalItem item, OriginalProjectile projectile)
+    private static float MissileLifetimeSeconds(OriginalProjectile projectile) => Math.Abs(projectile.AliveTime.Value) / OriginalShipPhysics.ProjectileTimeTicksPerSecond;
+
+    /// <summary>
+    /// The share of the ship's velocity a shot keeps, or null for all of it. f[94] is -550 on every beam and missile launcher, and
+    /// no source explains the sign. It is read as 55%: NWS/Rogue.nws 142 says beams "do not use your forward momentum as much as other projectiles" (the
+    /// reading Steve chose for the beams on December 24, 2026; the launchers carry the same value and follow it).
+    /// </summary>
+    private static float? InheritedShare(OriginalProjectile projectile)
     {
-        var raw = IsBeam(item) ? Math.Abs(projectile.InheritedSpeed.Value) : projectile.InheritedSpeed.Value;
+        var raw = Math.Abs(projectile.InheritedSpeed.Value);
         return raw is > 0 and < WholeInheritedSpeed ? raw / (float)WholeInheritedSpeed : null;
     }
 
@@ -281,12 +305,12 @@ public static class OriginalWeaponBuilder
     private static IReadOnlyList<string> Notes(OriginalItem item, OriginalProjectile projectile, bool blast)
     {
         var record = item.Record;
-        var share = InheritedShare(item, projectile);
+        var share = InheritedShare(projectile);
         List<string> notes =
         [
             "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
             $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
-            $"Inherits {(share is null ? "the ship's whole velocity" : $"{share * 100:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille{(projectile.InheritedSpeed.Value < 0 ? ", the sign unexplained; owner's choice, December 24, 2026" : "")}, unvalidated).",
+            $"Inherits {(share is null ? "the ship's whole velocity" : $"{share * 100:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille{(projectile.InheritedSpeed.Value < 0 ? ", the sign unexplained; " + (IsMissile(item) ? "read like the beams" : "owner's choice, December 24, 2026") : "")}, unvalidated).",
             blast
                 ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). "
                     + (projectile.DamageMode.Value == EveryoneDamageMode

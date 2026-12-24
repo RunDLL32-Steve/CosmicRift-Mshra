@@ -198,6 +198,14 @@
       "definition": "original_fusion_bomb.json"
     },
     {
+      "weaponId": "1006",
+      "definition": "original_tachyon_rocket_launcher.json"
+    },
+    {
+      "weaponId": "1054",
+      "definition": "original_moltor_crystal_launcher.json"
+    },
+    {
       "weaponId": "plasma_cannon",
       "definition": "plasma_cannon.json"
     }

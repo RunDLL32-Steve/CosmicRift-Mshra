@@ -16,7 +16,7 @@ public static class OriginalShipPhysics
     /// <summary>NEW scale factor: thrust is stored as acceleration × this mass.</summary>
     public const float Mass = 100;
 
-    private const float ProjectileTimeTicksPerSecond = 100;
+    internal const float ProjectileTimeTicksPerSecond = 100;
 
     /// <summary>The hull's physics in terrain <paramref name="terrainIndex"/> (0, open space, unless asked otherwise).</summary>
     public static ShipPhysics From(OriginalHull hull, int terrainIndex = 0)

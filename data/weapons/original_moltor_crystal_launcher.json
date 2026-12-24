@@ -1,0 +1,34 @@
+{
+  "id": "1054",
+  "name": "Moltor Crystal Launcher",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 300,
+  "projectileRadius": 3,
+  "damage": 25,
+  "shieldDrain": 900,
+  "damageType": "Energy",
+  "cooldownSeconds": 1.5,
+  "energyCost": 0,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "ammo": {
+    "itemId": "2010",
+    "perShot": 1
+  },
+  "blast": {
+    "hullRadius": 150,
+    "hullOuter": 5,
+    "drainRadius": 200,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 106 (id 1054, 'Rocket/Missile Systems'): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units), f[172] drain 900000, f[160] Energy hull damage 25000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3000 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime -2000 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=56; meaning open).",
+    "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+    "Recoil f[66]=400 is not applied (unit and direction undecoded)."
+  ]
+}
