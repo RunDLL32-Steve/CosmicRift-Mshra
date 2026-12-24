@@ -152,14 +152,17 @@ public partial class GameClient : Node2D
             foreach (var arg in userArgs)
                 if (arg.StartsWith("--profile-dir=", StringComparison.Ordinal)) _profileRoot = arg[14..];
             var hullSpriteCheck = userArgs.Contains("--verify-hull-sprites");
-            if (userArgs.Contains("--smoke-test") || hullSpriteCheck)
-            {
-                // Acceptance runs never touch the player's real save.
-                _smokeProfileRoot = ProjectSettings.GlobalizePath($"user://smoke-profiles/{Guid.NewGuid():N}");
-                _profileRoot = _smokeProfileRoot;
-            }
+            if (userArgs.Contains("--smoke-test") || hullSpriteCheck) UseThrowawayProfileRoot(); // acceptance runs never touch the player's real save
             if (hullSpriteCheck) SeedHullSpriteCheckProfile();
             OpenProfile();
+            // A check or capture run may read the player's save, but where there is none it must not make their one choice of ship.
+            var startsInAsp = _newPilot is not null && userArgs.Any(IsFixtureFlag) && !userArgs.Contains("--capture-starting-ships");
+            if (startsInAsp && _smokeProfileRoot is null && !userArgs.Any(a => a.StartsWith("--profile-dir=", StringComparison.Ordinal)))
+            {
+                _repository?.Dispose();
+                UseThrowawayProfileRoot();
+                OpenProfile();
+            }
             // A relogin keeps the hand-chosen team (RT-F053); no join event runs, so nothing is wiped or moved.
             AssignTeam(TeamSwitch.Restore(_teams, LocalProfileId, _session?.Profile?.ChosenTeam));
             FlyActiveShip();
@@ -225,9 +228,7 @@ public partial class GameClient : Node2D
             var args = userArgs;
             var smokeRequested = args.Contains("--smoke-test");
             var captureStartingShips = args.Contains("--capture-starting-ships");
-            // Fixtures that drive their own screens start in the Asp; everyone else chooses (below).
-            if (_newPilot is not null && !captureStartingShips && args.Any(a => a.StartsWith("--", StringComparison.Ordinal) && !a.StartsWith("--profile-dir=", StringComparison.Ordinal)))
-                ChooseShip(_roster.StarterHullId);
+            if (startsInAsp) ChooseShip(_roster.StarterHullId); // a fixture drives its own screens; everyone else chooses (below)
             var originalInputRequested = args.Contains("--verify-original-input");
             for (var i = 0; i < args.Length; i++)
                 if (args[i] == "--capture" && i + 1 < args.Length) _capturePath = args[i + 1];
@@ -287,6 +288,18 @@ public partial class GameClient : Node2D
             GD.PushError($"CLIENT_STARTUP_FAILED: {exception.Message}");
             GetTree().Quit(1);
         }
+    }
+
+    /// <summary>True for the flags of a check, capture or inspection run. An unknown or mistyped flag is an ordinary launch.</summary>
+    private static bool IsFixtureFlag(string arg) =>
+        arg is "--smoke-test" or "--verify-hull-sprites" or "--verify-original-input" or "--verify-original-content" or "--inspect-original-content" or "--capture"
+        || arg.StartsWith("--capture=", StringComparison.Ordinal) || arg.StartsWith("--capture-", StringComparison.Ordinal);
+
+    /// <summary>Points the save folder at a new, isolated one that is deleted on exit.</summary>
+    private void UseThrowawayProfileRoot()
+    {
+        _smokeProfileRoot = ProjectSettings.GlobalizePath($"user://smoke-profiles/{Guid.NewGuid():N}");
+        _profileRoot = _smokeProfileRoot;
     }
 
     public override void _PhysicsProcess(double delta)
