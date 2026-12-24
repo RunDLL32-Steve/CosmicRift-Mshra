@@ -1,5 +1,32 @@
 # Changelog
 
+## Original ships can strafe — December 24, 2026
+
+-   Q and E push the ship left and right without turning it (NEW keys, rebindable). An older saved controls file that already uses Q or E keeps them, and the new action stays unbound until you choose a key.
+-   All twelve original ships strafe at 82.5 pixels per second squared, about half their forward thrust (`VEH/Rogue.veh` f[207], 22). In docks and trade zones the original value is lower (15, 56.2) and the zone's friction applies to it. The top speed limits side and forward speed together.
+-   Side thrust works while boosting, but strafing alone neither starts the boost nor uses its energy. Engine upgrades do not raise it (NEW: no source ties them to it).
+-   The controls menu shows its keys in two columns, so it fits a 720-pixel screen. The replay format moves to version 7; versions 2 to 6 still load.
+-   Still open: the original keys and feel, and strafing in the network protocol, which online play will need.
+
+## Pilots build a Missile Manufactory — December 24, 2026
+
+-   RT-F264: home stores sell the Missile Manufactory kit for its original 1,200 credits. Like the Defense Manufactory it needs a Nanobot Control System in your hold, and a team may have one.
+-   It turns one Refined Tellerium into one Moltor Crystal or one Tachyon Rocket in 1.5 seconds, for no credits, up to the original carry limits of 7 and 12. Its seven other products are missiles no launcher in the game fires yet, so they are not shown.
+
+## Two missile launchers and the missile slot — December 24, 2026
+
+-   Home stores sell the Tachyon Rocket Launcher (7,000 credits) and the Moltor Crystal Launcher (12,000) with their missiles at 65 credits each. A launcher fits a slot of its own beside the gun and the bombs, and N fires it (NEW key, rebindable). Four ships can carry the Tachyon launcher and only the Rip'Pir the Moltor Crystal one, as in the original.
+-   A missile costs no energy, only a round. It explodes on contact with a wide blast: 15 hull damage for a Tachyon Rocket and 25 for a Moltor Crystal. The Moltor Crystal's blast also hurts your own ship.
+-   NEW: missiles keep 55% of your ship's speed, like the beams, and last 20 seconds.
+-   Not sold: launchers whose missiles split in flight, the double launchers and the Rocket Pod, whose rules are not known.
+
+## Home stores sell beam weapons — December 24, 2026
+
+-   The Weapons page has three more original guns: Laser Cannon 2,000, HEL Cannon 3,000 and Particle Beam 5,000 credits. Every ship can carry them and they use no ammunition. Their shots fly almost twice as fast as a cannon's (400 against 220 pixels per second) but cost more energy.
+-   NEW: a beam keeps 55% of your ship's speed, where a cannon shot keeps all of it. The original value is -550 and its sign is unexplained.
+-   NEW: a gun you bought is now used ahead of the one your ship came with, even when it costs the same or less. That holds for every ship you own that can carry it: a Laser Cannon bought for the Asp also takes the place of the D-Cannon on your Grazi ships. Selling it puts the ships' own guns back. This also lets Grazi pilots buy the Moltor Cannon.
+-   Still open: beams bouncing off walls, the original beam trails, the X-Laser and the Dual Laser Cannon. The original news file asks for an Advanced Fire Control that the original item file does not contain, so nothing extra is needed.
+
 ## Pilots build a Defense Manufactory — December 22, 2026
 
 -   RT-F057: home stores sell the Defense Manufactory kit for its original 750 credits, and the Nanobot Control System it needs for 5,000. The control system only has to be in your hold and is not used up.

@@ -97,14 +97,18 @@ public partial class FlightHud : CanvasLayer
         mission.AddChild(original);
 
         var bottom = Panel();
+        bottom.Name = "ControlHintPanel";
         bottom.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
         bottom.OffsetLeft = 22;
         bottom.OffsetRight = -22;
-        bottom.OffsetTop = -58;
+        bottom.OffsetTop = -76;
         bottom.OffsetBottom = -20;
         root.AddChild(bottom);
-        _controls = Label("", 13, Muted);
+        _controls = Label("", 12, Muted);
+        _controls.Name = "ControlHint";
         bottom.AddChild(_controls);
+        _controls.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _controls.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _controls.HorizontalAlignment = HorizontalAlignment.Center;
         _controls.VerticalAlignment = VerticalAlignment.Center;
 
@@ -141,6 +145,7 @@ public partial class FlightHud : CanvasLayer
         _energy.Value = player.Energy;
         _speed.Text = $"{player.Velocity.Length():000.0}  u/s";
         _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}{(world.PlayerInSafeZone ? "   SAFE ZONE" : "")}{(world.DockTimeLeftTicks is { } dockLeft ? $"   STILL {Math.Ceiling(dockLeft / (double)WorldSimulation.TickRate):0} s LEFT" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}{AmmoText(world, catalog.Weapon)}{(player.Bomb is { } bomb ? $" + {bomb.Name}" : "")}  /  {world.Projectiles.Count} shots"
+            + (player.Missile is { } missile ? $"\n{missile.Name}{AmmoText(world, missile)}  ({FlightInput.Display("flight_missile")})" : "")
             + (world.PlayerMine is { } mine
                 ? $"\n{mine.Name} x{world.Cargo.Quantity(mine.ItemId)}  /  {world.LiveMines(mine)} of {mine.MaxLivePerPlayer} laid  ({FlightInput.Display(FlightInput.MineAction)})"
                 : "")
@@ -223,31 +228,37 @@ public partial class FlightHud : CanvasLayer
         _menu.AddChild(shade);
         var box = Panel();
         box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        box.OffsetLeft = -290;
-        box.OffsetRight = 290;
-        box.OffsetTop = -345;
-        box.OffsetBottom = 345;
+        box.OffsetLeft = -450;
+        box.OffsetRight = 450;
+        box.OffsetTop = -350;
+        box.OffsetBottom = 350;
         _menu.AddChild(box);
         var column = Column(box);
+        column.AddThemeConstantOverride("separation", 3);
         column.AddChild(Label("FLIGHT PAUSED", 26, TextColor));
         column.AddChild(Label("CONTROLS", 13, Teal));
         _bindingHint = Label("Click a binding, then press a new key. Changes save automatically.", 13, Muted);
         _bindingHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _bindingHint.CustomMinimumSize = new Vector2(0, 32);
         column.AddChild(_bindingHint);
+        // Two bindings per line: one line each no longer fits a 720-pixel screen.
+        var bindings = new GridContainer { Columns = 2 };
+        bindings.AddThemeConstantOverride("h_separation", 28);
+        bindings.AddThemeConstantOverride("v_separation", 3);
+        column.AddChild(bindings);
         foreach (var binding in FlightInput.Bindings)
         {
-            var row = new HBoxContainer();
-            column.AddChild(row);
+            var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            bindings.AddChild(row);
             var label = Label(binding.Label, 16, TextColor);
             label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             row.AddChild(label);
             var button = Button(FlightInput.Display(binding.Action));
             button.SetMeta("binding_action", binding.Action);
-            button.CustomMinimumSize = new Vector2(185, 28);
-            // Slimmer binding rows keep the whole menu on a 720-pixel screen now that the sector map has a row too.
+            button.CustomMinimumSize = new Vector2(185, 25);
+            // Slimmer binding rows keep the whole menu on a 720-pixel screen.
             foreach (var style in new[] { "normal", "hover", "pressed" })
-                if (button.GetThemeStylebox(style) is StyleBoxFlat flat) flat.ContentMarginTop = flat.ContentMarginBottom = 5;
+                if (button.GetThemeStylebox(style) is StyleBoxFlat flat) flat.ContentMarginTop = flat.ContentMarginBottom = 3;
             button.Pressed += () =>
             {
                 _captureAction = binding.Action;
@@ -298,6 +309,7 @@ public partial class FlightHud : CanvasLayer
         reload.Pressed += () => ReloadProfileRequested?.Invoke();
         column.AddChild(reload);
         var quit = Button("QUIT");
+        quit.Name = "QuitFromControls";
         quit.Pressed += () => QuitRequested?.Invoke();
         column.AddChild(quit);
     }
@@ -306,7 +318,7 @@ public partial class FlightHud : CanvasLayer
     {
         foreach (var binding in FlightInput.Bindings)
             if (_bindingButtons.TryGetValue(binding.Action, out var button)) button.Text = FlightInput.Display(binding.Action);
-        _controls.Text = $"{FlightInput.Display("flight_forward")} thrust   ·   {FlightInput.Display("flight_reverse")} reverse   ·   {FlightInput.Display("flight_left")} / {FlightInput.Display("flight_right")} turn   ·   {FlightInput.Display("flight_fire")} fire   ·   {FlightInput.Display("flight_reset")} reset   ·   {FlightInput.Display("station_dock")} dock   ·   {FlightInput.Display(FlightInput.MapAction)} map   ·   {FlightInput.Display(FlightInput.HyperJumpAction)} hyper jump   ·   {FlightInput.Display(FlightInput.HyperRecallAction)} recall   ·   {FlightInput.Display("flight_pause")} controls";
+        _controls.Text = $"{FlightInput.Display("flight_forward")} thrust   ·   {FlightInput.Display("flight_reverse")} reverse   ·   {FlightInput.Display("flight_left")} / {FlightInput.Display("flight_right")} turn   ·   {FlightInput.Display("flight_strafe_left")} / {FlightInput.Display("flight_strafe_right")} strafe   ·   {FlightInput.Display("flight_fire")} fire   ·   {FlightInput.Display("flight_reset")} reset   ·   {FlightInput.Display("station_dock")} dock   ·   {FlightInput.Display(FlightInput.MapAction)} map   ·   {FlightInput.Display(FlightInput.HyperJumpAction)} hyper jump   ·   {FlightInput.Display(FlightInput.HyperRecallAction)} recall   ·   {FlightInput.Display("flight_pause")} controls";
     }
 
     private static ProgressBar Meter(VBoxContainer parent, string caption, Color color)

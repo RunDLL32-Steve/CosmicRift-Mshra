@@ -175,7 +175,7 @@ public sealed class MiningTests
         Assert.NotEqual(WorldStateHasher.Hash(near), WorldStateHasher.Hash(far));
         var legacy = recording.ToBytes(); legacy[4] = 1;
         Assert.Contains("Unsupported recording version", Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(legacy)).Message);
-        var invalidMine = recording.ToBytes(); invalidMine[25] = 16; // bits 0-3 are mining, boost, laying a space mine and firing a bomb
+        var invalidMine = recording.ToBytes(); invalidMine[16 + 13] = 32; // the flag byte follows three floats and the fire byte; // bits 0-4 are mining, boost, laying a space mine, firing a bomb and firing a missile
         Assert.Contains("mine flag", Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(invalidMine)).Message);
     }
 

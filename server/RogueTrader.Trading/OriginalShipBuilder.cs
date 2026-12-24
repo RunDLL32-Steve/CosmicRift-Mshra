@@ -57,7 +57,7 @@ public static class OriginalShipBuilder
             Id = HullId(hull),
             Name = hull.Name,
             EvidenceClassification = "ORIGINAL+NEW",
-            Source = $"Derived by OriginalShipBuilder from {rows}, category '{hull.Category}'. Flight: OriginalShipPhysics (G10 emulator reading, mass 100 is a NEW scale). "
+            Source = $"Derived by OriginalShipBuilder from {rows}, category '{hull.Category}'. Flight: OriginalShipPhysics (G10 emulator reading, mass 100 is a NEW scale); terrain 0 StrafeThrust f[{flight.Block.StrafeThrust.FieldIndex}]={flight.Block.StrafeThrust.Value}, independently converted by the emulator reading. "
                 + $"Hull points: VEH f[6]={hull.HullPoints.Value}, raw. Radius: VEH f[{VehFields.PhysicalRadius}] PhysicalRadius={hull.PhysicalRadius.Value} px. "
                 + $"Energy: VEH f[94] EnergyMax={hull.EnergyMax.Value}, f[95] EnergyRate={hull.EnergyRate.Value} (tenths per second, OriginalEnergyScale); f[96] EnergyStart={hull.EnergyMin.Value} equals the maximum. "
                 + "Shield: the energy itself (CFG EnergyShieldMode=2, NWS/Rogue.nws rows 39-41 and 131). "
@@ -70,6 +70,7 @@ public static class OriginalShipBuilder
                 "Boost thrust and top speed (HyperThrust, HyperTopSpeed, BackwardHyperThrust -1 = HyperThrust) use the RollThrust/RollTopSpeed units; no emulator code reads them. Releasing Shift clamps the ship back to its normal top speed.",
                 "Dock and trade-zone flight (terrains 9, 10, 15) uses each terrain's own VEH block in the open-space units; the emulator's bot looks the block up but keeps flying terrain 0, so no emulator path applies it. "
                     + "Friction is the bot's formula at the 60 Hz step. Terrains whose block is all zero (1-8, 11-14, unused by the Rogue map) fly the open-space values.",
+                "Strafe: independent lateral acceleration with no diagonal normalization and normal thrust during boost is NEW/provisional; the original player evaluator and physical keys remain unverified.",
             ],
             Radius = hull.PhysicalRadius.Value,
             Physics = OriginalShipPhysics.From(hull),
@@ -131,7 +132,7 @@ public static class OriginalShipBuilder
                 Hyper = Hyper(flight),
                 Source = $"ORIGINAL: VEH/Rogue.veh {hull.Name} terrain {t} f[{b.FirstFieldIndex}..{b.FirstFieldIndex + VehFields.TerrainBlockSize - 1}]: "
                     + $"RollFriction {b.RollFriction.Value}, RollThrust {b.RollThrust.Value}, RollRotate {b.RollRotate.Value}, RollTopSpeed {b.RollTopSpeed.Value}, "
-                    + $"HyperTopSpeed {b.HyperTopSpeed.Value}, BackwardThrust {b.BackwardThrust.Value} (-1 = RollThrust); RECONSTRUCTED units (G10 F12).",
+                    + $"HyperTopSpeed {b.HyperTopSpeed.Value}, BackwardThrust {b.BackwardThrust.Value} (-1 = RollThrust), StrafeThrust {b.StrafeThrust.Value}; RECONSTRUCTED units (G10 F12).",
             };
         }).ToList();
     }

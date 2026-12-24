@@ -10,12 +10,12 @@ using RogueTrader.UnitTests.Persistence;
 namespace RogueTrader.UnitTests.Trading;
 
 /// <summary>
-/// RT-F055 Rogue Trader Outpost the RT-F056 structures it makes kits for (Micro Refinery, GunSat, BeamSat, Micro Repair Dock) and the RT-F057 Defense Manufactory, over the shipped derived data. The placement order and
+/// RT-F055 Rogue Trader Outpost the RT-F056 structures it makes kits for (Micro Refinery, GunSat, BeamSat, Micro Repair Dock) the RT-F057 Defense Manufactory and the RT-F264 Missile Manufactory, over the shipped derived data. The placement order and
 /// limits are the emulator's <c>handlePlayerMakeVehicle</c>, the products its <c>produceRequest</c>. Positions and wallets are NEW fixtures.
 /// </summary>
 public sealed class PlayerStructureTests
 {
-    private const string Pilot = "rt-f055-pilot", PostKit = "45", GunSatKit = "47", BeamSatKit = "48", RefineryKit = "46", RepairKit = "49", DefenseKit = "85", Nanobots = "2023", Alloy = "2020";
+    private const string Pilot = "rt-f055-pilot", PostKit = "45", GunSatKit = "47", BeamSatKit = "48", RefineryKit = "46", RepairKit = "49", MissileKit = "83", DefenseKit = "85", Nanobots = "2023", Alloy = "2020";
 
     private static StationDefinition Station() =>
         StationDefinition.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "stations", "trading_outpost.json")));
@@ -47,11 +47,11 @@ public sealed class PlayerStructureTests
     {
         var station = Station();
         Assert.Equal(new[] { (PostKit, "Trading Post", 5000L, 5000L, 0L), (RefineryKit, "Micro Refinery", 0L, 0L, 2_000_000L),
-                (GunSatKit, "GunSat", 0L, 0L, 500_000L), (BeamSatKit, "BeamSat", 0L, 0L, 500_000L), (RepairKit, "Micro Repair Dock", 0L, 0L, 2_000_000L), (DefenseKit, "Defense Manufactory", 750L, 200L, 12_000L) },
+                (GunSatKit, "GunSat", 0L, 0L, 500_000L), (BeamSatKit, "BeamSat", 0L, 0L, 500_000L), (RepairKit, "Micro Repair Dock", 0L, 0L, 2_000_000L), (MissileKit, "Missile Manufactory", 1200L, 500L, 12_000L), (DefenseKit, "Defense Manufactory", 750L, 200L, 12_000L) },
             station.Structures.Select(s => (s.Id, s.Name, s.Buy, s.Sell, s.UnitWeight)));
-        Assert.Equal(new[] { ("413", 500f, "1038"), ("412", 250f, null), ("410", 50f, "1038"), ("411", 75f, "1083"), ("408", 250f, null), ("427", 250f, null) },
+        Assert.Equal(new[] { ("413", 500f, "1038"), ("412", 250f, null), ("410", 50f, "1038"), ("411", 75f, "1083"), ("408", 250f, null), ("425", 250f, null), ("427", 250f, null) },
             station.PlayerStructures.Select(s => (s.Kind.VehicleId, s.Kind.MaximumHull, s.Kind.Cannon?.Id)));
-        Assert.Equal(new[] { (1, 1, -1), (2, 2, -1), (8, 4, 8), (8, 4, -1), (1, 1, -1), (1, 1, -1) }, station.PlayerStructures.Select(s => (s.MaxOfKindPerTeam, s.MaxOfKindNearby, s.MaxNearby)));
+        Assert.Equal(new[] { (1, 1, -1), (2, 2, -1), (8, 4, 8), (8, 4, -1), (1, 1, -1), (1, 1, -1), (1, 1, -1) }, station.PlayerStructures.Select(s => (s.MaxOfKindPerTeam, s.MaxOfKindNearby, s.MaxNearby)));
         Assert.All(station.PlayerStructures, s => Assert.Equal((3500f, 0.5f, -1, -1), (s.NearbyRadius, s.UseDelaySeconds, s.MaxOfKindPerPilot, s.MaxPerTeam)));
         var post = station.Structures[0];
         Assert.Equal(new[] { (GunSatKit, 10, 200L), (BeamSatKit, 20, 400L), (RefineryKit, 20, 500L), (RepairKit, 20, 500L) }, post.Products.Select(p => (p.OutputItemId, p.InputQuantity, p.Cost)));
@@ -308,7 +308,7 @@ public sealed class PlayerStructureTests
         var station = Station();
         var tool = Assert.Single(station.Tools);
         Assert.Equal((Nanobots, 5000L, 2500L, 1), (tool.Id, tool.Buy, tool.Sell, tool.MaxCarried));
-        Assert.Equal(new[] { DefenseKit }, station.PlayerStructures.Where(s => s.RequiredItemId == Nanobots).Select(s => s.ItemId));
+        Assert.Equal(new[] { MissileKit, DefenseKit }, station.PlayerStructures.Where(s => s.RequiredItemId == Nanobots).Select(s => s.ItemId));
 
         var world = World(new() { [DefenseKit] = 1 });
         Assert.Equal(StructureRefusal.NeedsItem, world.BuildStructure(DefenseKit).Refusal);
@@ -359,6 +359,37 @@ public sealed class PlayerStructureTests
         time.Advance(TimeSpan.FromSeconds(1.5));
         Assert.Equal(RejectionReason.StationAccessDenied, (await session.DeliverProducedAsync())!.Value.Result.Reason);
         Assert.Equal(40, session.Profile.Inventory[Alloy]);
+    }
+
+    [Fact]
+    public async Task AMissileManufactoryTurnsRefinedTelleriumIntoTheMissilesALauncherFires()
+    {
+        const string RefinedTellerium = "2004", TachyonRockets = "2007", Crystals = "2010";
+        var time = new ManualClock();
+        var session = await OpenAsync(time);
+        var station = session.Station;
+        var world = World(new() { [MissileKit] = 1, [Nanobots] = 1 });
+        Assert.True(BuildAt(world, MissileKit, 9000, 9000).Succeeded);
+        session.BuiltSites = station.BuiltSites(world.BuiltStructures);
+        var products = station.Structures.Single(s => s.Id == MissileKit).Products;
+        Assert.Equal(new[] { (Crystals, RefinedTellerium, 1, 1, 0L, 1.5), (TachyonRockets, RefinedTellerium, 1, 1, 0L, 1.5) },
+            products.Select(p => (p.OutputItemId, p.InputItemId, p.InputQuantity, p.OutputQuantity, p.Cost, p.Duration.TotalSeconds)));
+        await GrantAsync(session, RefinedTellerium, 20);
+        var rockets = products[1].Id;
+        for (var made = 1; made <= 12; made++)
+        {
+            Assert.Equal(RejectionReason.None, session.OrderProduct(rockets, 9000, 9000));
+            time.Advance(TimeSpan.FromSeconds(1.5));
+            Assert.Equal(TransactionStatus.Applied, (await session.DeliverProducedAsync())!.Value.Result.Status);
+            Assert.Equal((made, 20 - made), (session.Profile!.Inventory[TachyonRockets], session.Profile.Inventory[RefinedTellerium]));
+        }
+        // The thirteenth would pass the original carry limit of 12: nothing is taken for it.
+        if (session.OrderProduct(rockets, 9000, 9000) == RejectionReason.None)
+        {
+            time.Advance(TimeSpan.FromSeconds(1.5));
+            Assert.NotEqual(TransactionStatus.Applied, (await session.DeliverProducedAsync())!.Value.Result.Status);
+        }
+        Assert.Equal((12, 8), (session.Profile!.Inventory[TachyonRockets], session.Profile.Inventory[RefinedTellerium]));
     }
 
     [RequiresOriginalAssetsFact]

@@ -38,9 +38,10 @@ public sealed class WeaponAmmoTests
                 (LightPellets, "Light Mass Driver Pellets", 1L, 1L, 500), (MassPellets, "Mass Driver Pellets", 2L, 2L, 250),
                 (HeavyPellets, "Heavy Mass Driver Pellets", 3L, 3L, 150), (MoltorRocks, "Moltor Rocks", 2L, 2L, 250),
             },
-            station.Ammunition.Select(a => (a.Id, a.Name, a.Buy, a.Sell, a.MaxCarried)));
+            // The two missile kinds are in MissileTests.
+            station.Ammunition.Where(a => a.Id is not ("2007" or "2010")).Select(a => (a.Id, a.Name, a.Buy, a.Sell, a.MaxCarried)));
         Assert.Equal(new[] { (Mass, MassPellets, 5000L, 3500L), (Light, LightPellets, 2500L, 1500L), (Heavy, HeavyPellets, 8500L, 6000L), (Moltor, MoltorRocks, 5000L, 3500L) },
-            station.Weapons.Where(w => w.AmmoItemId is not null).Select(w => (w.Id, w.AmmoItemId!, w.Price, w.Sell!.Value)));
+            station.Weapons.Where(w => w.AmmoItemId is not null && w.HeldCategory == WeaponFitting.GunSlot).Select(w => (w.Id, w.AmmoItemId!, w.Price, w.Sell!.Value)));
         Assert.All(station.Weapons.Where(w => w.AmmoItemId is not null), w => Assert.Equal(new WeaponAmmo(w.AmmoItemId!, 1), Gun(w.Id).Ammo));
     }
 
@@ -101,7 +102,8 @@ public sealed class WeaponAmmoTests
     [InlineData(Asp, Mass, MassPellets, Mass)]
     [InlineData(Asp, Light + "," + Mass, LightPellets, Light)] // the better gun is empty
     [InlineData(Asp, Mass + "," + Meson, MassPellets, Meson)]
-    [InlineData(RakKir, Moltor, MoltorRocks, DCannon)]        // same price: the hull's own gun stays
+    [InlineData(RakKir, Moltor, MoltorRocks, Moltor)]         // same price as the hull's own gun: the bought one is fitted
+    [InlineData(RakKir, Moltor, "", DCannon)]
     public void AGunWithNoAmmunitionIsPassedOver(string hull, string owned, string carried, string expected) =>
         Assert.Equal(expected, WeaponFitting.Fitted(Station(), hull, owned.Split(','), WeaponFitting.GunSlot,
             carried.Split(',', StringSplitOptions.RemoveEmptyEntries).ToDictionary(i => i, _ => 1))?.Id);

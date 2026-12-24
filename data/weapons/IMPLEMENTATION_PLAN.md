@@ -8,8 +8,12 @@ One NEW plasma engineering fixture in `plasma_cannon.json`. The Godot build stag
 
 Evidence: M0/M1 firing/collision/energy/cooldown/attribution acceptance in the historical unit/source/export checks; current JSON matches the [balance ledger](../../docs/balance/PROVISIONAL_VALUES.md).
 
+## Original weapons (updated December 24, 2026)
+
+The `original_*.json` files are derived by `OriginalWeaponBuilder` from `ITM/Rogue_mp.itm`: the starting cannons, the guns and energy bombs, the beams (HEL Cannon, Laser Cannon, Particle Beam) and the missile launchers (Tachyon Rocket, Moltor Crystal). Regenerate with `RT_WRITE_DERIVED_SHIPS=1` and the `OriginalShipTests`, never hand-edit. Each file lists its reconstructed and NEW readings in `newValues`; the rules are in [weapon-store.md](../../server/RogueTrader.Trading/plan.d/weapon-store.md), [weapon-ammunition.md](../../server/RogueTrader.Trading/plan.d/weapon-ammunition.md), [beam-weapons.md](../../server/RogueTrader.Trading/plan.d/beam-weapons.md) and [missiles.md](../../server/RogueTrader.Trading/plan.d/missiles.md). Native acceptance is open.
+
 ## Next and parity boundary
 
 -   [ ] **Deferred replacement until validated original route:** Preserve this accepted fixture while native compatibility is evaluated; validate original weapon/child/ammo chains through the canonical queue.
 
-No new tuning is needed for the current engineering fixture. It is not canonical original content and does not complete any original per-record gameplay feature. The unchanged originals, source identities, current stage and feature-specific next steps belong in the canonical plan above; completed acceptance belongs in [CHANGELOG.md](../../CHANGELOG.md) and the master audit.
+No new tuning is needed for the plasma engineering fixture. It is not canonical original content and does not complete any original per-record gameplay feature. The unchanged originals, source identities, current stage and feature-specific next steps belong in the canonical plan above; completed acceptance belongs in [CHANGELOG.md](../../CHANGELOG.md) and the master audit.

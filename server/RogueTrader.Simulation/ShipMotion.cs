@@ -50,6 +50,7 @@ public sealed class ShipMotion
         var previous = ship.Position;
         var turn = float.IsFinite(input.Turn) ? Math.Clamp(input.Turn, -1, 1) : 0;
         var thrust = float.IsFinite(input.Thrust) ? Math.Clamp(input.Thrust, -1, 1) : 0;
+        var strafe = float.IsFinite(input.Strafe) ? Math.Clamp(input.Strafe, -1, 1) : 0;
         // F12 samples the terrain at the start of the tick, before any movement or collision.
         var flight = map is null ? null : ship.Definition.TerrainFlight(map.TerrainAt(previous));
         var physics = flight?.Physics ?? ship.Definition.Physics;
@@ -68,6 +69,9 @@ public sealed class ShipMotion
         // The emulator applies friction to the combined velocity and thrust before the speed clamp.
         var keep = flight is null ? 1 : WorldSimulation.TerrainSpeedRetainedPerTick(flight);
         var velocity = ship.Velocity + direction * (force / physics.Mass * WorldSimulation.TickDuration);
+        // Side thrust is independent of forward thrust and of the boost (NEW/provisional, F7), and pays terrain friction like it.
+        if (strafe != 0 && physics.StrafeThrust != 0)
+            velocity += new Vector2(-direction.Y, direction.X) * (strafe * physics.StrafeThrust / physics.Mass * WorldSimulation.TickDuration);
         ship.Velocity = ClampSpeed(velocity * keep, maximumSpeed);
         var asteroidHits = CircleCollision.MoveShip(ship, asteroids, WorldSimulation.TickDuration, physics.AsteroidRestitution);
         var hitWall = map is not null && MapCollision.MoveShip(ship, previous, map, WorldSimulation.TickDuration);

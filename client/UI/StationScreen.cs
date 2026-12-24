@@ -170,7 +170,7 @@ public partial class StationScreen : CanvasLayer
     /// <summary>Rebuilds every row from the authoritative profile, the ship's hull and the active upgrade set.</summary>
     /// <param name="blockedUpgrade">Why an unowned upgrade cannot become active (null when it can); such rows are disabled.</param>
     /// <param name="canFly">Whether this build can fly a hull (the Hangar disables the others).</param>
-    /// <param name="fittedWeapons">The ids of the gun and the bomb projector the ship flies with.</param>
+    /// <param name="fittedWeapons">The ids of the gun, the bomb projector and the missile launcher the ship flies with.</param>
     /// <param name="weapon">The definition of a weapon the stores sell.</param>
     public void Refresh(PlayerProfile profile, long cargoWeight, long cargoCapacity, float hull, float maximumHull, IReadOnlySet<string> activeUpgrades,
         Func<string, string?> blockedUpgrade, Func<string, bool> canFly,
@@ -244,13 +244,19 @@ public partial class StationScreen : CanvasLayer
         }
 
         Clear(_weapons);
-        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one gun slot and one bomb slot: the highest-priced one you own that fits is used. A gun with no ammunition is passed over.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one slot each for a gun, bombs and missiles, and uses the best-priced one you bought.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("With no bought gun, or no ammunition for it, the ship uses its own gun. A bought gun is used on all your ships that can carry it; sell it to go back.", 12, FlightHud.Muted));
         var slot = 0;
         foreach (var gun in _station.Weapons)
         {
             if (gun.HeldCategory != slot && slot == WeaponFitting.GunSlot) AddAmmunition(profile);
             if (gun.HeldCategory != slot)
-                _weapons.AddChild(FlightHud.Label(gun.HeldCategory == WeaponFitting.BombSlot ? $"BOMBS  /  {FlightInput.Display("flight_bomb")} TO FIRE" : "GUNS", 11, FlightHud.Teal));
+                _weapons.AddChild(FlightHud.Label(gun.HeldCategory switch
+                {
+                    WeaponFitting.BombSlot => $"BOMBS  /  {FlightInput.Display("flight_bomb")} TO FIRE",
+                    WeaponFitting.MissileSlot => $"MISSILES  /  {FlightInput.Display("flight_missile")} TO FIRE",
+                    _ => "GUNS",
+                }, 11, FlightHud.Teal));
             slot = gun.HeldCategory;
             var stats = weapon(gun.Id);
             var fitted = fittedWeapons.Contains(gun.Id);
@@ -260,13 +266,13 @@ public partial class StationScreen : CanvasLayer
             var button = ActionButton(fitted ? "FITTED" : empty ? "NO AMMO" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
                 fitted || owned || blocked is not null, () => UpgradeRequested?.Invoke(gun.Id));
             button.TooltipText = blocked ?? "";
-            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 280);
+            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 290);
             summary.TooltipText = $"{stats.DamageType} hull damage. Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
                 + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
             summary.MouseFilter = Control.MouseFilterEnum.Pass;
             if (gun.AmmoItemId is { } ammoId) summary.TooltipText += $" Uses {_station.NameOf(ammoId)}.";
             var sell = ActionButton(gun.Sell is { } credits ? $"SELL {credits:N0}" : "NO SALE", $"sellupgrade:{gun.Id}", !owned || gun.Sell is null, () => SellUpgradeRequested?.Invoke(gun.Id));
-            _weapons.AddChild(Row(Cell(gun.Name, 140), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
+            _weapons.AddChild(Row(Cell(gun.Name, 180), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
             if (blocked is not null) _weapons.AddChild(FlightHud.Label($"    {blocked}", 11, FlightHud.Muted));
         }
 
@@ -352,7 +358,7 @@ public partial class StationScreen : CanvasLayer
             _market.AddChild(FlightHud.Label("Not traded here: " + string.Join(", ", untraded.Select(p => $"{_station.NameOf(p.Key)} x{p.Value}")), 12, FlightHud.Muted));
     }
 
-    /// <summary>What the docked structure makes: kits at a Rogue Trader Outpost or a Defense Manufactory.</summary>
+    /// <summary>What the docked structure makes: kits at a Rogue Trader Outpost, kits or missiles at a manufactory.</summary>
     private void AddProducts(VBoxContainer page, PlayerProfile profile)
     {
         if (_station.StructureAt(_siteId) is not { Products.Count: > 0 } structure) return;
@@ -369,7 +375,7 @@ public partial class StationScreen : CanvasLayer
         }
     }
 
-    /// <summary>Rounds for the guns the flown ship can carry, and any other rounds the pilot still holds.</summary>
+    /// <summary>Rounds for the weapons the flown ship can carry, and any other rounds the pilot still holds.</summary>
     private void AddAmmunition(PlayerProfile profile)
     {
         var usable = _station.Weapons.Where(w => w.Hulls.Contains(profile.ShipHullId ?? "")).Select(w => w.AmmoItemId).ToHashSet();

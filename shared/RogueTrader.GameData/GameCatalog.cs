@@ -64,6 +64,7 @@ public sealed class GameCatalog
         Positive(Ship.Physics.Mass, "mass");
         Nonnegative(Ship.Physics.ForwardThrust, "forward thrust");
         Nonnegative(Ship.Physics.ReverseThrust, "reverse thrust");
+        Nonnegative(Ship.Physics.StrafeThrust, "strafe thrust");
         Nonnegative(Ship.Physics.RotationSpeed, "rotation speed");
         Positive(Ship.Physics.MaximumSpeed, "maximum speed");
         Nonnegative(Ship.Physics.AsteroidRestitution, "restitution");
@@ -97,6 +98,7 @@ public sealed class GameCatalog
                 if (flight.Physics.Mass != Ship.Physics.Mass) throw new ArgumentException($"The {name} flight must keep the hull's mass.");
                 Nonnegative(flight.Physics.ForwardThrust, name + " forward thrust");
                 Nonnegative(flight.Physics.ReverseThrust, name + " reverse thrust");
+                Nonnegative(flight.Physics.StrafeThrust, name + " strafe thrust");
                 Nonnegative(flight.Physics.RotationSpeed, name + " rotation speed");
                 Positive(flight.Physics.MaximumSpeed, name + " maximum speed");
                 if (flight.Physics.MaximumSpeed > Ship.Physics.MaximumSpeed)
@@ -108,6 +110,7 @@ public sealed class GameCatalog
                     throw new ArgumentException($"The {name} friction must be at least 0 and below 0.1 per 10 ms.");
                 FiniteDerived(flight.Physics.ForwardThrust / flight.Physics.Mass, name + " forward acceleration");
                 FiniteDerived(flight.Physics.ReverseThrust / flight.Physics.Mass, name + " reverse acceleration");
+                FiniteDerived(flight.Physics.StrafeThrust / flight.Physics.Mass, name + " strafe acceleration");
                 if (flight.Hyper is { } terrainHyper)
                 {
                     ValidateHyper(terrainHyper, Ship.Physics.Mass, name + " hyper");
@@ -143,6 +146,7 @@ public sealed class GameCatalog
         // Finite individual JSON values can still overflow the arithmetic used by simulation.
         FiniteDerived(Ship.Physics.ForwardThrust / Ship.Physics.Mass, "forward acceleration");
         FiniteDerived(Ship.Physics.ReverseThrust / Ship.Physics.Mass, "reverse acceleration");
+        FiniteDerived(Ship.Physics.StrafeThrust / Ship.Physics.Mass, "strafe acceleration");
         FiniteSquared(Ship.Physics.MaximumSpeed, "maximum speed");
         FiniteSquared(Ship.Radius, "ship radius");
         FiniteSquared(Weapon.ProjectileRadius, "projectile radius");

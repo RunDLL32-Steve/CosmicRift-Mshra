@@ -50,3 +50,46 @@ Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not 
 Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
 
 Resume point: independent review.
+
+## December 24, 2026: beam weapons (after #158)
+
+Scope: playable slices of RT-F169, RT-F170, RT-F223 (Laser Cannon) and the beam part of RT-F036. Details, evidence classes and open questions: [plan entry](../../../server/RogueTrader.Trading/plan.d/beam-weapons.md).
+
+-   Home stores sell the Laser Cannon, HEL Cannon and Particle Beam. Their shots keep 55% of the ship's velocity.
+-   A bought gun is fitted ahead of the hull's own gun.
+-   Follow-ups to the review of #158 (texts only): kits and spectator mode (R1-1), damaged structures keep their services as in the emulator (R1-2), changing team takes the kits (R1-3).
+
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): client build 0 errors; `dotnet test tests/Unit` with pinned assets at `eb1514e`: 1,624 passed, 0 failed, 5 existing skips; 6 integration tests passed; Godot `--smoke-test` passed; Weapons page checked in a rendered capture; `format-check.py` and `check-trackers.py` pass.
+
+Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
+
+Resume point: independent review.
+
+## December 24, 2026: missile slot and two launchers
+
+Scope: playable slices of RT-F142 and RT-F176. Details, evidence classes and open questions: [plan entry](../../../server/RogueTrader.Trading/plan.d/missiles.md).
+
+-   A third weapon slot (held category 9) with its own key and delay, the Tachyon Rocket Launcher and the Moltor Crystal Launcher.
+-   Replay format 6 (missile flag).
+-   RT-F058 (stealing structures) was looked at and left for online play: only another team's structure can be stolen, and no source names the action.
+
+Verified in the cloud container: 1,632 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed, with a new step that fires the slot with N.
+
+## December 24, 2026: Missile Manufactory
+
+Scope: playable slice of RT-F264 (VEH 425). Details: [plan entry](../../../server/RogueTrader.Simulation/plan.d/rt-f055.md).
+
+-   The kit, and the two products a launcher in the game fires.
+
+Verified in the cloud container: 1,633 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; Weapons page checked in a rendered capture (its Missiles rows are below the fold and were not captured).
+
+## December 24, 2026: fresh review of #159
+
+-   R3-1: the station smoke test buys a launcher and its rockets with an Excelsior, fires with N, checks the saved round and relaunches. It fails when either call that fits the launcher is removed (both tried).
+-   R3-2: a unit test covers the missile delay in the state hash; it fails without the line and without the name in it (both tried).
+-   R3-3: the launcher rows' buttons line up with the others.
+-   R3-4: README, CONTINUATION, PROGRESS and the folder plans describe the current testbed. No parity box changed.
+
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): 1,634 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the end of the Weapons page checked in a rendered capture; `format-check.py` and `check-trackers.py` pass.
+
+Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
