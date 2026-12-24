@@ -98,7 +98,11 @@ public sealed partial class WorldSimulation
         if (shot.Weapon.Blast is { } blast) ApplyBlast(shot, blast, struck, struckSatellite);
         if (shot.Weapon.Disables is { } off) Disable(shot.Position, off, shot.OwnerShipId, shot.Weapon.Blast?.HurtsOwner == true);
         if (shot.Weapon.Fragments is not { } fragments || shot.Velocity == Vector2.Zero) return;
-        var origin = shot.Position - Vector2.Normalize(shot.Velocity) * SurfaceGap;
+        var gap = Vector2.Normalize(shot.Velocity) * SurfaceGap;
+        // A terrain that deletes shots deletes what they carry.
+        var (aheadX, aheadY) = SectorMap.TileOf(shot.Position + gap);
+        if (struck is null && struckSatellite is null && Map?.DeletesProjectileAtTile(aheadX, aheadY) == true) return;
+        var origin = shot.Position - gap;
         Launch(_fragments, fragments, shot.OwnerShipId, origin, MathF.Atan2(shot.Own.Y, shot.Own.X), shot.Velocity);
     }
 
