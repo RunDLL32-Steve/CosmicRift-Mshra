@@ -259,7 +259,7 @@ public partial class StationScreen : CanvasLayer
         }
 
         Clear(_weapons);
-        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one slot each for a gun, bombs, missiles and a defensive weapon, and uses the best-priced one you bought.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("Original weapons and prices. Each slot (gun, bombs, missiles, defensive) uses the best-priced weapon you bought.", 12, FlightHud.Muted));
         _weapons.AddChild(FlightHud.Label("With no bought gun, or no ammunition for it, the ship uses its own gun. A bought gun is used on all your ships that can carry it; sell it to go back.", 12, FlightHud.Muted));
         var slot = 0;
         foreach (var gun in _station.Weapons)

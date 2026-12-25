@@ -127,3 +127,5 @@ Scope: the Wake Caster and the Bio Orbitor (RT-F234, RT-F245) in a fourth weapon
 -   A shot placed behind the ship is moved back first and sideways second. The station smoke test found that a wall right beside the ship otherwise held a pellet at the ship's centre.
 -   A capture showed that the pause menu's key list pushed its lower buttons off a 720-pixel screen, before this change too. The list now scrolls, and the input smoke test checks the last button.
 -   The Repulsor Mine shares the slot but is not sold: no source gives the strength of its push.
+
+Review of #163, round 1: the Weapons page's first sentence is shorter, so the store panel is as wide as before (R1-2, checked in a capture), and the client scripts plan counts nineteen key actions (R1-1).
