@@ -15,7 +15,7 @@
         -   Times are in 10 ms units. The server leaves thrust to the original client; here the simulation stops it.
     -   **NEW:**
         -   A duration of n ticks covers exactly the n ticks after the hit.
-        -   While recharge is off, the terrain's own energy rate still applies and the Shift boost still costs energy. While thrust is off, the ship drifts on and can turn, and the boost cannot engage. While fire is off, the gun, bomb and missile slots do not fire and use no energy, ammunition or clip.
+        -   While recharge is off, the terrain's own energy rate still applies and the Shift boost still costs energy. While thrust is off, the ship drifts on and can turn, and the boost cannot engage. While fire is off, the gun, bomb, missile and defensive slots do not fire and use no energy, ammunition or clip.
         -   Ships in a safe zone, destroyed ships and spectators are spared. Structures and defense satellites are not affected.
         -   A reset, relaunch or upgrade does not switch a system back on: the sector save keeps the ticks left, as it does for the clips. A ship that comes back after its destruction starts with every system on, and so does a practice target. The replay hash covers all four end times.
         -   The flight HUD shows a small line above the status text, such as "THRUST OFF 2 s" or "ENERGY RECHARGE OFF 4 s", while one of the player's systems is off.

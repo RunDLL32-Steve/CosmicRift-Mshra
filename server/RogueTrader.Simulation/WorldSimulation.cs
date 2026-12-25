@@ -120,6 +120,7 @@ public sealed partial class WorldSimulation
             if (input.Fire && TryFire(Player.Weapon, Player.NextFireTick, Player.GunClip) is { } nextShot) Player.NextFireTick = nextShot;
             if (input.Bomb && Player.Bomb is { } bomb && TryFire(bomb, Player.NextBombTick, Player.BombClip) is { } nextBomb) Player.NextBombTick = nextBomb;
             if (input.Missile && Player.Missile is { } missile && TryFire(missile, Player.NextMissileTick, Player.MissileClip) is { } nextMissile) Player.NextMissileTick = nextMissile;
+            if (input.Defense && Player.Defense is { } defense && TryFire(defense, Player.NextDefenseTick, Player.DefenseClip) is { } nextDefense) Player.NextDefenseTick = nextDefense;
             if (input.LayMine) TryLayMine();
             // Laying a mine is an item use, which the emulator counts as activity like a shot.
             TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
@@ -215,6 +216,12 @@ public sealed partial class WorldSimulation
     public void ApplyPlayerMissile(WeaponDefinition? launcher)
     {
         Player.Missile = launcher;
+    }
+
+    /// <summary>Fits a defensive weapon to the player's ship in place, or takes it off (null).</summary>
+    public void ApplyPlayerDefense(WeaponDefinition? weapon)
+    {
+        Player.Defense = weapon;
     }
 
     // NEW practice-range rule: the whole group comes back together, at its configured positions, as the next wave.
@@ -325,7 +332,7 @@ public sealed partial class WorldSimulation
         // With the nose at a wall the muzzle lies inside it: the shot starts in front of the wall, so it bounces or bursts on the near side.
         var position = InFrontOfWall(Player.Position, Direction(Player.Heading) * (Player.Radius + weapon.ProjectileRadius + 1));
         if (weapon.Shots is { } shots)
-            Launch(_projectiles, shots, Player.Id, position, Player.Heading, Player.Velocity);
+            Launch(_projectiles, shots, Player.Id, position, Player.Heading, Player.Velocity, Player.Position);
         else
             Launch(_projectiles, weapon, Player.Id, position, Player.Heading, Player.Velocity);
         ShotsFired++;

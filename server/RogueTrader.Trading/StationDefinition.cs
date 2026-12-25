@@ -179,12 +179,12 @@ public sealed record StationUpgrade(string Id, string Name, long Price)
 }
 
 /// <summary>
-/// A gun, bomb projector or missile launcher a home store sells for the ship's one slot of its kind (RT-F033). Name, price, held category and hull rules are original. An owned
+/// A gun, bomb projector, missile launcher or defensive weapon a home store sells for the ship's one slot of its kind (RT-F033). Name, price, held category and hull rules are original. An owned
 /// weapon is kept in the profile's upgrade set, like every other fitted item; <see cref="WeaponFitting"/> says which one a hull flies.
 /// </summary>
 public sealed record StationWeapon(string Id, string Name, long Price)
 {
-    /// <summary>Raw ITM f[20]; 5 is the gun slot, 6 the bomb slot and 9 the missile slot; each holds one weapon.</summary>
+    /// <summary>Raw ITM f[20]; 5 is the gun slot, 6 the bomb slot, 9 the missile slot and 4 the defensive slot; each holds one weapon.</summary>
     public int HeldCategory { get; init; }
     /// <summary>The hulls that can carry it (ITM f[5] skill logic).</summary>
     public IReadOnlyList<string> Hulls { get; init; } = [];
@@ -263,7 +263,7 @@ public sealed class StationDefinition
     public IReadOnlyList<StationTrade> Trades { get; init; } = [];
     public IReadOnlyList<StationRepair> Repairs { get; init; } = [];
     public IReadOnlyList<StationUpgrade> Upgrades { get; init; } = [];
-    /// <summary>Guns, bomb projectors and missile launchers sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
+    /// <summary>Guns, bomb projectors, missile launchers and defensive weapons sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
     public IReadOnlyList<StationWeapon> Weapons { get; init; } = [];
     /// <summary>Ammunition for <see cref="Weapons"/>.</summary>
     public IReadOnlyList<StationAmmo> Ammunition { get; init; } = [];

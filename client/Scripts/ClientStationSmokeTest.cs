@@ -731,6 +731,45 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(hud.SystemsOffWarning == "", $"The warning must go when the systems work again, got '{hud.SystemsOffWarning}'.");
             GD.Print($"STATION SMOKE PASS: the {projector.Name}'s blast off a wall caught its own ship, and the flight display showed the systems off until they worked again");
 
+            // A defensive weapon fits a slot of its own, fires with V and lies behind the ship.
+            const string wakeCaster = "3018", bioOrbitor = "3019";
+            foreach (var id in new[] { wakeCaster, bioOrbitor })
+            {
+                var defense = station.Weapons.Single(w => w.Id == id);
+                for (var wave = 0; bomber.Profile!.Wallet < defense.Price; wave++)
+                    Require((await bomber.GrantKillRewardAsync($"smoke-defense-{id}", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                        "The smoke credits must be saved before the defensive weapon is bought.");
+                await DockAt(station.SitesOffering(SiteServices.Store)[0]);
+                Press($"weapon:{id}");
+                Require(readWorld().Player.Defense?.Id == id && readWorld().Player.Bomb?.Id == projector.Id && FindAction($"weapon:{id}").Text == "FITTED",
+                    $"The {defense.Name} must be fitted once bought, beside the {projector.Name}, got '{readWorld().Player.Defense?.Name}'.");
+                await Undock();
+                Teleport(open);
+                await FireDefense(id);
+            }
+            client.ReopenProfileFromDisk();
+            Teleport(open);
+            Require(readWorld().Player.Defense?.Id == bioOrbitor, $"After a relaunch the Bio Orbitor must still be fitted, got '{readWorld().Player.Defense?.Name}'.");
+            await FireDefense(bioOrbitor);
+            GD.Print("STATION SMOKE PASS: the Wake Caster and the Bio Orbitor bought at the store were fitted, fired with V, and the dearer one stayed fitted after a relaunch");
+
+            async Task FireDefense(string id)
+            {
+                var shots = readWorld().Player.Defense!.Shots!.Select(s => s.Projectile.Id).ToHashSet();
+                await nextPhysicsFrame();
+                Require(hud.TelemetryText.Contains($"{readWorld().Player.Defense!.Name}  (V)", StringComparison.Ordinal), $"The flight display must name the defensive weapon and its key, got '{hud.TelemetryText}'.");
+                var before = readWorld().ShotsFired;
+                SendKey(Key.V, true);
+                for (var frame = 0; frame < 60 && readWorld().ShotsFired == before; frame++) await nextPhysicsFrame();
+                SendKey(Key.V, false);
+                var fired = readWorld().Projectiles.Where(p => shots.Contains(p.WeaponId)).ToArray();
+                Require(readWorld().ShotsFired == before + 1 && fired.Length >= 2, $"V must fire both shots of weapon {id}, got {readWorld().ShotsFired - before} and {fired.Length} in flight.");
+                if (id != wakeCaster) return;
+                var ship = readWorld().Player;
+                var ahead = new System.Numerics.Vector2(MathF.Cos(ship.Heading), MathF.Sin(ship.Heading));
+                Require(fired.All(p => System.Numerics.Vector2.Dot(p.Position - ship.Position, ahead) < -ship.Radius), $"The Wake Caster's pellets must lie behind the ship, got {string.Join(", ", fired.Select(p => p.Position - ship.Position))} at heading {ship.Heading}, speed {ship.Velocity}.");
+            }
+
             async Task FireMissile(int left)
             {
                 var before = readWorld().ShotsFired;
@@ -752,7 +791,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
         }
         finally
         {
-            foreach (var key in new[] { Key.W, Key.F, Key.Escape, Key.Space, Key.N, Key.B }) SendKey(key, false);
+            foreach (var key in new[] { Key.W, Key.F, Key.Escape, Key.Space, Key.N, Key.B, Key.V }) SendKey(key, false);
             client.ClearPickupSaveFailure();
             resetSector();
         }

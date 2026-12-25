@@ -97,6 +97,8 @@ public static class OriginalWeaponBuilder
     public const int BombHeldCategory = 6;
     /// <summary>ITM f[20] and CFG [HeldCategory] Limit9=1: the one missile slot.</summary>
     public const int MissileHeldCategory = 9;
+    /// <summary>ITM f[20] and CFG [HeldCategory] Limit4=1: the one slot for a defensive weapon.</summary>
+    public const int DefenseHeldCategory = 4;
     private const int HeldCategoryField = 20;
     private const int SkillLogicField = 5;
 
@@ -120,19 +122,29 @@ public static class OriginalWeaponBuilder
     /// <summary>The missile and rocket launchers.</summary>
     public static IReadOnlyList<OriginalItem> StoreMissiles(OriginalItemCatalog items) => Sold(items, MissileHeldCategory);
 
+    /// <summary>
+    /// The defensive weapons (NWS/Rogue.nws 164): the Wake Caster and the Bio Orbitor. The slot's third priced row, the Repulsor Mine, only
+    /// pushes ships away, and no source gives the strength of that push, so it is not sold yet.
+    /// </summary>
+    public static IReadOnlyList<OriginalItem> StoreDefenses(OriginalItemCatalog items) =>
+        Sold(items, DefenseHeldCategory).Where(i => i.Id != RepulsorMineId).ToList();
+
+    /// <summary>ITM row 160.</summary>
+    public const int RepulsorMineId = 1079;
+
     /// <summary>Every weapon with a derived definition file: the starting weapons, then the other store weapons.</summary>
     public static IReadOnlyList<OriginalItem> AllWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items) =>
-        StartingWeapons(hulls, items).Concat(StoreGuns(items)).Concat(StoreBombs(items)).Concat(StoreMissiles(items)).DistinctBy(i => i.Id).ToList();
+        StartingWeapons(hulls, items).Concat(StoreGuns(items)).Concat(StoreBombs(items)).Concat(StoreMissiles(items)).Concat(StoreDefenses(items)).DistinctBy(i => i.Id).ToList();
 
     /// <summary>
-    /// The store rows of <see cref="StoreGuns"/>, of <see cref="StoreBombs"/> and of <see cref="StoreMissiles"/>. A plain number in the row's skill logic is an RPG hull licence, so it names the
+    /// The store rows of <see cref="StoreGuns"/>, of <see cref="StoreBombs"/>, of <see cref="StoreMissiles"/> and of <see cref="StoreDefenses"/>. A plain number in the row's skill logic is an RPG hull licence, so it names the
     /// hull with that skill id; <c>%1</c> is "the flown vehicle's class is 1" (the emulator's <c>Assets.Skills.cs</c>), and every
     /// hull is class 0 (VEH f[8]).
     /// </summary>
     public static IReadOnlyList<StationWeapon> StationWeapons(OriginalHullCatalog hulls, OriginalItemCatalog items)
     {
         ArgumentNullException.ThrowIfNull(hulls);
-        return StoreGuns(items).Concat(StoreBombs(items)).Concat(StoreMissiles(items)).Select(item =>
+        return StoreGuns(items).Concat(StoreBombs(items)).Concat(StoreMissiles(items)).Concat(StoreDefenses(items)).Select(item =>
         {
             var raw = item.Record.Value(SkillLogicField);
             var starts = hulls.Hulls.Where(h => StartingWeapon(h, items).Id == item.Id).Select(HullId).ToList();
@@ -227,6 +239,7 @@ public static class OriginalWeaponBuilder
         if (hullDamages.Count != 1 && !harmless)
             throw new OriginalDataException($"{item.Name} (ITM row {item.RowNumber}) carries {hullDamages.Count} hull damage types, not one.");
         var (hullField, hullRaw) = harmless ? (ItmDamageFields.ElectronicDamageInner, 0) : hullDamages[0];
+        var share = InheritedShare(projectile);
         var energyCost = r.Int(ItmDamageFields.EnergyCostTerrain0).Value;
         var drain = r.Int(ItmDamageFields.EnergyDamageInner).Value;
         var blastOf = blast ? BlastOf(r, hullField, projectile.DamageMode.Value) : null;
@@ -235,7 +248,7 @@ public static class OriginalWeaponBuilder
             Id = WeaponId(item),
             Name = item.Name,
             EvidenceClassification = "ORIGINAL+NEW",
-            MuzzleVelocity = OriginalShipPhysics.MuzzleVelocityPixelsPerSecond(projectile),
+            MuzzleVelocity = projectile.MuzzleVelocity.Value == 0 && share is not null ? 0 : OriginalShipPhysics.MuzzleVelocityPixelsPerSecond(projectile),
             ProjectileRadius = Fixture.ProjectileRadius,
             Damage = OriginalEnergyScale.ItemEnergy(hullRaw),
             ShieldDrain = OriginalEnergyScale.ItemEnergy(drain),
@@ -244,7 +257,7 @@ public static class OriginalWeaponBuilder
             EnergyCost = OriginalEnergyScale.ItemEnergy(energyCost),
             LifetimeSeconds = Math.Abs(projectile.AliveTime.Value) / OriginalShipPhysics.ProjectileTimeTicksPerSecond,
             InheritsShipVelocity = Fixture.InheritsShipVelocity && projectile.InheritedSpeed.Value != 0,
-            InheritedVelocityShare = InheritedShare(projectile),
+            InheritedVelocityShare = share,
             Ammo = AmmoOf(item),
             Blast = blastOf is { Reach: > 0 } ? blastOf : null,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}'): "
@@ -364,10 +377,12 @@ public static class OriginalWeaponBuilder
             Shots = shots,
             Source = $"Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row {item.RowNumber} (id {item.Id}, '{item.Category}', type 8): f[{ItmDamageFields.EnergyCostTerrain0}] energy cost {cost}, "
                 + $"f[{ItmProjectileFields.FireDelay}] fireDelay {delay} (10 ms units); shots from f[{OriginalWeaponChain.MultiItemFirstEntryField}] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
-            NewValues =
+            NewValues = (string[])
             [
                 "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
                 "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides).",
+                .. shots.Any(s => s.Forward < 0) ? new[] { "A negative deltaY is pixels behind the ship's centre, not behind the nose, so the shots leave behind the ship (NEW)." } : [],
+                .. first.MuzzleVelocity == 0 ? new[] { "The shots have no speed of their own, so their angle and scatter change nothing; they drift on with their share of the ship's velocity and the ship flies away from them." } : [],
             ],
         };
     }
@@ -411,12 +426,13 @@ public static class OriginalWeaponBuilder
 
     /// <summary>f[94] inheritedSpeed of a shot that keeps all of the ship's velocity, read as per mille.</summary>
     private const int WholeInheritedSpeed = 1000;
+    private const int BeamInheritedSpeed = -550;
     private static bool IsMissile(OriginalItem item) => item.Record.Int(HeldCategoryField).Value == MissileHeldCategory;
 
     /// <summary>
     /// The share of the ship's velocity a shot keeps, or null for all of it. f[94] is -550 on every beam and missile launcher, and
     /// no source explains the sign. It is read as 55%: NWS/Rogue.nws 142 says beams "do not use your forward momentum as much as other projectiles" (the
-    /// reading Steve chose for the beams on December 24, 2026; the launchers carry the same value and follow it).
+    /// reading Steve chose for the beams on December 24, 2026; the launchers carry the same value and follow it). The Wake Caster's pellets carry -250 and are read the same way, as 25%.
     /// </summary>
     private static float? InheritedShare(OriginalProjectile projectile)
     {
@@ -435,7 +451,7 @@ public static class OriginalWeaponBuilder
         [
             "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
             $"Projectile radius {Fixture.ProjectileRadius} (f[{ItmProjectileFields.ProximityRadius}] proximityRadius={projectile.ProximityRadius.Value}; meaning open).",
-            $"Inherits {(projectile.InheritedSpeed.Value == 0 ? "none of the ship's velocity" : share is null ? "the ship's whole velocity" : $"{share * 100:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille{(projectile.InheritedSpeed.Value < 0 ? ", the sign unexplained; " + (IsMissile(item) ? "read like the beams" : "owner's choice, December 24, 2026") : "")}, unvalidated).",
+            $"Inherits {(projectile.InheritedSpeed.Value == 0 ? "none of the ship's velocity" : share is null ? "the ship's whole velocity" : $"{share * 100:0.#}% of the ship's velocity")} (f[{ItmProjectileFields.InheritedSpeed}]={projectile.InheritedSpeed.Value}; read as per mille{(projectile.InheritedSpeed.Value < 0 ? ", the sign unexplained; " + (IsMissile(item) || projectile.InheritedSpeed.Value != BeamInheritedSpeed ? "read like the beams" : "owner's choice, December 24, 2026") : "")}, unvalidated).",
             blast
                 ? "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). "
                     + (projectile.DamageMode.Value == EveryoneDamageMode

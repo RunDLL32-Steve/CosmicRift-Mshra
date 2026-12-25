@@ -335,7 +335,7 @@ public sealed class DualGunTests
     public void NoShotStartsInOrBehindAWallBesideTheShip_ForEveryWeaponWithSideShots()
     {
         var grouped = Roster.Weapons.Select(w => Gun(w.WeaponId)).Where(w => w.Shots?.Any(s => s.Right != 0) == true).ToArray();
-        Assert.Equal(new[] { "3003", "3005", "3006", "3010", "3013", "3016", "3017" }, grouped.Select(w => w.Id).Order());
+        Assert.Equal(new[] { "3003", "3005", "3006", "3010", "3013", "3016", "3017", "3018", "3019" }, grouped.Select(w => w.Id).Order());
         foreach (var weapon in grouped)
         {
             // The ship flies along a wall one tile thick (y 208 to 224); a target stands right behind it. No blast: it would reach past the wall.

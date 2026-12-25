@@ -221,6 +221,7 @@ public sealed partial class WorldSimulation
             Slot("gun", Player.NextFireTick, Player.GunClip),
             Slot("bomb", Player.NextBombTick, Player.BombClip),
             Slot("missile", Player.NextMissileTick, Player.MissileClip),
+            Slot("defense", Player.NextDefenseTick, Player.DefenseClip),
         }.Where(s => s.TicksUntilFire > 0 || s.ClipUsed > 0).ToArray();
         return slots.Length > 0 ? slots : null;
 
@@ -243,6 +244,7 @@ public sealed partial class WorldSimulation
                 case "gun": (Player.NextFireTick, clip) = (ready, Player.GunClip); break;
                 case "bomb": (Player.NextBombTick, clip) = (ready, Player.BombClip); break;
                 case "missile": (Player.NextMissileTick, clip) = (ready, Player.MissileClip); break;
+                case "defense": (Player.NextDefenseTick, clip) = (ready, Player.DefenseClip); break;
                 default: continue;
             }
             if (saved.ClipUsed > 0 && saved.TicksUntilFull > 0) clip.Restore(saved.ClipUsed, TickNumber + Math.Min(saved.TicksUntilFull, MaximumWeaponWaitTicks));

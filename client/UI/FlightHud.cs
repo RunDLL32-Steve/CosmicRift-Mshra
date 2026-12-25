@@ -164,6 +164,7 @@ public partial class FlightHud : CanvasLayer
         _speed.Text = $"{player.Velocity.Length():000.0}  u/s";
         _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}{(world.PlayerInSafeZone ? "   SAFE ZONE" : "")}{(world.DockTimeLeftTicks is { } dockLeft ? $"   STILL {Math.Ceiling(dockLeft / (double)WorldSimulation.TickRate):0} s LEFT" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}{AmmoText(world, catalog.Weapon)}{(player.Bomb is { } bomb ? $" + {bomb.Name}" : "")}  /  {world.Projectiles.Count} shots"
             + (player.Missile is { } missile ? $"\n{missile.Name}{AmmoText(world, missile)}  ({FlightInput.Display("flight_missile")})" : "")
+            + (player.Defense is { } defense ? $"\n{defense.Name}  ({FlightInput.Display(FlightInput.DefenseAction)})" : "")
             + (world.PlayerMine is { } mine
                 ? $"\n{mine.Name} x{world.Cargo.Quantity(mine.ItemId)}  /  {world.LiveMines(mine)} of {mine.MaxLivePerPlayer} laid  ({FlightInput.Display(FlightInput.MineAction)})"
                 : "")
@@ -260,17 +261,22 @@ public partial class FlightHud : CanvasLayer
         _bindingHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _bindingHint.CustomMinimumSize = new Vector2(0, 32);
         column.AddChild(_bindingHint);
+        // The keys scroll, so the buttons under them stay on a 720-pixel screen however many actions there are.
+        var scroll = new ScrollContainer { Name = "Bindings", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        column.AddChild(scroll);
+        var bindings = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        bindings.AddThemeConstantOverride("separation", 6);
+        scroll.AddChild(bindings);
         foreach (var binding in FlightInput.Bindings)
         {
             var row = new HBoxContainer();
-            column.AddChild(row);
+            bindings.AddChild(row);
             var label = Label(binding.Label, 16, TextColor);
             label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             row.AddChild(label);
             var button = Button(FlightInput.Display(binding.Action));
             button.SetMeta("binding_action", binding.Action);
             button.CustomMinimumSize = new Vector2(185, 28);
-            // Slimmer binding rows keep the whole menu on a 720-pixel screen now that the sector map has a row too.
             foreach (var style in new[] { "normal", "hover", "pressed" })
                 if (button.GetThemeStylebox(style) is StyleBoxFlat flat) flat.ContentMarginTop = flat.ContentMarginBottom = 5;
             button.Pressed += () =>
@@ -323,6 +329,7 @@ public partial class FlightHud : CanvasLayer
         reload.Pressed += () => ReloadProfileRequested?.Invoke();
         column.AddChild(reload);
         var quit = Button("QUIT");
+        quit.Name = "Quit";
         quit.Pressed += () => QuitRequested?.Invoke();
         column.AddChild(quit);
     }

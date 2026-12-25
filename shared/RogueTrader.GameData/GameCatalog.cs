@@ -52,7 +52,8 @@ public sealed class GameCatalog
     {
         ArgumentNullException.ThrowIfNull(weapon);
         RequireId(weapon.Id, "weapon");
-        Positive(weapon.MuzzleVelocity, "muzzle velocity");
+        // A pellet left behind (the Wake Caster) has no speed of its own, only a share of its ship's.
+        if (weapon.MuzzleVelocity != 0 || weapon.InheritedVelocityShare is null) Positive(weapon.MuzzleVelocity, "muzzle velocity");
         Positive(weapon.ProjectileRadius, "projectile radius");
         // A carrier or a disabling shot may do no hull damage itself.
         if (weapon.Fragments is null && weapon.Disables is null) Positive(weapon.Damage, "damage");

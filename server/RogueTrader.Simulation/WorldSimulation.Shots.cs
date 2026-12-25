@@ -19,13 +19,16 @@ public sealed partial class WorldSimulation
         return input;
     }
 
-    private void Launch(List<ProjectileState> into, IReadOnlyList<WeaponShot> shots, string ownerId, Vector2 origin, float heading, Vector2 carrierVelocity)
+    /// <param name="shipCentre">Where the firing ship is: a shot placed behind the nose is measured from there, so that it leaves behind the ship (NEW).</param>
+    private void Launch(List<ProjectileState> into, IReadOnlyList<WeaponShot> shots, string ownerId, Vector2 origin, float heading, Vector2 carrierVelocity, Vector2? shipCentre = null)
     {
         var ahead = Direction(heading);
         var right = new Vector2(-ahead.Y, ahead.X); // y points down the screen, so a growing heading turns right
         foreach (var shot in shots)
         {
-            var from = InFrontOfWall(origin, ahead * shot.Forward + right * shot.Right);
+            // Along the course first, then sideways, so that a wall beside the ship does not hold back a shot that belongs behind it.
+            var from = InFrontOfWall(shot.Forward < 0 ? shipCentre ?? origin : origin, ahead * shot.Forward);
+            from = InFrontOfWall(from, right * shot.Right);
             for (var i = 0; i < shot.Count; i++)
                 Launch(into, shot.Projectile, ownerId, from, heading + shot.AngleDegrees * MathF.PI / 180, carrierVelocity);
         }

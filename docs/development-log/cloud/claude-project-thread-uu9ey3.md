@@ -118,3 +118,12 @@ Resume point: independent review.
 -   R1-5: tests for an unarmed shot at a structure and for a bounce off a rock beside a wall. The spectator condition in `Disable` could never matter and is removed.
 
 Each new test was seen to fail with its rule taken out. Verified in the cloud container: 2,121 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the end of the Weapons page checked in a rendered capture.
+
+## December 25, 2026: the defensive slot
+
+Scope: the Wake Caster and the Bio Orbitor (RT-F234, RT-F245) in a fourth weapon slot fired with V. Rules, evidence classes and open questions: [defensive-weapons.md](../../../server/RogueTrader.Trading/plan.d/defensive-weapons.md).
+
+-   The slot follows the missile slot everywhere: fitting, delay, sector save, state hash, replay (format version 7), flight display, store page and key settings.
+-   A shot placed behind the ship is moved back first and sideways second. The station smoke test found that a wall right beside the ship otherwise held a pellet at the ship's centre.
+-   A capture showed that the pause menu's key list pushed its lower buttons off a 720-pixel screen, before this change too. The list now scrolls, and the input smoke test checks the last button.
+-   The Repulsor Mine shares the slot but is not sold: no source gives the strength of its push.

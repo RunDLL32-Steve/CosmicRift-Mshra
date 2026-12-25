@@ -12,6 +12,8 @@ public sealed class ShipState
     public WeaponDefinition? Bomb { get; internal set; }
     /// <summary>The launcher in the ship's missile slot; null when it carries none.</summary>
     public WeaponDefinition? Missile { get; internal set; }
+    /// <summary>The weapon in the ship's defensive slot; null when it carries none.</summary>
+    public WeaponDefinition? Defense { get; internal set; }
     public Vector2 Position { get; internal set; }
     public Vector2 Velocity { get; internal set; }
     public float Heading { get; internal set; }
@@ -35,9 +37,12 @@ public sealed class ShipState
     internal long NextBombTick { get; set; }
     /// <summary>The missile launcher waits out its own delay too.</summary>
     internal long NextMissileTick { get; set; }
+    /// <summary>So does the defensive weapon.</summary>
+    internal long NextDefenseTick { get; set; }
     internal ClipState GunClip { get; } = new();
     internal ClipState BombClip { get; } = new();
     internal ClipState MissileClip { get; } = new();
+    internal ClipState DefenseClip { get; } = new();
 
     /// <summary>First tick at which the ship's energy recharges again after a disabling hit; the same for firing, thrust and turning.</summary>
     public long RechargeOffUntil { get; internal set; }

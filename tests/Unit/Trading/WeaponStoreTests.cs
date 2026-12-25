@@ -31,7 +31,7 @@ public sealed class WeaponStoreTests
                 ("1053", "BioPulse Bomb", 6000L), ("1067", "Reflex Bomb", 7000L), ("1069", "X-Laser", 10000L), (BlackoutBomb, "Blackout Bomb", 8500L), ("1076", "Disabler", 9000L), (FusionBomb, "Fusion Bomb", 6500L),
             },
             station.Weapons.Where(w => w.HeldCategory == WeaponFitting.BombSlot).Select(w => (w.Id, w.Name, w.Price)));
-        Assert.Equal(40, station.Weapons.Count); // with the six ammunition guns and the ten launchers
+        Assert.Equal(42, station.Weapons.Count); // with the six ammunition guns, the ten launchers and the two defensive weapons
         var roster = ShipRoster.FromJson(Data("ships", "roster.json"));
         foreach (var weapon in station.Weapons)
             Assert.Equal(weapon.Id, GameCatalog.WeaponFromJson(Data("weapons", roster.Weapons.Single(w => w.WeaponId == weapon.Id).Definition)).Id);
@@ -41,13 +41,16 @@ public sealed class WeaponStoreTests
     }
 
     [RequiresOriginalAssetsFact]
-    public void EveryPricedWeaponOfTheThreeSlotsIsSold()
+    public void EveryPricedWeaponOfTheFourSlotsIsSold_ButTheRepulsorMine()
     {
         var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
-        var sold = OriginalWeaponBuilder.StoreGuns(items).Concat(OriginalWeaponBuilder.StoreBombs(items)).Concat(OriginalWeaponBuilder.StoreMissiles(items)).Select(i => i.Id.ToString());
+        var sold = OriginalWeaponBuilder.StoreGuns(items).Concat(OriginalWeaponBuilder.StoreBombs(items)).Concat(OriginalWeaponBuilder.StoreMissiles(items))
+            .Concat(OriginalWeaponBuilder.StoreDefenses(items)).Select(i => i.Id.ToString());
         Assert.Equal(Station().Weapons.Select(w => w.Id), sold);
-        // ITM f[20] is the slot: nothing with a price and a gun, bomb or missile slot is left out.
-        Assert.Equal(40, items.Items.Count(i => i.Buy.Value > 0 && (i.RecordType is 6 or 8) && (i.Record.Int(20).Value is 5 or 6 or 9)));
+        // ITM f[20] is the slot: of the rows with a price and a gun, bomb, missile or defensive slot, only the Repulsor Mine is left out.
+        var priced = items.Items.Where(i => i.Buy.Value > 0 && (i.RecordType is 6 or 8) && (i.Record.Int(20).Value is 4 or 5 or 6 or 9)).ToList();
+        Assert.Equal(43, priced.Count);
+        Assert.Equal("Repulsor Mine", Assert.Single(priced, i => Station().Weapons.All(w => w.Id != i.Id.ToString())).Name);
     }
 
     [Theory]

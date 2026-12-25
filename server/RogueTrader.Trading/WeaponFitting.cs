@@ -1,7 +1,7 @@
 namespace RogueTrader.Trading;
 
 /// <summary>
-/// Which weapon a hull flies in its gun, bomb and missile slot (RT-F033: CFG [HeldCategory] Limit5=1, Limit6=1 and Limit9=1). A pilot owns weapons the way they own upgrades, and the
+/// Which weapon a hull flies in its gun, bomb, missile and defensive slot (RT-F033: CFG [HeldCategory] Limit5=1, Limit6=1, Limit9=1 and Limit4=1). A pilot owns weapons the way they own upgrades, and the
 /// NEW rule is the same one: in each slot the highest-priced weapon the pilot has bought and the hull can carry is fitted. The gun the hull comes
 /// with is flown only when no bought one can be: in the original a ship holds one gun, so buying another is choosing it, also when it costs
 /// no more (the Laser Cannon, and the Moltor Cannon on the Grazi hulls that start with the D-Cannon). A weapon that needs ammunition is passed over while the pilot carries too little for one shot
@@ -9,7 +9,7 @@ namespace RogueTrader.Trading;
 /// </summary>
 public static class WeaponFitting
 {
-    public const int GunSlot = 5, BombSlot = 6, MissileSlot = 9;
+    public const int GunSlot = 5, BombSlot = 6, MissileSlot = 9, DefenseSlot = 4;
 
     /// <summary>
     /// The weapon in <paramref name="slot"/>; null when the slot is empty or holds a starting gun no store sells (the legacy

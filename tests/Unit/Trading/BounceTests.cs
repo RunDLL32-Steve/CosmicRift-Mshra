@@ -146,7 +146,7 @@ public sealed class BounceTests
             if (count <= 0) continue;
             Assert.Equal((weapon.Id, 1000), (weapon.Id, item.Record.Int(BounceSpeedField).Value));
             Assert.Null(weapon.BounceSpeedShare); // all of it
-            Assert.Null(weapon.Curve);
+            Assert.Equal(weapon.Id is "1086" or "1087", weapon.Curve is not null); // the Bio Orbitor's pulses
             bouncing.Add(weapon.Id);
         }
         Assert.Superset(new HashSet<string> { "1067", "1004", "1036", "1041", "1084", "1073", "1040", "1043" }, bouncing.ToHashSet());

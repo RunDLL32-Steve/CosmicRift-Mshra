@@ -49,7 +49,7 @@ public sealed class ShotEffectsTests
     public void EveryStoreWeaponHasAValidDefinition()
     {
         foreach (var sold in Station.Weapons) GameCatalog.ValidateWeapon(Weapon(sold.Id));
-        Assert.Equal((16, 14, 10), (Slot(WeaponFitting.GunSlot), Slot(WeaponFitting.BombSlot), Slot(WeaponFitting.MissileSlot)));
+        Assert.Equal((16, 14, 10, 2), (Slot(WeaponFitting.GunSlot), Slot(WeaponFitting.BombSlot), Slot(WeaponFitting.MissileSlot), Slot(WeaponFitting.DefenseSlot)));
         int Slot(int category) => Station.Weapons.Count(w => w.HeldCategory == category);
     }
 
