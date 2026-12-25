@@ -43,3 +43,7 @@ The script also reports `uncoveredBlockedTiles`: blocked tiles that no placed sp
 # Original sounds
 
 `stage_sounds.py` stages the 29 sounds the ITM, VEH and LIO records name for weapons, mines, ships, docks and ambient areas. It checks the records and `LVL/Rogue.lvl` against the canonical manifest and each BLO against `PinnedBloArchives.cs`, before and after reading, and writes the WAV members byte for byte (named `.snd`, so that Godot does not convert them) and `sounds.json` to the git-ignored `client/OriginalContent/sounds/`. The client's `OriginalSounds` loads them; without them the game is silent. The field numbers and what is reconstructed are in the [audio plan](../../client/Audio/plan.d/original-sounds.md). `test_sounds.py` covers the reader with synthetic rows.
+
+# Original shots and explosions
+
+`stage_shot_art.py` stages the sprites the ITM and VEH records name for shots, trails, mines, explosions and engines, recoloured as each record asks (RECONSTRUCTED: hue, saturation and value in percent), as one PNG atlas per sprite and colour plus `shots.json` in the git-ignored `client/OriginalContent/shots/`. It checks the records and archives like the scripts above and needs a Godot import afterwards. The field numbers and what is reconstructed are in the [shot art plan](../../client/Scripts/plan.d/original-shot-art.md). `test_shot_art.py` covers the reader with synthetic rows.

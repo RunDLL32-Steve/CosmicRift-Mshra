@@ -1,5 +1,12 @@
 # Changelog
 
+## Original shots, trails and explosions — December 25, 2026
+
+-   RT-F024 and RT-F075 slice: weapons, mines, meteors and satellite shots are drawn with the sprites their item records name, in each weapon's own colours. Beams are drawn as the original beam trail, missiles point where they fly, and every shot and mine explodes with its original explosion.
+-   Your ship leaves its original engine trail while you thrust, from one or two engines as its record places them, and a destroyed ship shows its original death explosion.
+-   RECONSTRUCTED: the colour change (hue as a turn of the colour circle in percent) and the animation times. NEW: engine trails for your own ship only, and which row of a sprite with several plain rows is shown.
+-   The sprites are copied by `scripts/original-assets/stage_shot_art.py`, which `run-client.ps1` and `export-windows.ps1` call. Without them the plain shapes stay.
+
 ## Original sounds — December 25, 2026
 
 -   RT-F024, RT-F066 and RT-F069 slice: the game plays the original sounds. Every weapon, mine, meteor and defense satellite uses the firing and explosion sound its item record names, and a sound plays at most as many times at once as the record allows.

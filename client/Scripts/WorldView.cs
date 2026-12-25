@@ -58,6 +58,8 @@ public partial class WorldView : Node2D
     public System.Numerics.Vector2 Spawn { get; set; }
     private SectorMap? _map;
     private ImageTexture? _mapTexture;
+    /// <summary>Original shots, trails and explosions; null draws the NEW shapes.</summary>
+    public ShotEffects? Shots { get; set; }
     private static readonly Color Teal = new("62dfd1");
     private static readonly Color Amber = new("f4b66b");
     private static readonly Color MeteorColor = new("ff8a4c");
@@ -103,7 +105,7 @@ public partial class WorldView : Node2D
         for (; _detonationsSeen < _world.Detonations.Count; _detonationsSeen++)
         {
             var blast = _world.Detonations[_detonationsSeen];
-            _bursts.Add(new(new Vector2(blast.X, blast.Y), MineColor, 0, 0.7f));
+            if (Shots is null) _bursts.Add(new(new Vector2(blast.X, blast.Y), MineColor, 0, 0.7f));
         }
     }
 
@@ -114,6 +116,7 @@ public partial class WorldView : Node2D
         var pulse = 0.5f + 0.5f * Mathf.Sin(Seconds * 5 + mine.Id);
         if (mine.OwnerShipId == _world!.Player.Id)
             DrawArc(position, mine.Definition.ProximityRadius, 0, Mathf.Tau, 32, new Color(MineColor, 0.18f), 1, true);
+        if (Shots?.DrawItem(this, mine.Definition.Id, position, 0, mine.Id) == true) return;
         DrawCircle(position, 9, new Color(MineColor, 0.15f + 0.15f * pulse));
         DrawCircle(position, 4, MineColor.Lightened(0.3f * pulse));
         for (var i = 0; i < 4; i++)
@@ -131,8 +134,10 @@ public partial class WorldView : Node2D
             if (_previous.TryGetValue(ship.Id, out var before))
             {
                 if (!before.Destroyed && ship.IsDestroyed)
-                    _bursts.Add(new(ToGodot(ship.Position), Amber, 0, 0.9f));
-                else if (ship.Shield < before.Shield || ship.Hull < before.Hull)
+                {
+                    if (Shots?.Art.ForShip(ship.Definition.Id)?.Death is null) _bursts.Add(new(ToGodot(ship.Position), Amber, 0, 0.9f));
+                }
+                else if (Shots is null && (ship.Shield < before.Shield || ship.Hull < before.Hull))
                     _bursts.Add(new(ToGodot(ship.Position), ship.Shield > 0 ? Teal : Amber, 0, 0.22f));
             }
             _previous[ship.Id] = (ship.Hull, ship.Shield, ship.IsDestroyed);
@@ -156,6 +161,7 @@ public partial class WorldView : Node2D
             if (pile.Id.StartsWith(WorldSimulation.MineralPilePrefix, StringComparison.Ordinal)) DrawMineral(pile.ItemId, ToGodot(pile.Position), pile.Radius);
             else DrawPile(ToGodot(pile.Position), Mathf.Min(pile.Radius, 24));
         foreach (var mine in _world.Mines) DrawMine(mine);
+        Shots?.DrawTrails(this);
         foreach (var rock in _world.Asteroids) DrawAsteroid(ToGodot(rock.Position), rock.Radius);
         foreach (var target in _world.Targets)
             if (!target.IsDestroyed) DrawShip(target, false);
@@ -164,6 +170,7 @@ public partial class WorldView : Node2D
         foreach (var satellite in _world.DefenseSatellites) DrawSatellite(satellite, satellite.Kind);
         foreach (var projectile in _world.Projectiles)
         {
+            if (Shots?.DrawItem(this, projectile.WeaponId, ToGodot(projectile.Position), MathF.Atan2(projectile.Velocity.Y, projectile.Velocity.X), projectile.Id) == true) continue;
             if (projectile.OwnerShipId.StartsWith(WorldSimulation.MeteorShowerPrefix, StringComparison.Ordinal))
             {
                 DrawMeteor(ToGodot(projectile.Position), ToGodot(projectile.Velocity), projectile.Radius);
@@ -184,6 +191,7 @@ public partial class WorldView : Node2D
             DrawCircle(position, projectile.Radius, new Color("e3fff8"));
         }
         foreach (var burst in _bursts) DrawBurst(burst);
+        Shots?.DrawExplosions(this);
         // Rogue.lvl's gas clouds are "dynamic last" with smart translucency: drawn see-through over ships and shots.
         if (_levelArt is not null && _map is not null)
             foreach (var index in _levelArt.Visible(VisibleWorldRect(), overShips: true)) _levelArt.Draw(this, index, _elapsedMilliseconds);

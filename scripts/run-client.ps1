@@ -46,6 +46,20 @@ try {
         & python (Join-Path $PSScriptRoot 'original-assets/stage_sounds.py')
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Original sounds were not staged; run scripts/sync-reference-assets.ps1, then try again.' }
     }
+    $shots = Join-Path $repoRoot 'client/OriginalContent/shots/shots.json'
+    # Re-stage when shots.json is missing or was written for another schema or canonical commit (OriginalShotArt reads schema 1 only).
+    $shotsCurrent = $false
+    if (Test-Path -LiteralPath $shots) {
+        try {
+            $staged = Get-Content -LiteralPath $shots -Raw | ConvertFrom-Json
+            $shotsCurrent = $staged.schemaVersion -eq 1 -and $staged.canonicalCommit -eq 'eb1514eaae7f9b9425307d9cc043c74ecdd15e35'
+        } catch { $shotsCurrent = $false }
+    }
+    if (-not $shotsCurrent -and (Test-Path -LiteralPath (Join-Path $repoRoot '.tools/references/cosmic-rift-assets/BLO/ExplosionEffects.blo'))) {
+        # Original shots, trails and explosions; without them they keep their plain NEW shapes.
+        & python (Join-Path $PSScriptRoot 'original-assets/stage_shot_art.py')
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Original shot art was not staged; run scripts/sync-reference-assets.ps1, then try again.' }
+    }
     if (-not $NoBuild) {
         & $dotnetExe build client/RogueTrader.Client.csproj --configuration Debug --nologo
         if ($LASTEXITCODE -ne 0) { throw 'Client build failed.' }

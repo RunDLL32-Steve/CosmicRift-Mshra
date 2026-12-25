@@ -137,3 +137,10 @@ Scope: weapon, mine, engine, explosion, docking and ambient sounds (a slice of R
 -   The simulation reports what was fired, went off or bounced in each tick; the client turns that into sound.
 -   The map areas are moved by the level's own offset of 48 pixels, which the other LIO rows already were.
 -   The container has no loudspeaker, so nobody has listened to the result yet.
+
+## December 25, 2026: original shots, trails and explosions
+
+Scope: the sprites of a slice of RT-F024 and RT-F075. Rules, evidence classes and open questions: [original-shot-art.md](../../../client/Scripts/plan.d/original-shot-art.md).
+
+-   A contact sheet settled the hue field: read as a percentage of the colour circle, a weapon's shot, trail and explosion agree with each other.
+-   Checked in rendered captures with four weapons firing at a target.

@@ -174,6 +174,7 @@ public partial class GameClient : Node2D
             _levelArt = OriginalLevelArt.LoadIfAvailable();
             _view.LevelArt = _levelArt;
             if (_levelArt is not null) GD.Print($"ORIGINAL_LEVEL_ART: {_levelArt.Entities.Length} placed sprites, {_levelArt.Objects.Count} objects.");
+            if (OriginalShotArt.LoadIfAvailable() is { } shotArt) _view.Shots = new ShotEffects(shotArt);
             _view.Station = (new System.Numerics.Vector2(_stationDefinition.X, _stationDefinition.Y), _stationDefinition.DockRadius, _stationDefinition.Name);
             if (_stationDefinition.Refinery is { } refinery)
                 _view.Refinery = (new System.Numerics.Vector2(refinery.X, refinery.Y), refinery.DockRadius, refinery.Name);
@@ -316,6 +317,7 @@ public partial class GameClient : Node2D
             {
                 _view.InputState = default;
                 _sounds?.StopEngine();
+                _view.Shots?.WhileStill();
                 // An open station screen is activity: the dock clock stays at zero while the pilot shops (Steve, Nov 17 2026).
                 if (_stationVisible) _world.RegisterPlayerActivity();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while docked, inspecting or choosing a ship
@@ -338,6 +340,7 @@ public partial class GameClient : Node2D
                 var input = FlightInput.Capture();
                 _world.Tick(input);
                 _sounds?.AfterTick(_world, input);
+                _view.Shots?.AfterTick(_world, input);
                 RefreshStructures();
                 _view.InputState = input;
                 AnnounceMeteorShowers();
@@ -353,6 +356,7 @@ public partial class GameClient : Node2D
             {
                 _view.InputState = default;
                 _sounds?.StopEngine();
+                _view.Shots?.WhileStill();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while paused
                 ObserveDockTime();
             }
@@ -1777,7 +1781,7 @@ public partial class GameClient : Node2D
             GetTree().Quit(1);
             return;
         }
-        if (!new ClientSoundSmokeTest(this, _hud, _catalog).Run())
+        if (!new ClientSoundSmokeTest(this, _hud, _catalog).Run() || !ClientShotArtSmokeTest.Run(_catalog))
         {
             GetTree().Quit(1);
             return;
