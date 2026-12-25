@@ -10,13 +10,15 @@
     "Trading Posts (RT-F045): every recipe value is original (VEH id 404 ComputerProduct blocks read with the emulator's ArenaComputer rules: every unit held is handed in, one credit item per unit, free; Trade Tellerium and Trade Krandazite take Time 150 x 10 ms = 1.5 s, Wreckage and Alloy are instant; each credit item pays its ITM f[31] Cash, applied by Player.applyMultiItem), and the posts are used within CFG [Vehicle] ComputerProduceRadius=250. NEW, as at the refineries: the order is committed in one transaction when its time ends, and 'one timed order at a time' (ComputerProduceInParallel=0) is kept per pilot across the refineries and Trading Posts.",
     "Repair Docks (RT-F047): the services are the original VEH id 407 product blocks read with the emulator's ArenaComputer rules: 'Repair 5 Hull Points' (MultiItem 39 Minor Repair, f[33] Health 5) for Cost 10, 'Repair 10 Hull Points' (MultiItem 40 Major Repair, Health 10) for Cost 20, and 'Remove Armor' (UpgradeItem 41, which swaps the first armour held for the empty ArmorRemoveHack 42, emulator Player.applyUpgradeItem) for Cost 100, each taking Time 150 x 10 ms = 1.5 s, within CFG [Vehicle] ComputerProduceRadius=250. NEW: Health is read as hull points; Full Repair (ITM 43, 500 credits, Steve's price, instant) restores the whole hull although the original dock does not sell it; a hull repair at full hull and Remove Armor with no armour are refused and never charged; as at the refineries, the order is committed when its time ends and one timed order runs at a time per pilot.",
     "Upgrade effects (RT-F048/RT-F032): every type 13 item is read with the emulator's UtilityItem layout, whose field names match each pinned description: f[42] Vehicle Top Speed, f[43] Vehicle Hyper Top Speed (the Shift boost), f[44] Vehicle Thrust (forward, reverse and boost thrust), f[45] Vehicle Rotate, f[33] Extra Capacity (energy) and f[34] Recharge Rate. NEW units, because the emulator never applies these fields: f[42..45] are per mille of the hull's value (SuperBoosters +8% top speed and +10% boost top speed, Turbo Maneuver Thrusters +5% rotation, Duraplas Armor -7.5%/-7.5%/-2%), and f[33]/f[34] add to the hull's own energy units (Turbo Capacitor +150 of 1700 energy, Turbocharger +10 of 105 per second, HyperBoosters -3.5 per second). Armour protects by damage type from ITM f[52..57] (Ignore in thousandths of a hull point, Percent read as per mille). HyperCore, Hyper Jump and Hyper Recall are key actions with no ship statistic (RT-F054: owned once each, outside the held-category slot; energy -2 per terrain = full energy and fire delay as cooldown are NEW readings, see HyperDrive); the other HyperDrive abilities have no effect yet. Only the highest-priced owned item per held category f[20] is active (CFG LimitN=1).",
-    "Weapons: guns, bomb projectors and missile launchers are sold at every home store for their raw price f[8]. In each slot the highest-priced one the pilot bought and the flown hull can carry is fitted; the gun a hull comes with is used when no bought one can be. Weapons are kept when the ship is destroyed and sell back for their raw f[15]. A weapon that needs ammunition is passed over while the pilot carries none. Weapons that bounce off walls, split or stop a ship's systems are not sold yet.",
+    "Weapons: guns, bomb projectors and missile launchers are sold at every home store for their raw price f[8]. In each slot the highest-priced one the pilot bought and the flown hull can carry is fitted; the gun a hull comes with is used when no bought one can be. Weapons are kept when the ship is destroyed and sell back for their raw f[15]. A weapon that needs ammunition is passed over while the pilot carries none.",
     "Ammunition: sold at every home store for its raw f[8] and bought back for its raw f[15]; a hold carries at most the magnitude of the negative f[13] maxAllowed (the emulator's Player.inventoryModify); rounds are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026), although NWS row 338 has a destroyed ship drop part of its ammunition.",
     "Collectible piles: placement (offsets from the station) and quantities.",
     "Refinery (RT-F044): both original refineries stand where LIO type 5 rows 13 'RefineryA' and 14 'RefineryB' place actor -400, and every recipe value is original (VEH id 400 ComputerProduct blocks, CFG [Vehicle] ComputerProduceRadius=250 and ComputerProduceInParallel=0, read with the emulator's ArenaComputer rules). NEW: the order is committed in one transaction when the refining time ends (the emulator takes the ore when the order is placed), so a lost order never loses or duplicates cargo; and 'one timed order at a time' is kept per pilot, because the emulator's single production line belongs to the whole arena.",
     "Plasma Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 13 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
     "Moltor Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 4 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
     "Bio Mine: sold at every home store for its raw buy f[8]=25 and bought back for its raw sell f[15]=25 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 4 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
+    "Shard Mine: sold at every home store for its raw buy f[8]=50 and bought back for its raw sell f[15]=50 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 5 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
+    "Disruptor Mine: sold at every home store for its raw buy f[8]=45 and bought back for its raw sell f[15]=45 (NEW: where the original sold mines is unknown); a hold carries at most 10, the magnitude of f[13] maxAllowed -10 (NEW: the sign's meaning is open); a pilot holds one kind of mine at a time (CFG [HeldCategory] Limit7=1, read as in the emulator's Player.heldCategoryCheck), and all kinds share the live limit through f[130]=8 (RECONSTRUCTED); 13 hull ids can lay it (f[5] skill logic); mines are bought items, so they stay with the pilot when the ship is destroyed (Steve, Nov 3 2026).",
     "Structure kits (RT-F055, RT-F056): using a kit (NWS 108 names the Home key) places the structure where the ship is, complete, for the pilot's team, and uses the kit up. Limits are the VEH fields the emulator's handlePlayerMakeVehicle checks: f[222] per pilot, f[223]/f[224] per team, f[226]/f[227] within f[218] DensityRadius. The Rogue Trader Outpost buys at the store for its raw f[8] and back for its raw f[15]; the other kits are made at it. NEW: a hold carries one of each kit (the magnitude of f[13] maxAllowed -1, as for mines); kits stay with the pilot when the ship is destroyed; f[68] prefireDelay is not applied.",
     "NWS 224 says nothing can be built without a Nanobot Control System, but the pinned kits name it (f[34]/f[35] = 2023/1) only for the three manufactories, so the other structures need none. NEW: it is sold at every home store, one per hold, and stays with the pilot when the ship is destroyed.",
     "Micro Refinery (VEH 412): the refineries' recipes, unchanged. Micro Repair Dock (VEH 408): the Repair Docks' services at its own Costs, half of theirs; Steve's Full Repair is not sold there.",
@@ -1371,6 +1373,33 @@
       "source": "ITM/Rogue_mp.itm row 94 (id 1035) f[8]=8500, f[15]=6000, f[20]=5, f[5]=\"15|16\", f[31]=2015"
     },
     {
+      "id": "3005",
+      "name": "Dual Bio Cannon",
+      "price": 4000,
+      "heldCategory": 5,
+      "hulls": [
+        "2001"
+      ],
+      "startsOn": [],
+      "sell": 3000,
+      "source": "ITM/Rogue_mp.itm row 96 (id 3005) f[8]=4000, f[15]=3000, f[20]=5, f[5]=\"1\""
+    },
+    {
+      "id": "3006",
+      "name": "Dual Light Mass Drivers",
+      "price": 5000,
+      "heldCategory": 5,
+      "hulls": [
+        "2011",
+        "2012"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2000",
+      "ammoPerShot": 2,
+      "sell": 3500,
+      "source": "ITM/Rogue_mp.itm row 97 (id 3006) f[8]=5000, f[15]=3500, f[20]=5, f[5]=\"15|16\", f[31]=2000"
+    },
+    {
       "id": "1040",
       "name": "HEL Cannon",
       "price": 3000,
@@ -1435,6 +1464,21 @@
       "source": "ITM/Rogue_mp.itm row 139 (id 1068) f[8]=5000, f[15]=3500, f[20]=5, f[5]=\"(5|6|9|10)!%1\", f[31]=2016"
     },
     {
+      "id": "3013",
+      "name": "Dual Moltor Cannon",
+      "price": 8500,
+      "heldCategory": 5,
+      "hulls": [
+        "2008",
+        "2009"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2016",
+      "ammoPerShot": 2,
+      "sell": 6000,
+      "source": "ITM/Rogue_mp.itm row 142 (id 3013) f[8]=8500, f[15]=6000, f[20]=5, f[5]=\"10|9\", f[31]=2016"
+    },
+    {
       "id": "1073",
       "name": "Laser Cannon",
       "price": 2000,
@@ -1457,6 +1501,20 @@
       "startsOn": [],
       "sell": 1500,
       "source": "ITM/Rogue_mp.itm row 153 (id 1073) f[8]=2000, f[15]=1500, f[20]=5, f[5]=\"\""
+    },
+    {
+      "id": "3016",
+      "name": "Dual Laser Cannon",
+      "price": 4000,
+      "heldCategory": 5,
+      "hulls": [
+        "2011",
+        "2001",
+        "2009"
+      ],
+      "startsOn": [],
+      "sell": 3000,
+      "source": "ITM/Rogue_mp.itm row 154 (id 3016) f[8]=4000, f[15]=3000, f[20]=5, f[5]=\"10|1|15\""
     },
     {
       "id": "1085",
@@ -1545,6 +1603,21 @@
       "source": "ITM/Rogue_mp.itm row 17 (id 1000) f[8]=6000, f[15]=4000, f[20]=6, f[5]=\"(9|3|16|1|15)!%1\""
     },
     {
+      "id": "1052",
+      "name": "BioShrapnel Bomb",
+      "price": 8500,
+      "heldCategory": 6,
+      "hulls": [
+        "2001",
+        "2004",
+        "2010",
+        "2003"
+      ],
+      "startsOn": [],
+      "sell": 6000,
+      "source": "ITM/Rogue_mp.itm row 52 (id 1052) f[8]=8500, f[15]=6000, f[20]=6, f[5]=\"(1|3|4|11)&!%1\""
+    },
+    {
       "id": "1075",
       "name": "Tetron Bomb",
       "price": 7500,
@@ -1571,6 +1644,73 @@
       "source": "ITM/Rogue_mp.itm row 75 (id 1015) f[8]=7500, f[15]=5500, f[20]=6, f[5]=\"9\""
     },
     {
+      "id": "1051",
+      "name": "Disruptor Projector",
+      "price": 5000,
+      "heldCategory": 6,
+      "hulls": [
+        "2002",
+        "2010",
+        "2006",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "sell": 3500,
+      "source": "ITM/Rogue_mp.itm row 104 (id 1051) f[8]=5000, f[15]=3500, f[20]=6, f[5]=\"(6|11|2)&!%1\""
+    },
+    {
+      "id": "1053",
+      "name": "BioPulse Bomb",
+      "price": 6000,
+      "heldCategory": 6,
+      "hulls": [
+        "2001",
+        "2003"
+      ],
+      "startsOn": [],
+      "sell": 4000,
+      "source": "ITM/Rogue_mp.itm row 105 (id 1053) f[8]=6000, f[15]=4000, f[20]=6, f[5]=\"(3|1)&!%1\""
+    },
+    {
+      "id": "1067",
+      "name": "Reflex Bomb",
+      "price": 7000,
+      "heldCategory": 6,
+      "hulls": [
+        "2002",
+        "2010",
+        "2009",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "sell": 5500,
+      "source": "ITM/Rogue_mp.itm row 138 (id 1067) f[8]=7000, f[15]=5500, f[20]=6, f[5]=\"(10|11|2)!%1\""
+    },
+    {
+      "id": "1069",
+      "name": "X-Laser",
+      "price": 10000,
+      "heldCategory": 6,
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "sell": 7500,
+      "source": "ITM/Rogue_mp.itm row 141 (id 1069) f[8]=10000, f[15]=7500, f[20]=6, f[5]=\"\""
+    },
+    {
       "id": "1074",
       "name": "Blackout Bomb",
       "price": 8500,
@@ -1584,6 +1724,21 @@
       "startsOn": [],
       "sell": 6000,
       "source": "ITM/Rogue_mp.itm row 155 (id 1074) f[8]=8500, f[15]=6000, f[20]=6, f[5]=\"(6|11|2)&!%1\""
+    },
+    {
+      "id": "1076",
+      "name": "Disabler",
+      "price": 9000,
+      "heldCategory": 6,
+      "hulls": [
+        "2002",
+        "2010",
+        "2006",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "sell": 7000,
+      "source": "ITM/Rogue_mp.itm row 156 (id 1076) f[8]=9000, f[15]=7000, f[20]=6, f[5]=\"(6|11|2)&!%1\""
     },
     {
       "id": "1081",
@@ -1610,6 +1765,20 @@
       "source": "ITM/Rogue_mp.itm row 163 (id 1081) f[8]=6500, f[15]=4000, f[20]=6, f[5]=\"!%1\""
     },
     {
+      "id": "1047",
+      "name": "MIRV Missile Launcher",
+      "price": 14000,
+      "heldCategory": 9,
+      "hulls": [
+        "2011",
+        "2012"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2002",
+      "sell": 5000,
+      "source": "ITM/Rogue_mp.itm row 6 (id 1047) f[8]=14000, f[15]=5000, f[20]=9, f[5]=\"16|15\", f[31]=2002"
+    },
+    {
       "id": "1006",
       "name": "Tachyon Rocket Launcher",
       "price": 7000,
@@ -1626,6 +1795,56 @@
       "source": "ITM/Rogue_mp.itm row 67 (id 1006) f[8]=7000, f[15]=3000, f[20]=9, f[5]=\"10|3|15|16\", f[31]=2007"
     },
     {
+      "id": "3003",
+      "name": "Cluster Rocket Launcher",
+      "price": 4000,
+      "heldCategory": 9,
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2001",
+      "sell": 1500,
+      "source": "ITM/Rogue_mp.itm row 80 (id 3003) f[8]=4000, f[15]=1500, f[20]=9, f[5]=\"\", f[31]=2001"
+    },
+    {
+      "id": "1050",
+      "name": "Shrapnel Missile Launcher",
+      "price": 7000,
+      "heldCategory": 9,
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2009",
+      "sell": 2250,
+      "source": "ITM/Rogue_mp.itm row 102 (id 1050) f[8]=7000, f[15]=2250, f[20]=9, f[5]=\"\", f[31]=2009"
+    },
+    {
       "id": "1054",
       "name": "Moltor Crystal Launcher",
       "price": 12000,
@@ -1637,6 +1856,85 @@
       "ammoItemId": "2010",
       "sell": 3000,
       "source": "ITM/Rogue_mp.itm row 106 (id 1054) f[8]=12000, f[15]=3000, f[20]=9, f[5]=\"6\", f[31]=2010"
+    },
+    {
+      "id": "3010",
+      "name": "Bio Missile Launcher",
+      "price": 2500,
+      "heldCategory": 9,
+      "hulls": [
+        "2001",
+        "2004",
+        "2010",
+        "2003"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2012",
+      "sell": 1500,
+      "source": "ITM/Rogue_mp.itm row 123 (id 3010) f[8]=2500, f[15]=1500, f[20]=9, f[5]=\"1|3|4|11\", f[31]=2012"
+    },
+    {
+      "id": "1063",
+      "name": "BioMissile Storm Launcher",
+      "price": 15000,
+      "heldCategory": 9,
+      "hulls": [
+        "2001",
+        "2003"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2013",
+      "sell": 5500,
+      "source": "ITM/Rogue_mp.itm row 126 (id 1063) f[8]=15000, f[15]=5500, f[20]=9, f[5]=\"1|3\", f[31]=2013"
+    },
+    {
+      "id": "1072",
+      "name": "Moltor Shower Launcher",
+      "price": 17000,
+      "heldCategory": 9,
+      "hulls": [
+        "2008",
+        "2009"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2017",
+      "sell": 6000,
+      "source": "ITM/Rogue_mp.itm row 147 (id 1072) f[8]=17000, f[15]=6000, f[20]=9, f[5]=\"10|9\", f[31]=2017"
+    },
+    {
+      "id": "3017",
+      "name": "Dual Rocket Pods",
+      "price": 5000,
+      "heldCategory": 9,
+      "hulls": [
+        "2011",
+        "2012",
+        "2000",
+        "2004"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2018",
+      "ammoPerShot": 2,
+      "sell": 4500,
+      "source": "ITM/Rogue_mp.itm row 157 (id 3017) f[8]=5000, f[15]=4500, f[20]=9, f[5]=\"8|15|16|4\", f[31]=2018"
+    },
+    {
+      "id": "1077",
+      "name": "Rocket Pod",
+      "price": 3000,
+      "heldCategory": 9,
+      "hulls": [
+        "2011",
+        "2012",
+        "2000",
+        "2004",
+        "2010",
+        "2005"
+      ],
+      "startsOn": [],
+      "ammoItemId": "2018",
+      "sell": 3000,
+      "source": "ITM/Rogue_mp.itm row 158 (id 1077) f[8]=3000, f[15]=3000, f[20]=9, f[5]=\"5|4|11|8|15|16\", f[31]=2018"
     }
   ],
   "ammunition": [
@@ -1650,6 +1948,24 @@
       "source": "ITM/Rogue_mp.itm row 9 (id 2000) f[8]=1, f[15]=1, f[13]=-500 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
     },
     {
+      "id": "2001",
+      "name": "Cluster Rockets",
+      "unitWeight": 0,
+      "buy": 60,
+      "sell": 40,
+      "maxCarried": 15,
+      "source": "ITM/Rogue_mp.itm row 81 (id 2001) f[8]=60, f[15]=40, f[13]=-15 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
+    },
+    {
+      "id": "2002",
+      "name": "MIRV Missiles",
+      "unitWeight": 0,
+      "buy": 85,
+      "sell": 85,
+      "maxCarried": 4,
+      "source": "ITM/Rogue_mp.itm row 82 (id 2002) f[8]=85, f[15]=85, f[13]=-4 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
+    },
+    {
       "id": "2007",
       "name": "Tachyon Rockets",
       "unitWeight": 0,
@@ -1659,6 +1975,15 @@
       "source": "ITM/Rogue_mp.itm row 83 (id 2007) f[8]=65, f[15]=50, f[13]=-12 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
     },
     {
+      "id": "2009",
+      "name": "Shrapnel Missiles",
+      "unitWeight": 0,
+      "buy": 65,
+      "sell": 50,
+      "maxCarried": 12,
+      "source": "ITM/Rogue_mp.itm row 103 (id 2009) f[8]=65, f[15]=50, f[13]=-12 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
+    },
+    {
       "id": "2010",
       "name": "Moltor Crystals",
       "unitWeight": 0,
@@ -1666,6 +1991,24 @@
       "sell": 60,
       "maxCarried": 7,
       "source": "ITM/Rogue_mp.itm row 107 (id 2010) f[8]=65, f[15]=60, f[13]=-7 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
+    },
+    {
+      "id": "2012",
+      "name": "Bio Missiles",
+      "unitWeight": 0,
+      "buy": 85,
+      "sell": 65,
+      "maxCarried": 10,
+      "source": "ITM/Rogue_mp.itm row 122 (id 2012) f[8]=85, f[15]=65, f[13]=-10 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
+    },
+    {
+      "id": "2013",
+      "name": "BioStorm Missiles",
+      "unitWeight": 0,
+      "buy": 90,
+      "sell": 65,
+      "maxCarried": 4,
+      "source": "ITM/Rogue_mp.itm row 128 (id 2013) f[8]=90, f[15]=65, f[13]=-4 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
     },
     {
       "id": "2014",
@@ -1693,6 +2036,24 @@
       "sell": 2,
       "maxCarried": 250,
       "source": "ITM/Rogue_mp.itm row 140 (id 2016) f[8]=2, f[15]=2, f[13]=-250 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
+    },
+    {
+      "id": "2017",
+      "name": "Moltor Stones",
+      "unitWeight": 0,
+      "buy": 95,
+      "sell": 85,
+      "maxCarried": 4,
+      "source": "ITM/Rogue_mp.itm row 148 (id 2017) f[8]=95, f[15]=85, f[13]=-4 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
+    },
+    {
+      "id": "2018",
+      "name": "Rocket Pod Ammo",
+      "unitWeight": 0,
+      "buy": 30,
+      "sell": 15,
+      "maxCarried": 25,
+      "source": "ITM/Rogue_mp.itm row 159 (id 2018) f[8]=30, f[15]=15, f[13]=-25 (the emulator's Player.inventoryModify caps the units held at the magnitude of a negative maxAllowed)"
     }
   ],
   "munitions": [
@@ -1820,6 +2181,148 @@
         "2004",
         "2010",
         "2003"
+      ]
+    },
+    {
+      "id": "1056",
+      "name": "Shard Mine",
+      "unitWeight": 0,
+      "buy": 50,
+      "sell": 50,
+      "maxCarried": 10,
+      "mine": {
+        "id": "1056",
+        "name": "Shard Mine",
+        "itemId": "1056",
+        "proximityRadius": 78,
+        "blastRadius": 150,
+        "shieldDrainInner": 750,
+        "shieldDrainOuter": 0,
+        "damageInner": 20,
+        "damageOuter": 5,
+        "damageType": "Explosive",
+        "armSeconds": 0,
+        "lifetimeSeconds": 60,
+        "dropIntervalSeconds": 1.25,
+        "maxLivePerPlayer": 3,
+        "liveCategory": 8,
+        "fragments": [
+          {
+            "projectile": {
+              "id": "1057",
+              "name": "Shard Piece",
+              "evidenceClassification": "ORIGINAL+NEW",
+              "muzzleVelocity": 200,
+              "projectileRadius": 3,
+              "damage": 5,
+              "shieldDrain": 320,
+              "damageType": "Explosive",
+              "cooldownSeconds": 0.25,
+              "energyCost": 0,
+              "lifetimeSeconds": 7,
+              "inheritsShipVelocity": false,
+              "blast": {
+                "hullRadius": 10,
+                "hullOuter": 2,
+                "drainRadius": 10,
+                "drainOuter": 320,
+                "hurtsOwner": false
+              },
+              "spread": {
+                "fromDegrees": 0,
+                "toDegrees": 359
+              },
+              "armSeconds": 0.2,
+              "bounces": 20,
+              "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 57 (id 1057, 'ChildProjectiles'): f[36] energy cost 0, f[54] fireDelay 25 (10 ms units), f[172] drain 320000, f[156] Explosive hull damage 5000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2000 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 700 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+              "newValues": [
+                "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+                "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+                "Inherits none of the ship's velocity (f[94]=0; read as per mille, unvalidated).",
+                "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+                "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+                "Bounces f[104]=20 times off walls and rocks with all its speed (f[103]=1000), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED).",
+                "Scatter f[97..98] 0 to 359 is read as degrees, evenly drawn (RECONSTRUCTED)."
+              ]
+            },
+            "right": 0,
+            "forward": 0,
+            "angleDegrees": 0,
+            "count": 10
+          }
+        ],
+        "source": "Derived by OriginalMineBuilder from ITM/Rogue_mp.itm row 56 (id 1056, 'Space Mines'): f[108] proximityRadius 78, f[155..157] explosive (Explosive) damage radius/inner/outer 150/20000/5000, f[171..173] energy drain radius/inner/outer 150/750000/0, f[115] inactiveTime 0, f[110] aliveTime 6000, f[54] fireDelay 125, f[131] maxLivePerPlayer 3, f[130] maxLiveCategoryCode 8; energy amounts in thousandths (OriginalEnergyScale), times in 10 ms units.",
+        "newValues": [
+          "Lifetime and arm time read f[110] aliveTime and f[115] inactiveTime in the 10 ms units of fireDelay (G10 W3 reading; the unit is not proven).",
+          "Radii are read as map pixels; the mine goes off when a ship's edge comes within the proximity radius, and its blast reaches ships whose centre is inside the blast radius.",
+          "Drain and damage fall linearly from inner at the centre to outer at the blast radius (the raw damage mode fields are kept unread).",
+          "A mine never goes off for, or hurts, the pilot who laid it; a mine whose life runs out vanishes without a blast.",
+          "Armour reduces the hull damage by its damage type as it does for cannon hits (RT-F041); f[132] maxLivePerTeam 15 is not applied (the sector has one pilot).",
+          "It bursts into 10 pieces (f[142]=3011), which fly out in random directions and spare the pilot who laid it."
+        ]
+      },
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "starter_interceptor"
+      ]
+    },
+    {
+      "id": "1001",
+      "name": "Disruptor Mine",
+      "unitWeight": 0,
+      "buy": 45,
+      "sell": 45,
+      "maxCarried": 10,
+      "mine": {
+        "id": "1001",
+        "name": "Disruptor Mine",
+        "itemId": "1001",
+        "proximityRadius": 56,
+        "blastRadius": 100,
+        "shieldDrainInner": 750,
+        "shieldDrainOuter": 0,
+        "damageInner": 20,
+        "damageOuter": 5,
+        "damageType": "Energy",
+        "armSeconds": 0,
+        "lifetimeSeconds": 60,
+        "dropIntervalSeconds": 4,
+        "maxLivePerPlayer": 3,
+        "liveCategory": 8,
+        "disables": {
+          "radius": 100,
+          "rechargeSeconds": 1.5,
+          "fireSeconds": 1.5,
+          "thrustSeconds": 1.5,
+          "turnSeconds": 1.5
+        },
+        "source": "Derived by OriginalMineBuilder from ITM/Rogue_mp.itm row 61 (id 1001, 'Space Mines'): f[108] proximityRadius 56, f[159..161] electronic (Energy) damage radius/inner/outer 100/20000/5000, f[171..173] energy drain radius/inner/outer 100/750000/0, f[115] inactiveTime 0, f[110] aliveTime 6000, f[54] fireDelay 400, f[131] maxLivePerPlayer 3, f[130] maxLiveCategoryCode 8; energy amounts in thousandths (OriginalEnergyScale), times in 10 ms units.",
+        "newValues": [
+          "Lifetime and arm time read f[110] aliveTime and f[115] inactiveTime in the 10 ms units of fireDelay (G10 W3 reading; the unit is not proven).",
+          "Radii are read as map pixels; the mine goes off when a ship's edge comes within the proximity radius, and its blast reaches ships whose centre is inside the blast radius.",
+          "Drain and damage fall linearly from inner at the centre to outer at the blast radius (the raw damage mode fields are kept unread).",
+          "A mine never goes off for, or hurts, the pilot who laid it; a mine whose life runs out vanishes without a blast.",
+          "Armour reduces the hull damage by its damage type as it does for cannon hits (RT-F041); f[132] maxLivePerTeam 15 is not applied (the sector has one pilot).",
+          "It stops recharge, fire, thrust and turning for 1.5, 1.5, 1.5 and 1.5 s on ships whose edge is within 100 pixels of it (f[134..138], as in the emulator's Vehicle.applyExplosionDamage)."
+        ]
+      },
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
       ]
     }
   ],
@@ -2260,12 +2763,82 @@
       "repairs": [],
       "products": [
         {
+          "id": "produce_bio_missiles_2_1_rt",
+          "name": "Produce Bio Missiles 2:1 RT",
+          "inputItemId": "2004",
+          "inputQuantity": 1,
+          "cost": 0,
+          "outputItemId": "2012",
+          "outputQuantity": 2,
+          "time": 150
+        },
+        {
+          "id": "produce_biostorm_missiles_1_1_rt",
+          "name": "Produce Biostorm Missiles 1:1 RT",
+          "inputItemId": "2004",
+          "inputQuantity": 1,
+          "cost": 0,
+          "outputItemId": "2013",
+          "outputQuantity": 1,
+          "time": 150
+        },
+        {
+          "id": "produce_cluster_rockets_1_1_rt",
+          "name": "Produce Cluster Rockets 1:1 RT",
+          "inputItemId": "2004",
+          "inputQuantity": 1,
+          "cost": 0,
+          "outputItemId": "2001",
+          "outputQuantity": 1,
+          "time": 150
+        },
+        {
+          "id": "produce_mirv_missile_1_1_rt",
+          "name": "Produce MIRV Missile 1:1 RT",
+          "inputItemId": "2004",
+          "inputQuantity": 1,
+          "cost": 0,
+          "outputItemId": "2002",
+          "outputQuantity": 1,
+          "time": 150
+        },
+        {
           "id": "produce_moltor_crystal_1_1_rt",
           "name": "Produce Moltor Crystal 1:1 RT",
           "inputItemId": "2004",
           "inputQuantity": 1,
           "cost": 0,
           "outputItemId": "2010",
+          "outputQuantity": 1,
+          "time": 150
+        },
+        {
+          "id": "produce_moltor_stones_1_1_rt",
+          "name": "Produce Moltor Stones 1:1 RT",
+          "inputItemId": "2004",
+          "inputQuantity": 1,
+          "cost": 0,
+          "outputItemId": "2017",
+          "outputQuantity": 1,
+          "time": 150
+        },
+        {
+          "id": "produce_rocket_pod_rockets_5_1_rt",
+          "name": "Produce Rocket Pod Rockets 5:1 RT",
+          "inputItemId": "2004",
+          "inputQuantity": 1,
+          "cost": 0,
+          "outputItemId": "2018",
+          "outputQuantity": 5,
+          "time": 150
+        },
+        {
+          "id": "produce_shrapnel_missiles_1_1_rt",
+          "name": "Produce Shrapnel Missiles 1:1 RT",
+          "inputItemId": "2004",
+          "inputQuantity": 1,
+          "cost": 0,
+          "outputItemId": "2009",
           "outputQuantity": 1,
           "time": 150
         },

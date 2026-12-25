@@ -39,20 +39,31 @@ public static class MapCollision
     /// diagonally between two blocked tiles. A move that starts on a blocked tile, or ends at a non-finite point, hits at once.
     /// </summary>
     public static bool Sweep(SectorMap map, Vector2 start, Vector2 end, out float fraction) =>
-        SweepTiles(map, start, end, projectile: false, out fraction);
+        SweepTiles(map, start, end, Stop.Wall, out fraction, out _, out _);
 
-    /// <summary>Where a projectile first reaches a wall or a terrain that deletes live weapons.</summary>
-    internal static bool SweepProjectile(SectorMap map, Vector2 start, Vector2 end, out float fraction) =>
-        SweepTiles(map, start, end, projectile: true, out fraction);
+    /// <summary>Where a projectile first reaches a wall (unless it <paramref name="passesWalls"/>) or a terrain that deletes live weapons.</summary>
+    internal static bool SweepProjectile(SectorMap map, Vector2 start, Vector2 end, bool passesWalls, out float fraction) =>
+        SweepTiles(map, start, end, passesWalls ? Stop.Terrain : Stop.WallAndTerrain, out fraction, out _, out _);
 
-    private static bool SweepTiles(SectorMap map, Vector2 start, Vector2 end, bool projectile, out float fraction)
+    /// <summary>
+    /// Which faces of a wall the same move runs into: the edge between two columns (<paramref name="column"/>), between two rows
+    /// (<paramref name="row"/>), or both exactly in a corner. Neither when it ends on a terrain that deletes shots or starts in a wall.
+    /// </summary>
+    internal static void WallFaces(SectorMap map, Vector2 start, Vector2 end, out bool column, out bool row) =>
+        SweepTiles(map, start, end, Stop.WallAndTerrain, out _, out column, out row);
+
+    /// <summary>What ends a sweep.</summary>
+    private enum Stop { Wall, WallAndTerrain, Terrain }
+
+    private static bool SweepTiles(SectorMap map, Vector2 start, Vector2 end, Stop stop, out float fraction, out bool column, out bool row)
     {
         ArgumentNullException.ThrowIfNull(map);
         fraction = 0;
+        column = row = false;
         if (!float.IsFinite(start.X) || !float.IsFinite(start.Y) || !float.IsFinite(end.X) || !float.IsFinite(end.Y)) return true;
         const float size = SectorMap.TileSize;
         var (x, y) = SectorMap.TileOf(start);
-        if (StopsSweep(map, x, y, projectile)) return true;
+        if (StopsSweep(map, x, y, stop)) return true;
         var d = end - start;
         int stepX = Math.Sign(d.X), stepY = Math.Sign(d.Y);
         var tMaxX = stepX == 0 ? float.PositiveInfinity : ((stepX > 0 ? (x + 1) * size : x * size) - start.X) / d.X;
@@ -68,19 +79,28 @@ public static class MapCollision
             {
                 x += stepX;
                 tMaxX += tDeltaX;
-                blocked = StopsSweep(map, x, y, projectile);
+                blocked = StopsSweep(map, x, y, stop);
+                column = blocked && map.IsBlockedTile(x, y);
             }
             else if (tMaxY < tMaxX)
             {
                 y += stepY;
                 tMaxY += tDeltaY;
-                blocked = StopsSweep(map, x, y, projectile);
+                blocked = StopsSweep(map, x, y, stop);
+                row = blocked && map.IsBlockedTile(x, y);
             }
             else
             {
                 // Exactly through a corner: the two side tiles and the diagonal one all meet the move here.
-                blocked = StopsSweep(map, x + stepX, y, projectile) || StopsSweep(map, x, y + stepY, projectile)
-                    || StopsSweep(map, x + stepX, y + stepY, projectile);
+                blocked = StopsSweep(map, x + stepX, y, stop) || StopsSweep(map, x, y + stepY, stop)
+                    || StopsSweep(map, x + stepX, y + stepY, stop);
+                if (blocked)
+                {
+                    // A wall beside the move turns only the part that runs into it; a lone corner ahead turns both.
+                    column = map.IsBlockedTile(x + stepX, y);
+                    row = map.IsBlockedTile(x, y + stepY);
+                    if (!column && !row) column = row = map.IsBlockedTile(x + stepX, y + stepY);
+                }
                 x += stepX;
                 y += stepY;
                 tMaxX += tDeltaX;
@@ -94,6 +114,6 @@ public static class MapCollision
         }
     }
 
-    private static bool StopsSweep(SectorMap map, int x, int y, bool projectile) =>
-        projectile ? map.StopsProjectileAtTile(x, y) : map.IsBlockedTile(x, y);
+    private static bool StopsSweep(SectorMap map, int x, int y, Stop stop) =>
+        stop != Stop.Terrain && map.IsBlockedTile(x, y) || stop != Stop.Wall && map.DeletesProjectileAtTile(x, y);
 }

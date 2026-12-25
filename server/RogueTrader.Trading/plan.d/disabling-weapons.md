@@ -1,0 +1,28 @@
+-   Disabling weapons, a playable slice of RT-F039 (December 24, 2026; review pending, no parity box ticked): the Disruptor Projector, the BioPulse Bomb and the Disabler.
+    -   **ORIGINAL:** `ITM/Rogue_mp.itm` row 104 (id 1051, Disruptor Projector), row 105 (id 1053, BioPulse Bomb) and row 156 (id 1076, Disabler).
+        -   Price f[8] is 5,000, 6,000 and 9,000 credits, and resale f[15] is 3,500, 4,000 and 7,000. All three have held category f[20]=6, the bomb slot.
+        -   Hulls f[5]: `(6|11|2)&!%1` for 1051 and 1076 (hulls 2002, 2006 and 2010), `(3|1)&!%1` for 1053 (hulls 2001 and 2003). The legacy starter Interceptor counts as hull 2002.
+        -   Energy cost f[36] is 350, 500 and 500. Fire delay f[54] is 1.5, 1.5 and 4.5 s.
+        -   Hull damage: 1051 does 3 kinetic, 1 at the rim (f[151..153]=75, 3000, 1000). 1053 does 20 electronic, 5 at the rim (f[159..161]=150, 20000, 5000). 1076 does none.
+        -   Energy drain f[171..173]: 650 in 75 px, 850 in 150 px and 300 in 64 px, falling to 0 at the rim.
+        -   Disable radius f[134] is 56, 150 and 64 px. 1051 stops recharge for 4 s (f[135]=400). 1053 stops recharge and thrust for 0.5 s each (f[135]=50, f[137]=50). 1076 stops thrust for 3 s (f[137]=300). Every other field of f[135..138] is 0 on these rows.
+        -   Damage mode f[116] is 0 on all three rows.
+        -   Row ids 1000 (Tachyon Bomb) and 1033 (Meson Bomb) carry f[138]=50 with f[134]=0, so their turn stop reaches no one.
+    -   **RECONSTRUCTED** (the InfantryOnline server's `Vehicle.applyExplosionDamage`, revision bb97579, as the notes in `Definitions.cs` and `WorldSimulation.Shots.cs` record it; its source is not in this repository, so the edge measure and the restart on a second hit were not checked against it again):
+        -   A ship is reached when the distance from its edge to the explosion is within f[134], the edge of the radius included.
+        -   Each effect that is not zero ends at the time of the hit plus its duration. A second hit starts the time anew and never adds to it, and a hit leaves the effects it does not name alone.
+        -   The damage-mode filter comes first. Mode 0 filters no one, so the weapon also reaches the ship that fired it. Mode 2 spares it.
+        -   Times are in 10 ms units. The server leaves thrust to the original client; here the simulation stops it.
+    -   **NEW:**
+        -   A duration of n ticks covers exactly the n ticks after the hit.
+        -   While recharge is off, the terrain's own energy rate still applies and the Shift boost still costs energy. While thrust is off, the ship drifts on and can turn, and the boost cannot engage. While fire is off, the gun, bomb and missile slots do not fire and use no energy, ammunition or clip.
+        -   Ships in a safe zone, destroyed ships and spectators are spared. Structures and defense satellites are not affected.
+        -   A reset, relaunch or upgrade does not switch a system back on: the sector save keeps the ticks left, as it does for the clips. A ship that comes back after its destruction starts with every system on, and so does a practice target. The replay hash covers all four end times.
+        -   The flight HUD shows a small line above the status text, such as "THRUST OFF 2 s" or "ENERGY RECHARGE OFF 4 s", while one of the player's systems is off.
+    -   **Open:**
+        -   The Disabler's item text f[6] says it disables "thrust and maneuver thrusters", but its turn field f[138] is 0. The field is followed, so the ship can still turn.
+        -   The Disruptor Projector's energy cost in terrain 3 is f[39]=-1, as on the Bio Cannon and the D-Cannon. The game uses the terrain 0 cost everywhere, and what -1 means is not known.
+        -   Whether a pilot with fire switched off can still mine a rock is not known; it still works. Mines cannot be laid ([disruptor-and-shard-mines.md](../../RogueTrader.Simulation/plan.d/disruptor-and-shard-mines.md)).
+        -   The end times count simulation ticks, like the weapon delays, so they wait while the game is paused or the ship is docked.
+        -   Proximity radius f[108] (24, 56 and 32), recoil f[66] (250, 400 and 250), explosion recoil f[120..128], trails and sounds are not used yet.
+    -   Evidence: `tests/Unit/Trading/DisablingWeaponTests.cs`. The client station smoke test buys a BioPulse Bomb, fires it at a wall and checks the HUD line while the ship is caught and after; the line was also seen in a rendered capture.

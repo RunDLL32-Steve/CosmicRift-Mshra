@@ -22,13 +22,17 @@
     "drainOuter": 350,
     "hurtsOwner": false
   },
+  "clip": {
+    "shots": 5,
+    "reloadSeconds": 1
+  },
   "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 94 (id 1035, 'Cannon'): f[36] energy cost 10000, f[54] fireDelay 30 (10 ms units), f[172] drain 350000, f[152] Kinetic hull damage 8000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 550 (10 ms units, G10 W3); damage radii f[151] and f[171] in pixels, outer values one field after the inner ones.",
   "newValues": [
     "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
     "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
     "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
     "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
-    "The clip of 5 (f[33] ammoCapacity) adds no pause: its normal reload delay f[58] is 0, which the emulator applies when a clip runs out; the asynchronous reload f[60]=100 is undecoded.",
+    "A clip of 5 shots (f[33], counted per shot as in the emulator) refills in the background 1 s after its first shot (f[60] reloadDelayAsynchronous, RECONSTRUCTED from the name).",
     "Recoil f[66]=100 is not applied (unit and direction undecoded)."
   ]
 }

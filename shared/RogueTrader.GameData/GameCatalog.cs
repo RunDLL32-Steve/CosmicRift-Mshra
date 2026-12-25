@@ -47,6 +47,69 @@ public sealed class GameCatalog
     private static T Deserialize<T>(string json) =>
         JsonSerializer.Deserialize<T>(json, JsonOptions) ?? throw new JsonException($"Empty {typeof(T).Name} definition.");
 
+    /// <summary>Checks one weapon, the shots it fires and what they burst into.</summary>
+    public static void ValidateWeapon(WeaponDefinition weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        RequireId(weapon.Id, "weapon");
+        Positive(weapon.MuzzleVelocity, "muzzle velocity");
+        Positive(weapon.ProjectileRadius, "projectile radius");
+        // A carrier or a disabling shot may do no hull damage itself.
+        if (weapon.Fragments is null && weapon.Disables is null) Positive(weapon.Damage, "damage");
+        else Nonnegative(weapon.Damage, "damage");
+        if (weapon.ShieldDrain is { } drain) Nonnegative(drain, "shield drain");
+        Positive(weapon.CooldownSeconds, "cooldown");
+        Nonnegative(weapon.EnergyCost, "energy cost");
+        Positive(weapon.LifetimeSeconds, "projectile lifetime");
+        if (weapon.InheritedVelocityShare is { } share && !(share is >= 0 and <= 2))
+            throw new ArgumentException("The inherited velocity share must be from 0 to 2.");
+        if (weapon.Ammo is { } ammo)
+        {
+            RequireId(ammo.ItemId, "ammunition item");
+            if (ammo.PerShot < 1) throw new ArgumentException($"Weapon '{weapon.Id}' must use at least one unit of ammunition per shot.");
+        }
+        if (weapon.Blast is { } blast)
+        {
+            Nonnegative(blast.HullRadius, "blast hull radius");
+            Nonnegative(blast.HullOuter, "blast outer hull damage");
+            Nonnegative(blast.DrainRadius, "blast drain radius");
+            Nonnegative(blast.DrainOuter, "blast outer drain");
+            Positive(blast.Reach, "blast radius");
+            if (blast.DrainRadius > 0 && weapon.ShieldDrain is null)
+                throw new ArgumentException($"Weapon '{weapon.Id}' has a blast drain radius but no shield drain.");
+        }
+        if (weapon.Clip is { } clip)
+        {
+            if (clip.Shots < 1) throw new ArgumentException($"Weapon '{weapon.Id}' needs a clip of at least one shot.");
+            Positive(clip.ReloadSeconds, "clip reload");
+        }
+        if (weapon.Spread is { } spread) Finite(spread.FromDegrees, spread.ToDegrees);
+        if (weapon.Curve is { } curve)
+        {
+            Finite(curve.DegreesPerSecond, curve.DegreesPerSecondSquared);
+            Nonnegative(curve.StartSeconds, "curve start");
+            if (!(curve.EndSeconds >= curve.StartSeconds && float.IsFinite(curve.EndSeconds))) throw new ArgumentException($"Weapon '{weapon.Id}' has a curve that ends before it starts.");
+        }
+        if (weapon.ArmSeconds is { } arm) Nonnegative(arm, "arm time");
+        if (weapon.Bounces is < 0) throw new ArgumentException($"Weapon '{weapon.Id}' cannot bounce a negative number of times.");
+        if (weapon.BounceSpeedShare is { } kept && !(kept is >= 0 and <= 1)) throw new ArgumentException($"Weapon '{weapon.Id}' must keep between none and all of its speed at a bounce.");
+        if (weapon.Disables is { } off)
+        {
+            Positive(off.Radius, "disable radius");
+            Nonnegative(off.RechargeSeconds, "stopped recharge");
+            Nonnegative(off.FireSeconds, "stopped fire");
+            Nonnegative(off.ThrustSeconds, "stopped thrust");
+            Nonnegative(off.TurnSeconds, "stopped turning");
+        }
+        foreach (var shot in (weapon.Shots ?? []).Concat(weapon.Fragments ?? []))
+        {
+            ArgumentNullException.ThrowIfNull(shot);
+            if (shot.Count is < 1 or > 32) throw new ArgumentException($"Weapon '{weapon.Id}' has a shot count of {shot.Count}; it must be 1 to 32.");
+            Finite(shot.Right, shot.Forward, shot.AngleDegrees);
+            ValidateWeapon(shot.Projectile);
+        }
+    }
+
     private void Validate()
     {
         RequireId(Ship.Id, "ship");
@@ -116,30 +179,7 @@ public sealed class GameCatalog
                 }
             }
         }
-        Positive(Weapon.MuzzleVelocity, "muzzle velocity");
-        Positive(Weapon.ProjectileRadius, "projectile radius");
-        Positive(Weapon.Damage, "damage");
-        if (Weapon.ShieldDrain is { } drain) Nonnegative(drain, "shield drain");
-        Positive(Weapon.CooldownSeconds, "cooldown");
-        Nonnegative(Weapon.EnergyCost, "energy cost");
-        Positive(Weapon.LifetimeSeconds, "projectile lifetime");
-        if (Weapon.InheritedVelocityShare is { } share && !(share is >= 0 and <= 1))
-            throw new ArgumentException("The inherited velocity share must be from 0 to 1.");
-        if (Weapon.Ammo is { } ammo)
-        {
-            RequireId(ammo.ItemId, "ammunition item");
-            if (ammo.PerShot < 1) throw new ArgumentException($"Weapon '{Weapon.Id}' must use at least one unit of ammunition per shot.");
-        }
-        if (Weapon.Blast is { } blast)
-        {
-            Nonnegative(blast.HullRadius, "blast hull radius");
-            Nonnegative(blast.HullOuter, "blast outer hull damage");
-            Nonnegative(blast.DrainRadius, "blast drain radius");
-            Nonnegative(blast.DrainOuter, "blast outer drain");
-            Positive(blast.Reach, "blast radius");
-            if (blast.DrainRadius > 0 && Weapon.ShieldDrain is null)
-                throw new ArgumentException($"Weapon '{Weapon.Id}' has a blast drain radius but no shield drain.");
-        }
+        ValidateWeapon(Weapon);
         // Finite individual JSON values can still overflow the arithmetic used by simulation.
         FiniteDerived(Ship.Physics.ForwardThrust / Ship.Physics.Mass, "forward acceleration");
         FiniteDerived(Ship.Physics.ReverseThrust / Ship.Physics.Mass, "reverse acceleration");

@@ -1,0 +1,201 @@
+{
+  "id": "3003",
+  "name": "Cluster Rocket Launcher",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 320,
+  "projectileRadius": 3,
+  "damage": 4,
+  "shieldDrain": 300,
+  "damageType": "Explosive",
+  "cooldownSeconds": 1.5,
+  "energyCost": 0,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "ammo": {
+    "itemId": "2001",
+    "perShot": 1
+  },
+  "blast": {
+    "hullRadius": 56,
+    "hullOuter": 3,
+    "drainRadius": 56,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "shots": [
+    {
+      "projectile": {
+        "id": "1016",
+        "name": "ClusterRocketLeftA",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 320,
+        "projectileRadius": 3,
+        "damage": 4,
+        "shieldDrain": 300,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.55,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "spread": {
+          "fromDegrees": 0,
+          "toDegrees": -3
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 76 (id 1016, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 300000, f[156] Explosive hull damage 4000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=10; meaning open).",
+          "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; owner's choice, December 24, 2026, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "Scatter f[97..98] 0 to -3 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1021",
+        "name": "ClusterRocketLeftB",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 335,
+        "projectileRadius": 3,
+        "damage": 4,
+        "shieldDrain": 300,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.55,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "spread": {
+          "fromDegrees": 0,
+          "toDegrees": -2
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 77 (id 1021, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 300000, f[156] Explosive hull damage 4000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3350 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=10; meaning open).",
+          "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; owner's choice, December 24, 2026, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "Scatter f[97..98] 0 to -2 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 10,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1022",
+        "name": "ClusterRocketRightA",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 320,
+        "projectileRadius": 3,
+        "damage": 4,
+        "shieldDrain": 300,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.55,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "spread": {
+          "fromDegrees": 0,
+          "toDegrees": 3
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 78 (id 1022, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 300000, f[156] Explosive hull damage 4000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=10; meaning open).",
+          "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; owner's choice, December 24, 2026, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "Scatter f[97..98] 0 to 3 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": -20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1023",
+        "name": "ClusterRocketRightB",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 335,
+        "projectileRadius": 3,
+        "damage": 4,
+        "shieldDrain": 300,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.55,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "spread": {
+          "fromDegrees": 0,
+          "toDegrees": 2
+        },
+        "armSeconds": 0.2,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 79 (id 1023, 'ChildProjectiles'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 300000, f[156] Explosive hull damage 4000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3350 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=10; meaning open).",
+          "Inherits 55% of the ship's velocity (f[94]=-550; read as per mille, the sign unexplained; owner's choice, December 24, 2026, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "f[115] inactiveTime 20: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW).",
+          "Scatter f[97..98] 0 to 2 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": -10,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    }
+  ],
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 80 (id 3003, 'Rocket/Missile Systems', type 8): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units); shots from f[97] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
+  "newValues": [
+    "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
+    "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides)."
+  ]
+}

@@ -93,3 +93,28 @@ Verified in the cloud container: 1,633 unit tests passed, 0 failed, 5 existing s
 Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): 1,634 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the end of the Weapons page checked in a rendered capture; `format-check.py` and `check-trackers.py` pass.
 
 Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
+
+## December 24, 2026: ten weapon groups
+
+Scope: dual guns, volley launchers, Rocket Pods and clips, the X-Laser, wall bounces, disabling weapons, shrapnel, splitting missiles, the Moltor Shower Launcher, and the Disruptor and Shard Mines. Each has its own plan entry in `server/RogueTrader.Trading/plan.d/` (the mines in `server/RogueTrader.Simulation/plan.d/`) with evidence classes and open questions.
+
+-   Ten agents checked one feature each against its item rows. Combining them needed one decision: a shot whose muzzle lies in a wall starts in front of the wall, so it bounces instead of exploding at once.
+-   Terrain that deletes weapons removes a shot without a blast or pieces, for every weapon.
+-   The station smoke test buys a BioPulse Bomb, is caught by its blast off a wall and checks the flight display's systems-off line; the line was also seen in a rendered capture.
+-   README, CONTINUATION, PROGRESS and the folder plans describe the new weapons. The original item rows now playable say In progress; no parity box changed.
+
+Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419, not committed; Godot 4.5.1 mono Linux): 2,120 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the first rows of the Weapons and Upgrades pages checked in rendered captures; `format-check.py` and `check-trackers.py` pass.
+
+Not verified: the Windows export, the `verify.ps1` wrapper and any comparison with the native client.
+
+Resume point: independent review.
+
+## December 24, 2026: review of #162, round 1
+
+-   R1-1: a side muzzle in or behind a wall now starts its shot in front of the wall, for every weapon and every piece of a burst.
+-   R1-2: the sector save keeps the ticks left of switched-off systems. A destroyed ship still comes back with all of them on.
+-   R1-3: five plan sentences corrected.
+-   R1-4: the Weapons page columns fit the longest row; the station smoke test compares the left edges of all its buttons.
+-   R1-5: tests for an unarmed shot at a structure and for a bounce off a rock beside a wall. The spectator condition in `Disable` could never matter and is removed.
+
+Each new test was seen to fail with its rule taken out. Verified in the cloud container: 2,121 unit tests passed, 0 failed, 5 existing skips; 6 integration tests and the Godot smoke test passed; the end of the Weapons page checked in a rendered capture.

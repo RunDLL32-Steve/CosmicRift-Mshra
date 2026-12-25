@@ -157,6 +157,21 @@ public partial class StationScreen : CanvasLayer
     }
 
     public string Service => _service;
+    /// <summary>What else a weapon's shot does, for its tooltip.</summary>
+    private static string FlightText(WeaponDefinition weapon)
+    {
+        var text = "";
+        var shot = weapon.Shots?[0].Projectile ?? weapon;
+        if (weapon.Clip is { } clip) text += $" Fires {clip.Shots} shots, then waits for a refill every {clip.ReloadSeconds:0.##} s.";
+        if (shot.Bounces is { } bounces) text += $" Bounces off walls {bounces} time{(bounces == 1 ? "" : "s")}.";
+        if (shot.PassesThrough == true) text += " Flies through walls and rocks.";
+        if (shot.ArmSeconds is { } arm) text += $" Cannot hit a ship in its first {arm:0.##} s.";
+        if (shot.Fragments is { } pieces) text += $" Bursts into {pieces.Sum(p => p.Count)} pieces.";
+        if (shot.Disables is { } off)
+            text += (off.RechargeSeconds > 0 ? $" Stops energy recharge for {off.RechargeSeconds:0.#} s." : "") + (off.ThrustSeconds > 0 ? $" Stops thrust for {off.ThrustSeconds:0.#} s." : "");
+        return text;
+    }
+
     public bool RefineryMode => _service == SiteServices.Refine;
     public string TitleText => _title.Text;
     public int CurrentTab => _tabs.CurrentTab;
@@ -262,17 +277,29 @@ public partial class StationScreen : CanvasLayer
             var fitted = fittedWeapons.Contains(gun.Id);
             var owned = profile.Upgrades.Contains(gun.Id);
             var blocked = owned || fitted ? null : blockedUpgrade(gun.Id);
-            var empty = owned && gun.AmmoItemId is { } needs && profile.Inventory.GetValueOrDefault(needs) == 0;
+            var empty = owned && gun.AmmoItemId is { } needs && profile.Inventory.GetValueOrDefault(needs) < (gun.AmmoPerShot ?? 1);
             var button = ActionButton(fitted ? "FITTED" : empty ? "NO AMMO" : owned ? "OWNED" : blocked is null ? "BUY" : "-", $"weapon:{gun.Id}",
                 fitted || owned || blocked is not null, () => UpgradeRequested?.Invoke(gun.Id));
             button.TooltipText = blocked ?? "";
-            var summary = Cell($"hull {stats.Damage:0.#}  drain {stats.ShieldDrain ?? 0:0}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 290);
-            summary.TooltipText = $"{stats.DamageType} hull damage. Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
+            // A carrier missile is described by what it bursts into, a group by its number of shots.
+            var pieces = stats.Shots?.Sum(s => s.Count) ?? 1;
+            var drain = $"{stats.ShieldDrain ?? 0:0}";
+            if (stats.Damage == 0 && stats.Fragments is { Count: > 0 } burst)
+            {
+                var piece = burst[0].Projectile;
+                (stats, pieces) = (stats with { Damage = piece.Damage, ShieldDrain = piece.ShieldDrain, DamageType = piece.DamageType, Blast = piece.Blast }, burst.Sum(s => s.Count));
+                // The BioMissile Storm's pieces do not all drain the same.
+                var (least, most) = (burst.Min(s => s.Projectile.ShieldDrain ?? 0), burst.Max(s => s.Projectile.ShieldDrain ?? 0));
+                drain = least == most ? $"{most:0}" : $"{least:0}-{most:0}";
+            }
+            var summary = Cell($"{(pieces > 1 ? $"{pieces} x " : "")}hull {stats.Damage:0.#}  drain {drain}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 352);
+            summary.TooltipText = $"{(stats.DamageType is { } type ? $"{type} hull damage." : "No hull damage.")} Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
                 + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
+            summary.TooltipText += FlightText(stats);
             summary.MouseFilter = Control.MouseFilterEnum.Pass;
             if (gun.AmmoItemId is { } ammoId) summary.TooltipText += $" Uses {_station.NameOf(ammoId)}.";
             var sell = ActionButton(gun.Sell is { } credits ? $"SELL {credits:N0}" : "NO SALE", $"sellupgrade:{gun.Id}", !owned || gun.Sell is null, () => SellUpgradeRequested?.Invoke(gun.Id));
-            _weapons.AddChild(Row(Cell(gun.Name, 180), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
+            _weapons.AddChild(Row(Cell(gun.Name, 200), Cell($"{gun.Price:N0} cr", 80), summary, button, sell));
             if (blocked is not null) _weapons.AddChild(FlightHud.Label($"    {blocked}", 11, FlightHud.Muted));
         }
 
@@ -292,6 +319,11 @@ public partial class StationScreen : CanvasLayer
             var m = munition.Mine;
             _upgrades.AddChild(FlightHud.Label(blocked is not null ? char.ToUpperInvariant(blocked[0]) + blocked[1..] + "." : $"Up to {m.MaxLivePerPlayer} at once, one every {m.DropIntervalSeconds:0.##} s; "
                 + $"goes off within {m.ProximityRadius:0} px, drains up to {m.ShieldDrainInner:0} shield and does up to {m.DamageInner:0} {m.DamageType} hull damage in {m.BlastRadius:0} px, lasts {m.LifetimeSeconds:0} s. Kept if the ship is destroyed.", 12, FlightHud.Muted));
+            // What else the blast does stands on its own line, so the page grows no wider.
+            if (blocked is null && m.Fragments is [var piece, ..] all)
+                _upgrades.AddChild(FlightHud.Label($"Bursts into {all.Sum(p => p.Count)} pieces that fly out all round. Each drains {piece.Projectile.ShieldDrain ?? 0:0} shield or does {piece.Projectile.Damage:0} {piece.Projectile.DamageType} hull damage, and bounces off walls.", 12, FlightHud.Muted));
+            if (blocked is null && m.Disables is { } off)
+                _upgrades.AddChild(FlightHud.Label($"Stops thrust, turning, fire and energy recharge for {off.ThrustSeconds:0.#} s on enemy ships within {off.Radius:0} px.", 12, FlightHud.Muted));
         }
         if (_station.Structures.Count > 0)
             _upgrades.AddChild(FlightHud.Label($"STRUCTURE KITS  /  {FlightInput.Display(FlightInput.BuildAction)} IN FLIGHT TO BUILD", 11, FlightHud.Teal));

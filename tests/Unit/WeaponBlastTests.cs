@@ -62,7 +62,7 @@ public sealed class WeaponBlastTests
     [Fact]
     public void AShotThatHitsARockStillHurtsShipsBesideIt()
     {
-        var world = FireOnce(Meson, new SectorDefinition
+        var world = FireOnce(Meson with { Bounces = null }, new SectorDefinition
         {
             Asteroids = [new AsteroidDefinition { Id = "rock", X = 200, Y = 0, Radius = 20 }],
             Targets = [Target("near", 177, 50)],
@@ -109,7 +109,7 @@ public sealed class WeaponBlastTests
     public void ABlastWithNoTargetFilterHurtsTheFiringShip_AndAnEnemiesOnlyOneDoesNot()
     {
         // The rock's face is 40 px away and the ship's radius is 14, so the shot stops at x = 37, 23 px from the ship's edge.
-        WorldSimulation Fire(WeaponDefinition weapon) => FireOnce(weapon, new SectorDefinition { Asteroids = [new AsteroidDefinition { Id = "rock", X = 60, Y = 0, Radius = 20 }] });
+        WorldSimulation Fire(WeaponDefinition weapon) => FireOnce(weapon with { Bounces = null }, new SectorDefinition { Asteroids = [new AsteroidDefinition { Id = "rock", X = 60, Y = 0, Radius = 20 }] });
         var expected = 7 - 4 * 23f / 60;
         var world = Fire(Meson);
         // This fixture hull has a separate shield, which takes the whole drain before any hull is lost.

@@ -292,7 +292,7 @@ public sealed class SpaceMineTests
         // Shipped data matches the derivation.
         var shipped = LoadStation().Munitions;
         Assert.Equal(derived.Select(d => d with { Mine = munition.Mine, Hulls = [] }), shipped.Select(s => s with { Mine = munition.Mine, Hulls = [] }));
-        Assert.Equal(derived.Select(d => d.Mine with { NewValues = null }), shipped.Select(s => s.Mine with { NewValues = null }));
+        Assert.Equal(derived.Select(d => d.Mine with { NewValues = null, Fragments = null }), shipped.Select(s => s.Mine with { NewValues = null, Fragments = null }));
         Assert.All(derived.Zip(shipped), p => Assert.Equal(p.First.Hulls, p.Second.Hulls));
     }
 
@@ -304,19 +304,25 @@ public sealed class SpaceMineTests
     }
 
     [Fact]
-    public void TheStoresSellThreeMinesAndEachRaceMineOnlyFitsItsOwnHulls()
+    public void TheStoresSellFiveMinesAndEachRaceMineOnlyFitsItsOwnHulls()
     {
         var station = LoadStation();
-        Assert.Equal([("102", "Plasma Mine"), ("1039", "Bio Mine"), ("1044", "Moltor Mine")], station.Munitions.Select(m => (m.Id, m.Name)).OrderBy(m => m.Id));
-        Assert.All(station.Munitions, m => Assert.Equal((25L, 25L, 10, 3, 8), (m.Buy, m.Sell, m.MaxCarried, m.Mine.MaxLivePerPlayer, m.Mine.LiveCategory)));
-        var moltor = station.Munitions.Single(m => m.Id == "1044");
-        var bio = station.Munitions.Single(m => m.Id == "1039");
+        Assert.Equal([("1001", "Disruptor Mine", 45L), ("102", "Plasma Mine", 25L), ("1039", "Bio Mine", 25L), ("1044", "Moltor Mine", 25L), ("1056", "Shard Mine", 50L)],
+            station.Munitions.Select(m => (m.Id, m.Name, m.Buy)).OrderBy(m => m.Id, StringComparer.Ordinal));
+        Assert.All(station.Munitions, m => Assert.Equal((m.Buy, 10, 3, 8), (m.Sell, m.MaxCarried, m.Mine.MaxLivePerPlayer, m.Mine.LiveCategory)));
+        StationMunition Sold(string id) => station.Munitions.Single(m => m.Id == id);
+        var (moltor, bio, shard) = (Sold("1044"), Sold("1039"), Sold("1056"));
         Assert.Equal((1.75f, DamageType.Energy), (moltor.Mine.DropIntervalSeconds, moltor.Mine.DamageType));
         Assert.Equal((2f, DamageType.Explosive), (bio.Mine.DropIntervalSeconds, bio.Mine.DamageType));
-        // f[5] names four licences each, and the races share none.
-        Assert.Equal((4, 4), (moltor.Hulls.Count, bio.Hulls.Count));
-        Assert.Empty(moltor.Hulls.Intersect(bio.Hulls));
-        Assert.All(moltor.Hulls.Concat(bio.Hulls), h => Assert.Contains(h, station.Munitions.Single(m => m.Id == "102").Hulls));
+        // f[5] names four licences for each race; the starter ship flies on a Terran one. The races share no hull.
+        Assert.Equal(["2005", "2006", "2008", "2009"], moltor.Hulls.Order(StringComparer.Ordinal));
+        Assert.Equal(["2001", "2003", "2004", "2010"], bio.Hulls.Order(StringComparer.Ordinal));
+        Assert.Equal(["2000", "2002", "2011", "2012", "starter_interceptor"], shard.Hulls.Order(StringComparer.Ordinal));
+        // The Plasma and Disruptor Mines (f[5] = !%1) fit them all.
+        var all = moltor.Hulls.Concat(bio.Hulls).Concat(shard.Hulls).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(13, all.Length);
+        Assert.Equal(all, Sold("102").Hulls.Order(StringComparer.Ordinal));
+        Assert.Equal(all, Sold("1001").Hulls.Order(StringComparer.Ordinal));
     }
 
     [Fact]
