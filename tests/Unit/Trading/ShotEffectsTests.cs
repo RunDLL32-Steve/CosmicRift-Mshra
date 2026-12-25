@@ -54,6 +54,22 @@ public sealed class ShotEffectsTests
     }
 
     [Fact]
+    public void AShotIsReportedWhenItIsFiredAndWhenItGoesOff_ForOneTickEach()
+    {
+        var world = World(Weapon(DualLaser), targets: Target("t", 300, 220));
+        world.Tick(Fire);
+        // One report for the pull, at the nose and under the gun's own id.
+        Assert.Equal(new ShotEvent(ShotEventKind.Fired, DualLaser, new Vector2(218, 200)), Assert.Single(world.ShotEvents));
+        world.Tick(default);
+        Assert.Empty(world.ShotEvents);
+        for (var i = 0; i < 60 && world.ShotEvents.Count == 0; i++) world.Tick(default);
+        // The shot that meets the target goes off under the shot's id; the other one flies on.
+        var hit = Assert.Single(world.ShotEvents);
+        Assert.Equal((ShotEventKind.Exploded, "1073"), (hit.Kind, hit.WeaponId));
+        Assert.InRange(hit.Position.X, 270, 300);
+    }
+
+    [Fact]
     public void ADualGunFiresTwoShotsSideBySideForOnePriceInEnergy()
     {
         var world = World(Weapon(DualLaser));

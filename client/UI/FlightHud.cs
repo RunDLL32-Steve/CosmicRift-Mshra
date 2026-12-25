@@ -31,6 +31,8 @@ public partial class FlightHud : CanvasLayer
     private Label _controls = null!;
     private Label _status = null!;
     private Label _systemsOff = null!;
+    private Label _soundLabel = null!;
+    private HSlider _volume = null!;
     private Label _bindingHint = null!;
     private ProgressBar _hull = null!;
     private ProgressBar _shield = null!;
@@ -224,6 +226,7 @@ public partial class FlightHud : CanvasLayer
         _menu.Visible = visible;
         _captureAction = null;
         _bindingHint.Text = "Click a binding, then press a new key. Changes save automatically.";
+        ShowVolume();
         RefreshBindings();
     }
 
@@ -298,6 +301,23 @@ public partial class FlightHud : CanvasLayer
             RefreshBindings();
         };
         column.AddChild(defaults);
+        var sound = new HBoxContainer();
+        column.AddChild(sound);
+        _soundLabel = Label("", 14, TextColor);
+        _soundLabel.CustomMinimumSize = new Vector2(150, 0);
+        sound.AddChild(_soundLabel);
+        _volume = new HSlider
+        {
+            Name = "SoundVolume", MinValue = 0, MaxValue = 100, Step = 5, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(0, 20)
+        };
+        _volume.ValueChanged += value =>
+        {
+            SoundVolume.Set((int)value);
+            ShowVolume();
+        };
+        sound.AddChild(_volume);
+        ShowVolume();
         var actions = new HBoxContainer();
         column.AddChild(actions);
         var resume = Button("RESUME FLIGHT");
@@ -332,6 +352,12 @@ public partial class FlightHud : CanvasLayer
         quit.Name = "Quit";
         quit.Pressed += () => QuitRequested?.Invoke();
         column.AddChild(quit);
+    }
+
+    private void ShowVolume()
+    {
+        _volume.SetValueNoSignal(SoundVolume.Percent);
+        _soundLabel.Text = SoundVolume.Percent == 0 ? "Sound off" : $"Sound {SoundVolume.Percent}%";
     }
 
     private void RefreshBindings()

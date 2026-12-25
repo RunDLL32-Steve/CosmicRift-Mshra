@@ -32,6 +32,20 @@ try {
         & python (Join-Path $PSScriptRoot 'original-assets/stage_ui_art.py')
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Original radar frame was not staged; run scripts/sync-reference-assets.ps1, then try again.' }
     }
+    $sounds = Join-Path $repoRoot 'client/OriginalContent/sounds/sounds.json'
+    # Re-stage when sounds.json is missing or was written for another schema or canonical commit (OriginalSounds reads schema 1 only).
+    $soundsCurrent = $false
+    if (Test-Path -LiteralPath $sounds) {
+        try {
+            $staged = Get-Content -LiteralPath $sounds -Raw | ConvertFrom-Json
+            $soundsCurrent = $staged.schemaVersion -eq 1 -and $staged.canonicalCommit -eq 'eb1514eaae7f9b9425307d9cc043c74ecdd15e35'
+        } catch { $soundsCurrent = $false }
+    }
+    if (-not $soundsCurrent -and (Test-Path -LiteralPath (Join-Path $repoRoot '.tools/references/cosmic-rift-assets/BLO/WeaponSounds.blo'))) {
+        # Original weapon, engine and docking sounds; without them the game is silent.
+        & python (Join-Path $PSScriptRoot 'original-assets/stage_sounds.py')
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Original sounds were not staged; run scripts/sync-reference-assets.ps1, then try again.' }
+    }
     if (-not $NoBuild) {
         & $dotnetExe build client/RogueTrader.Client.csproj --configuration Debug --nologo
         if ($LASTEXITCODE -ne 0) { throw 'Client build failed.' }

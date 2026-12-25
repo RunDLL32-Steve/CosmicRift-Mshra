@@ -17,6 +17,7 @@ public partial class GameClient : Node2D
     private OriginalContentInspector _inspector = null!;
     private OriginalSpriteLibrary? _originals;
     private OriginalLevelArt? _levelArt;
+    private FlightSounds? _sounds;
     private bool _inspectionVisible;
     private bool _verifyOriginals;
     private long _inspectionStartTick;
@@ -111,6 +112,7 @@ public partial class GameClient : Node2D
         try
         {
             FlightInput.Initialize();
+            SoundVolume.Initialize();
             _roster = ShipRoster.FromJson(ReadDefinition("ships/roster.json"));
             var practiceJson = ReadDefinition("sectors/first_contact.json");
             var sectorJson = ReadDefinition("sectors/rogue.json");
@@ -180,6 +182,7 @@ public partial class GameClient : Node2D
             _view.Spawn = new System.Numerics.Vector2(_catalog.Sector.PlayerSpawn.X, _catalog.Sector.PlayerSpawn.Y);
             AddChild(_view);
             _view.SetWorld(_world);
+            if (OriginalSounds.LoadIfAvailable() is { } sounds) AddChild(_sounds = new FlightSounds(sounds));
             _camera = new Camera2D { Enabled = true };
             AddChild(_camera);
             _hud = new FlightHud();
@@ -312,6 +315,7 @@ public partial class GameClient : Node2D
             if (_inspectionVisible || _stationVisible || _shipPickerVisible)
             {
                 _view.InputState = default;
+                _sounds?.StopEngine();
                 // An open station screen is activity: the dock clock stays at zero while the pilot shops (Steve, Nov 17 2026).
                 if (_stationVisible) _world.RegisterPlayerActivity();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while docked, inspecting or choosing a ship
@@ -333,6 +337,7 @@ public partial class GameClient : Node2D
             {
                 var input = FlightInput.Capture();
                 _world.Tick(input);
+                _sounds?.AfterTick(_world, input);
                 RefreshStructures();
                 _view.InputState = input;
                 AnnounceMeteorShowers();
@@ -347,6 +352,7 @@ public partial class GameClient : Node2D
             else
             {
                 _view.InputState = default;
+                _sounds?.StopEngine();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while paused
                 ObserveDockTime();
             }
@@ -1767,6 +1773,11 @@ public partial class GameClient : Node2D
     {
         var inputTest = new ClientInputSmokeTest(_catalog, _hud, _sectorMap, () => _world, () => _paused, ResetSector, NextPhysicsFrame);
         if (!await inputTest.RunAsync())
+        {
+            GetTree().Quit(1);
+            return;
+        }
+        if (!new ClientSoundSmokeTest(this, _hud, _catalog).Run())
         {
             GetTree().Quit(1);
             return;

@@ -47,6 +47,16 @@ public sealed class SpaceMineTests
     private static readonly ShipInput Lay = new(0, 0, false, LayMine: true);
 
     [Fact]
+    public void LayingAMineAndSettingItOffAreBothReported()
+    {
+        var world = World(targets: new TargetDefinition { Id = "t", X = 50, Y = 0, Radius = 20, Hull = 500 });
+        world.Tick(Lay);
+        // It arms at once, so the ship beside it sets it off in the tick it is laid.
+        Assert.Equal([ShotEventKind.Fired, ShotEventKind.Exploded], world.ShotEvents.Select(e => e.Kind));
+        Assert.All(world.ShotEvents, e => Assert.Equal((MineItem, Vector2.Zero), (e.WeaponId, e.Position)));
+    }
+
+    [Fact]
     public void LayingTakesOneMineFromTheHoldAndRecordsItAsANegativePickup()
     {
         var world = World(mines: 2);

@@ -101,6 +101,7 @@ public sealed partial class WorldSimulation
     /// <summary>The shot goes off where it is: its blast, the systems it switches off and what it bursts into.</summary>
     private void Explode(ProjectileState shot, ShipState? struck, DefenseSatelliteState? struckSatellite)
     {
+        Report(ShotEventKind.Exploded, shot.WeaponId, shot.Position);
         if (shot.Weapon.Blast is { } blast) ApplyBlast(shot, blast, struck, struckSatellite);
         if (shot.Weapon.Disables is { } off) Disable(shot.Position, off, shot.OwnerShipId, shot.Weapon.Blast?.HurtsOwner == true);
         if (shot.Weapon.Fragments is not { } fragments) return;

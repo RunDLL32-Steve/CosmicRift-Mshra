@@ -104,6 +104,7 @@ public sealed partial class WorldSimulation
         _pickups.Add(new CargoPickup(_pickups.Count, MineUsePilePrefix + id.ToString(System.Globalization.CultureInfo.InvariantCulture), mine.ItemId, -1, TickNumber));
         _nextMineDropTick = TickNumber + Math.Max(1, (int)MathF.Ceiling(mine.DropIntervalSeconds * TickRate));
         MinesLaid++;
+        Report(ShotEventKind.Fired, mine.Id, Player.Position);
     }
 
     /// <summary>
@@ -142,6 +143,7 @@ public sealed partial class WorldSimulation
     {
         var d = mine.Definition;
         var hit = new List<string>();
+        Report(ShotEventKind.Exploded, d.Id, mine.Position);
         foreach (var ship in Ships())
         {
             if (ship.Id == mine.OwnerShipId || ship.IsDestroyed || IsSafe(ship)) continue;

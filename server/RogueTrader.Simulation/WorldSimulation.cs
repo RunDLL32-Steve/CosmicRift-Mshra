@@ -103,6 +103,7 @@ public sealed partial class WorldSimulation
     public void Tick(ShipInput input)
     {
         TickNumber++;
+        _shotEvents.Clear();
         if (TargetRespawnTick is { } respawnAt && TickNumber >= respawnAt) RespawnTargets();
         StepMineralSpawns();
         StepMeteorShowers();
@@ -336,6 +337,7 @@ public sealed partial class WorldSimulation
         else
             Launch(_projectiles, weapon, Player.Id, position, Player.Heading, Player.Velocity);
         ShotsFired++;
+        Report(ShotEventKind.Fired, weapon.Id, position);
         return TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
     }
 
@@ -405,6 +407,7 @@ public sealed partial class WorldSimulation
                 }
                 if (hitShip is null && hitSatellite is null && TryBounce(projectile, start, end, hitAsteroid))
                 {
+                    Report(ShotEventKind.Bounced, projectile.WeaponId, projectile.Position);
                     if (projectile.AgeTicks >= projectile.LifetimeTicks) // its time ran out on the bounce
                     {
                         if (projectile.Weapon.ExplodesAtEnd == true) Explode(projectile, null, null);
