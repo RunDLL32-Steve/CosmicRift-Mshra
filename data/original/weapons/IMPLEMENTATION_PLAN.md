@@ -28,7 +28,7 @@ Full original runtime remains unchecked. Native testing reached only the welcome
 
 ## Active original records
 
-Rows marked In progress are in the Godot testbed with their original values (December 24, 2026); their rules and open questions are in the [Trading](../../../server/RogueTrader.Trading/plan.d/weapon-store.md) and [mine](../../../server/RogueTrader.Simulation/plan.d/rt-f038.md) entries. No row is accepted: that needs the native client.
+Rows marked In progress are in the Godot testbed with their original values (December 25, 2026); their rules and open questions are in the [Trading](../../../server/RogueTrader.Trading/plan.d/weapon-store.md) and [mine](../../../server/RogueTrader.Simulation/plan.d/rt-f038.md) entries. No row is accepted: that needs the native client.
 
 | Feature / open acceptance | Exact original source | Status | Required acceptance / owner |
 |---|---|---|---|
@@ -147,14 +147,14 @@ Rows marked In progress are in the Godot testbed with their original values (Dec
 | [ ] [RT-F230 - Repulsor Mine](../../../docs/original-research/FEATURE_CATALOG.md#rt-f230) | `ITM/Rogue_mp.itm` row160, type`6`, id`1079` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 | [ ] [RT-F231 - Orion Booster](../../../docs/original-research/FEATURE_CATALOG.md#rt-f231) | `ITM/Rogue_mp.itm` row161, type`6`, id`1080` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 | [ ] [RT-F233 - Fusion Bomb](../../../docs/original-research/FEATURE_CATALOG.md#rt-f233) | `ITM/Rogue_mp.itm` row163, type`6`, id`1081` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
-| [ ] [RT-F234 - Wake Caster](../../../docs/original-research/FEATURE_CATALOG.md#rt-f234) | `ITM/Rogue_mp.itm` row164, type`8`, id`3018` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
-| [ ] [RT-F235 - Wake Caster-Child](../../../docs/original-research/FEATURE_CATALOG.md#rt-f235) | `ITM/Rogue_mp.itm` row165, type`6`, id`1082` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
+| [ ] [RT-F234 - Wake Caster](../../../docs/original-research/FEATURE_CATALOG.md#rt-f234) | `ITM/Rogue_mp.itm` row164, type`8`, id`3018` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
+| [ ] [RT-F235 - Wake Caster-Child](../../../docs/original-research/FEATURE_CATALOG.md#rt-f235) | `ITM/Rogue_mp.itm` row165, type`6`, id`1082` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 | [ ] [RT-F241 - Computer Laser Cannon](../../../docs/original-research/FEATURE_CATALOG.md#rt-f241) | `ITM/Rogue_mp.itm` row173, type`6`, id`1078` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 | [ ] [RT-F242 - Computer Particle Beam](../../../docs/original-research/FEATURE_CATALOG.md#rt-f242) | `ITM/Rogue_mp.itm` row174, type`6`, id`1083` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 | [ ] [RT-F243 - Fusion Torch](../../../docs/original-research/FEATURE_CATALOG.md#rt-f243) | `ITM/Rogue_mp.itm` row175, type`6`, id`1085` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
-| [ ] [RT-F244 - Bio Orbitor-child-LT](../../../docs/original-research/FEATURE_CATALOG.md#rt-f244) | `ITM/Rogue_mp.itm` row176, type`6`, id`1086` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
-| [ ] [RT-F245 - Bio Orbitor](../../../docs/original-research/FEATURE_CATALOG.md#rt-f245) | `ITM/Rogue_mp.itm` row177, type`8`, id`3019` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
-| [ ] [RT-F246 - Bio Orbitor-child-RT](../../../docs/original-research/FEATURE_CATALOG.md#rt-f246) | `ITM/Rogue_mp.itm` row178, type`6`, id`1087` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
+| [ ] [RT-F244 - Bio Orbitor-child-LT](../../../docs/original-research/FEATURE_CATALOG.md#rt-f244) | `ITM/Rogue_mp.itm` row176, type`6`, id`1086` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
+| [ ] [RT-F245 - Bio Orbitor](../../../docs/original-research/FEATURE_CATALOG.md#rt-f245) | `ITM/Rogue_mp.itm` row177, type`8`, id`3019` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
+| [ ] [RT-F246 - Bio Orbitor-child-RT](../../../docs/original-research/FEATURE_CATALOG.md#rt-f246) | `ITM/Rogue_mp.itm` row178, type`6`, id`1087` | In progress | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 | [ ] [RT-F248 - MoldSporeBeam](../../../docs/original-research/FEATURE_CATALOG.md#rt-f248) | `ITM/Rogue_mp.itm` row180, type`6`, id`1088` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 | [ ] [RT-F268 - DeathRay v2](../../../docs/original-research/FEATURE_CATALOG.md#rt-f268) | `ITM/Rogue_mp.itm` row200, type`6`, id`1089` | Not started | ITEM: version/reference/logic/cost/use/presentation; GameData + Sim/economy + Client, unassigned |
 

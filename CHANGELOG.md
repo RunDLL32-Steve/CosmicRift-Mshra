@@ -1,5 +1,13 @@
 # Changelog
 
+## Two defensive weapons with a slot of their own — December 25, 2026
+
+-   RT-F234 and RT-F245: home stores sell the Wake Caster (2,000 credits, every ship) and the Bio Orbitor (5,000, the four Skithzar ships). They use energy only, and V fires them (NEW key, rebindable).
+-   The Wake Caster leaves two energy pellets behind your ship that last 5.5 seconds and hurt an enemy that touches them. NEW: a pellet keeps a quarter of your ship's speed.
+-   The Bio Orbitor fires two pulses that fly one circle and then go on ahead for a short way.
+-   The key list in the pause menu now scrolls. Before, the menu had grown past the bottom of a 720-pixel screen, and its lower buttons could not be reached.
+-   Replay recordings are at format version 7. Older ones still read.
+
 ## Ten more original weapon groups — December 24, 2026
 
 -   **Dual guns:** the four dual guns fire two parallel shots per pull at their original prices, energy and ammunition. A dual gun with one round left gives way to a gun that can fire.

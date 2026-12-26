@@ -185,7 +185,7 @@ public partial class StationScreen : CanvasLayer
     /// <summary>Rebuilds every row from the authoritative profile, the ship's hull and the active upgrade set.</summary>
     /// <param name="blockedUpgrade">Why an unowned upgrade cannot become active (null when it can); such rows are disabled.</param>
     /// <param name="canFly">Whether this build can fly a hull (the Hangar disables the others).</param>
-    /// <param name="fittedWeapons">The ids of the gun, the bomb projector and the missile launcher the ship flies with.</param>
+    /// <param name="fittedWeapons">The ids of the gun, the bomb projector, the missile launcher and the defensive weapon the ship flies with.</param>
     /// <param name="weapon">The definition of a weapon the stores sell.</param>
     public void Refresh(PlayerProfile profile, long cargoWeight, long cargoCapacity, float hull, float maximumHull, IReadOnlySet<string> activeUpgrades,
         Func<string, string?> blockedUpgrade, Func<string, bool> canFly,
@@ -259,7 +259,7 @@ public partial class StationScreen : CanvasLayer
         }
 
         Clear(_weapons);
-        _weapons.AddChild(FlightHud.Label("Original weapons and prices. A ship has one slot each for a gun, bombs and missiles, and uses the best-priced one you bought.", 12, FlightHud.Muted));
+        _weapons.AddChild(FlightHud.Label("Original weapons and prices. Each slot (gun, bombs, missiles, defensive) uses the best-priced weapon you bought.", 12, FlightHud.Muted));
         _weapons.AddChild(FlightHud.Label("With no bought gun, or no ammunition for it, the ship uses its own gun. A bought gun is used on all your ships that can carry it; sell it to go back.", 12, FlightHud.Muted));
         var slot = 0;
         foreach (var gun in _station.Weapons)
@@ -270,6 +270,7 @@ public partial class StationScreen : CanvasLayer
                 {
                     WeaponFitting.BombSlot => $"BOMBS  /  {FlightInput.Display("flight_bomb")} TO FIRE",
                     WeaponFitting.MissileSlot => $"MISSILES  /  {FlightInput.Display("flight_missile")} TO FIRE",
+                    WeaponFitting.DefenseSlot => $"DEFENSIVE WEAPONS  /  {FlightInput.Display(FlightInput.DefenseAction)} TO FIRE",
                     _ => "GUNS",
                 }, 11, FlightHud.Teal));
             slot = gun.HeldCategory;
@@ -293,7 +294,7 @@ public partial class StationScreen : CanvasLayer
                 drain = least == most ? $"{most:0}" : $"{least:0}-{most:0}";
             }
             var summary = Cell($"{(pieces > 1 ? $"{pieces} x " : "")}hull {stats.Damage:0.#}  drain {drain}  energy {stats.EnergyCost:0}  {1 / stats.CooldownSeconds:0.#}/s{(gun.AmmoItemId is null ? "" : "  + ammo")}", 352);
-            summary.TooltipText = $"{(stats.DamageType is { } type ? $"{type} hull damage." : "No hull damage.")} Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest."
+            summary.TooltipText = $"{(stats.DamageType is { } type ? $"{type} hull damage." : "No hull damage.")} {(stats.MuzzleVelocity > 0 ? $"Range {stats.MuzzleVelocity * stats.LifetimeSeconds:N0} from a ship at rest." : $"Left behind the ship for {stats.LifetimeSeconds:0.#} s.")}"
                 + (stats.Blast is { } blast ? $" Blast reaches {blast.Reach:0} from a ship's edge{(blast.HurtsOwner ? ", your own ship included" : "")}." : "");
             summary.TooltipText += FlightText(stats);
             summary.MouseFilter = Control.MouseFilterEnum.Pass;

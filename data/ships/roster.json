@@ -278,6 +278,14 @@
       "definition": "original_rocket_pod.json"
     },
     {
+      "weaponId": "3018",
+      "definition": "original_wake_caster.json"
+    },
+    {
+      "weaponId": "3019",
+      "definition": "original_bio_orbitor.json"
+    },
+    {
       "weaponId": "plasma_cannon",
       "definition": "plasma_cannon.json"
     }
