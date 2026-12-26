@@ -84,6 +84,101 @@ public sealed class OwnedShipSessionTests
         Assert.Equal("2005", session.Profile!.ShipHullId);
     }
 
+    /// <summary>A Terran pilot with everything a pilot can have: bought items, a second ship, a team, bounty, reputation, a parked ship.</summary>
+    private static async Task<(StationProfileSession Session, StationDefinition Station, ShipRoster Roster)> VeteranAsync(IProfileRepository repo, TimeProvider? time = null)
+    {
+        var station = StationDefinition.FromJson(File.ReadAllText(DataFile("stations", "trading_outpost.json")));
+        var veteran = PlayerProfile.CreateNew(Profile, 50_000, "2002") with { ChosenTeam = 4, Bounty = 700, Ship = new ShipCondition(20, 100, 200, 0) };
+        veteran = veteran with
+        {
+            Inventory = veteran.Inventory.Add("2003", 5),
+            Upgrades = veteran.Upgrades.Add(station.Upgrades[0].Id),
+            Reputation = veteran.Reputation.Add("pirates", -3),
+            OwnedShips = veteran.OwnedShips.Add("2001", new ShipCondition(10, 0, 0, 0)),
+        };
+        Assert.Equal(ProfileSaveStatus.Saved, (await repo.CreateAsync(veteran)).Status);
+        var session = new StationProfileSession(repo, station, "2002", TestCargo.Capacity, time: time);
+        Assert.True((await session.OpenAsync(Profile)).Succeeded);
+        return (session, station, ShipRoster.FromJson(File.ReadAllText(DataFile("ships", "roster.json"))));
+    }
+
+    private static void AssertNewPilot(PlayerProfile profile, StationDefinition station, string hull)
+    {
+        Assert.Equal((hull, station.StartingWallet, 0L), (profile.ShipHullId, profile.Wallet, profile.Bounty));
+        Assert.Equal(new[] { hull }, profile.OwnedShips.Keys);
+        Assert.Null(profile.OwnedShips[hull]);
+        Assert.Null(profile.Ship);
+        Assert.Null(profile.ChosenTeam);
+        Assert.Empty(profile.Inventory);
+        Assert.Empty(profile.Upgrades);
+        Assert.Empty(profile.Reputation);
+    }
+
+    [Fact]
+    public async Task StartingOverMakesTheProfileANewPilotsInTheChosenShip_AndSurvivesARelaunch()
+    {
+        using var folder = new RogueTrader.UnitTests.Persistence.TempDirectory();
+        StationDefinition station;
+        long revision;
+        using (var repo = FileProfileRepository.Open(folder.Path, new PersistenceOptions(), ProfileSchemaMigrations.BuiltIn))
+        {
+            var (session, definition, roster) = await VeteranAsync(repo);
+            station = definition;
+            var before = session.Profile!;
+            // Only an original starting ship can be chosen, and a refusal changes nothing.
+            foreach (var refused in new[] { Starter, "9999", "" }) Assert.Equal(RejectionReason.InvalidRequest, (await session.StartOverAsync(refused, roster)).Reason);
+            Assert.Same(before, session.Profile);
+
+            Assert.True((await session.StartOverAsync("2005", roster)).Saved);
+            AssertNewPilot(session.Profile!, station, "2005");
+            revision = session.Profile!.Revision;
+            Assert.Equal(before.Revision + 1, revision);
+            var entry = session.Profile.Ledger[^1];
+            Assert.Equal((TransactionKind.StartOver, station.StartingWallet - 50_000, station.StartingWallet), (entry.Kind, entry.Delta, entry.BalanceAfter));
+            Assert.Equal(RejectionReason.None, session.MunitionRefusal("1044")); // the new race decides what the stores sell
+        }
+        using var reopened = FileProfileRepository.Open(folder.Path, new PersistenceOptions(), ProfileSchemaMigrations.BuiltIn);
+        var next = new StationProfileSession(reopened, station, "2002", TestCargo.Capacity);
+        Assert.True((await next.OpenAsync(Profile)).Succeeded);
+        AssertNewPilot(next.Profile!, station, "2005");
+        Assert.Equal(revision, next.Profile!.Revision);
+    }
+
+    [Fact]
+    public async Task AFailedStartOverKeepsTheOldPilotWhole()
+    {
+        var repo = new RogueTrader.UnitTests.Persistence.FaultInjectingProfileRepository(new InMemoryProfileRepository());
+        var (session, _, roster) = await VeteranAsync(repo);
+        var before = session.Profile!;
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.FailBeforeWrite;
+        Assert.Equal(RejectionReason.PersistenceFailed, (await session.StartOverAsync("2005", roster)).Reason);
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.None;
+        Assert.True((await session.ReloadAsync()).Succeeded);
+        RogueTrader.UnitTests.Persistence.ProfileAssert.Equivalent(before, session.Profile!);
+    }
+
+    [Fact]
+    public async Task NothingTheOldPilotEarnedOrOrderedReachesTheNewOne()
+    {
+        var clock = new RogueTrader.UnitTests.Persistence.FixedTimeProvider(new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero));
+        var (session, station, roster) = await VeteranAsync(new InMemoryProfileRepository(), clock);
+        // A pickup already saved to the old pilot, and a refinery order still running.
+        var pickup = new CargoPickup(1, "pile", "2008", 2, 9);
+        Assert.Equal(TransactionStatus.Applied, (await session.GrantPickupAsync("world", pickup)).Status);
+        var refinery = station.SitesOffering(SiteServices.Refine)[0];
+        var timed = station.Refinery!.Recipes.First(r => r.InputItemId == "2003");
+        Assert.Equal(RejectionReason.None, session.OrderRefine(timed.Id, refinery.X, refinery.Y));
+
+        Assert.True((await session.StartOverAsync("2005", roster)).Saved);
+
+        // The sector file can still list the saved pickup after a crash: the retry stays a duplicate.
+        Assert.True((await session.GrantPickupAsync("world", pickup)).IsReplay);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(session.RefineOrderDue);
+        Assert.Empty(session.RefineOrders);
+        AssertNewPilot(session.Profile!, station, "2005");
+    }
+
     [Theory]
     [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" } ], "startingShips": [ { "hullId": "b", "race": "R", "description": "D" } ] }""")]
     [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" } ], "startingShips": [ { "hullId": "a", "race": "", "description": "D" } ] }""")]

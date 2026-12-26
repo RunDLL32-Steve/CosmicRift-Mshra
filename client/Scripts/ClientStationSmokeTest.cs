@@ -657,6 +657,25 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(client.ActiveHullId == rakKir && client.Picker.OfferedHulls.SequenceEqual(new[] { rakKir }), "After a relaunch the pilot must fly the chosen ship and not be offered the choice again.");
             Require(client.Picker.Press(rakKir), "The pilot must be able to fly on.");
             GD.Print("STATION SMOKE PASS: a new pilot chose the Rak'Kir from the twelve original ships, once, and the stores sell them Grazi mines");
+            // RT-F035: the pause menu's START OVER deletes the pilot only on the second press of the same ship, and can be called off.
+            var graziProfile = client.Session!.Profile!;
+            hud.FindChildren("StartOver", "Button", true, false).Cast<Button>().Single().EmitSignal(Button.SignalName.Pressed);
+            Require(client.ShipPickerVisible && client.Picker.OfferedHulls.Count == 12, "START OVER must offer the twelve starting ships.");
+            Require(client.Picker.Press("2002") && client.ShipPickerVisible && client.Picker.StatusText.Contains("again to confirm") && Same(client.Session!.Profile!, graziProfile),
+                $"The first press must only ask, got '{client.Picker.StatusText}'.");
+            Tap(Key.Escape);
+            await nextPhysicsFrame();
+            Require(!client.ShipPickerVisible && client.ActiveHullId == rakKir && Same(client.Session!.Profile!, graziProfile), "Escape must keep the pilot unchanged.");
+            Require(client.ShowStartOver() && client.Picker.Press("2002") && client.Picker.Press("2001") && client.ShipPickerVisible && client.ActiveHullId == rakKir,
+                "Pressing another ship must ask again, not start over.");
+            Require(client.Picker.Press("2001") && !client.ShipPickerVisible && client.ActiveHullId == "2001", $"The second press must start over in the chosen ship: {client.Picker.StatusText}");
+            var restarted = client.Session!.Profile!;
+            Require(restarted.OwnedShips.Keys.SequenceEqual(new[] { "2001" }) && restarted.Wallet == station.StartingWallet && restarted.Inventory.Count == 0 && restarted.Upgrades.Count == 0
+                && readWorld().Player.Definition.Id == "2001" && readWorld().Player.Hull == readWorld().Player.Definition.Defense.MaximumHull,
+                "Starting over must leave a new pilot: one ship at full hull, the starting wallet, nothing else.");
+            client.ReopenProfileFromDisk();
+            Require(client.ActiveHullId == "2001" && client.Session!.Profile!.OwnedShips.Count == 1, "A relaunch must keep the new pilot.");
+            GD.Print("STATION SMOKE PASS: start over asked twice, was called off with Escape, then replaced the pilot and survived a relaunch");
 
             // A launcher bought at the store reaches the missile slot, fires with N and is still fitted after a relaunch (#159 R3-1).
             const string excelsior = "2011", tachyonLauncher = "1006";
