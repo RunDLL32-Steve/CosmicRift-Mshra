@@ -1781,7 +1781,7 @@ public partial class GameClient : Node2D
             GetTree().Quit(1);
             return;
         }
-        if (!new ClientSoundSmokeTest(this, _hud, _catalog).Run() || !ClientShotArtSmokeTest.Run(_catalog))
+        if (!new ClientSoundSmokeTest(this, _hud, _catalog).Run() || !ClientShotArtSmokeTest.Run(_catalog) || !ClientLevelArtSmokeTest.Run())
         {
             GetTree().Quit(1);
             return;

@@ -8,7 +8,7 @@ namespace RogueTrader.Client;
 /// (asteroids, space stations, walls, gas clouds, map border) and the mineral prize sprites named by Rogue_mp.itm.
 /// Originals are never read here; only the derived, git-ignored client/OriginalContent/level/ folder.
 /// Entity fields follow the Gibbed LVL format source; the top-left anchor, the animation unit (milliseconds per frame),
-/// the strength of smart translucency and the Value brightness scale are RECONSTRUCTED; see the staging script.
+/// the strength of smart translucency and the Hue, Saturation and Value scales are RECONSTRUCTED; see the staging script.
 /// </summary>
 public sealed class OriginalLevelArt
 {
@@ -28,11 +28,21 @@ public sealed class OriginalLevelArt
         public int AnimationTime { get; set; }
     }
 
+    /// <summary>An object's atlas in the colours one hue and saturation give it.</summary>
+    public sealed class Recolour
+    {
+        public int Object { get; set; }
+        public int Hue { get; set; }
+        public int Saturation { get; set; }
+        public string Png { get; set; } = "";
+    }
+
     private sealed class Document
     {
         public int SchemaVersion { get; set; }
         public string CanonicalCommit { get; set; } = "";
         public List<Sprite> Objects { get; set; } = [];
+        public List<Recolour> Recolours { get; set; } = [];
         public List<Sprite> Minerals { get; set; } = [];
         public int EntityStride { get; set; }
         public int[] Entities { get; set; } = [];
@@ -63,7 +73,8 @@ public sealed class OriginalLevelArt
 
         /// <summary>
         /// Colour the sprite is drawn with: its opacity, and its Value as a brightness change in percent (Rogue.lvl: 927 gas clouds
-        /// carry -10). The percent scale is RECONSTRUCTED. Hue, Saturation and light are kept but not applied; their scale is unknown.
+        /// carry -10). The percent scale is RECONSTRUCTED. Hue and Saturation choose the atlas instead; light and palette shift, 0 on
+        /// every sprite of Rogue.lvl, are kept but not applied.
         /// </summary>
         public Color Modulate
         {
@@ -82,7 +93,7 @@ public sealed class OriginalLevelArt
     private const string ResourceRoot = "res://OriginalContent/level/";
     /// <summary>Bucket size for culling; larger than the biggest sprite (288-pixel station) so a sprite is found from its neighbours.</summary>
     private const int Bucket = 512;
-    private const int SchemaVersion = 4;
+    private const int SchemaVersion = 5;
     private const int Stride = 19;
     /// <summary>Frame time for simulation-placed rocks: 250 ms, the time Rogue.lvl gives most of its rocks (8,839 of 13,790).</summary>
     private const int PracticeRockFrameMs = 250;
@@ -91,15 +102,18 @@ public sealed class OriginalLevelArt
     private readonly Dictionary<long, List<int>> _buckets = [];
     private readonly Dictionary<string, Sprite> _minerals;
     private readonly Texture2D?[] _objectTextures;
+    private readonly Dictionary<(int Object, int Hue, int Saturation), Texture2D> _recoloured = [];
+    private readonly Func<string, Texture2D?> _load;
     private readonly Dictionary<string, Texture2D> _mineralTextures = [];
     public IReadOnlyList<Sprite> Objects => _document.Objects;
     public Entity[] Entities { get; }
 
-    private OriginalLevelArt(Document document)
+    private OriginalLevelArt(Document document, Func<string, Texture2D?> load)
     {
+        _load = load;
         if (document.SchemaVersion != SchemaVersion || document.CanonicalCommit != CanonicalCommit || document.EntityStride != Stride ||
             document.Entities is not { Length: > 0 } || document.Entities.Length % Stride != 0 ||
-            document.Objects is not { Count: > 0 } || document.Minerals is null)
+            document.Objects is not { Count: > 0 } || document.Minerals is null || document.Recolours is null)
             throw new InvalidOperationException("Original level art schema or canonical commit mismatch; re-run stage_level_art.py.");
         foreach (var sprite in document.Objects.Concat(document.Minerals))
             if (sprite is null || sprite.Width <= 0 || sprite.Height <= 0 || sprite.RowCount <= 0 || sprite.ColumnCount <= 0 ||
@@ -136,20 +150,33 @@ public sealed class OriginalLevelArt
         if (!Godot.FileAccess.FileExists(path)) return null;
         try
         {
-            var document = JsonSerializer.Deserialize<Document>(Godot.FileAccess.GetFileAsString(path),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                ?? throw new InvalidOperationException("Invalid original level art JSON.");
-            // Every atlas is loaded here, so a partly staged or unimported folder falls back to the NEW look
-            // instead of failing inside _Draw.
-            var art = new OriginalLevelArt(document);
-            art.VerifyPackagedResources();
-            return art;
+            return Parse(Godot.FileAccess.GetFileAsString(path), relative => GD.Load(ResourceRoot + relative) as Texture2D);
         }
         catch (Exception exception) when (exception is InvalidOperationException or JsonException)
         {
             GD.PushWarning($"Original map art not used: {exception.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Reads level.json and loads every atlas it names, so a partly staged or unimported folder falls back to the NEW look
+    /// instead of failing inside _Draw.
+    /// </summary>
+    public static OriginalLevelArt Parse(string json, Func<string, Texture2D?> load)
+    {
+        var document = JsonSerializer.Deserialize<Document>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidOperationException("Invalid original level art JSON.");
+        var art = new OriginalLevelArt(document, load);
+        art.VerifyPackagedResources();
+        return art;
+    }
+
+    /// <summary>The atlas a placed sprite is drawn from: its object's own, or the one in the colours of its Hue and Saturation.</summary>
+    public Texture2D TextureOf(int index)
+    {
+        var e = Entities[index];
+        return e.Hue == 0 && e.Saturation == 0 ? _objectTextures[e.Object]! : _recoloured[(e.Object, e.Hue, e.Saturation)];
     }
 
     /// <summary>
@@ -184,7 +211,7 @@ public sealed class OriginalLevelArt
     {
         var e = Entities[index];
         var sprite = _document.Objects[e.Object];
-        var texture = _objectTextures[e.Object] ??= LoadTexture(sprite);
+        var texture = TextureOf(index);
         // Safe-zone markings carry a frame time of 0 and stay still.
         var frame = (e.Frame + FrameAt(sprite.FrameCount, e.AnimationTime, 0, elapsedMilliseconds)) % sprite.FrameCount;
         canvas.DrawTextureRectRegion(texture, new Rect2(e.X, e.Y, sprite.Width, sprite.Height), FrameRect(sprite, frame), e.Modulate);
@@ -241,8 +268,17 @@ public sealed class OriginalLevelArt
     public void VerifyPackagedResources()
     {
         for (var i = 0; i < _objectTextures.Length; i++) _objectTextures[i] ??= LoadTexture(_document.Objects[i]);
+        foreach (var recolour in _document.Recolours)
+        {
+            if (recolour is null || (uint)recolour.Object >= (uint)_document.Objects.Count)
+                throw new InvalidOperationException("A recoloured original sprite names an unknown object.");
+            _recoloured[(recolour.Object, recolour.Hue, recolour.Saturation)] = LoadTexture(_document.Objects[recolour.Object], recolour.Png);
+        }
+        foreach (var e in Entities)
+            if ((e.Hue != 0 || e.Saturation != 0) && !_recoloured.ContainsKey((e.Object, e.Hue, e.Saturation)))
+                throw new InvalidOperationException($"Object {e.Object} has no atlas for hue {e.Hue} and saturation {e.Saturation}; re-run stage_level_art.py.");
         foreach (var mineral in _document.Minerals) _mineralTextures.TryAdd(mineral.ItemId, LoadTexture(mineral));
-        GD.Print($"ORIGINAL_LEVEL_ART_PASS: {_objectTextures.Length} objects; {_document.Minerals.Count} mineral sprites; {Entities.Length} placed sprites.");
+        GD.Print($"ORIGINAL_LEVEL_ART_PASS: {_objectTextures.Length} objects; {_recoloured.Count} recoloured; {_document.Minerals.Count} mineral sprites; {Entities.Length} placed sprites.");
     }
 
     /// <summary>
@@ -264,13 +300,13 @@ public sealed class OriginalLevelArt
 
     private static long BucketKey(int x, int y) => ((long)x << 32) ^ (uint)y;
 
-    private static Texture2D LoadTexture(Sprite sprite)
+    private Texture2D LoadTexture(Sprite sprite, string? png = null)
     {
-        var relative = sprite.Png;
+        var relative = png ?? sprite.Png;
         if (string.IsNullOrWhiteSpace(relative) || relative.Contains('\\') || relative.Contains(':') || relative.StartsWith('/') ||
             relative.Split('/').Any(part => part is "" or "." or ".."))
             throw new InvalidOperationException($"Unsafe original resource path: {relative}");
-        var texture = GD.Load(ResourceRoot + relative) as Texture2D
+        var texture = _load(relative)
             ?? throw new InvalidOperationException($"Missing original texture: {relative}. Run stage_level_art.py and import.");
         if (texture.GetWidth() != (long)sprite.Width * sprite.ColumnCount || texture.GetHeight() != (long)sprite.Height * sprite.RowCount)
             throw new InvalidOperationException($"Original atlas dimensions changed: {relative}.");

@@ -19,7 +19,6 @@ Every file is checked against its pinned SHA-256 before and after reading. Outpu
 """
 from __future__ import annotations
 import argparse
-import colorsys
 import csv
 import json
 from pathlib import Path
@@ -27,7 +26,7 @@ import struct
 import sys
 from PIL import Image
 from decode_blo import parse_blo, decode_cfs, FormatError
-from stage_level_art import COMMIT, ROOT, child, pinned_blo_hashes, read_pinned, sha
+from stage_level_art import COMMIT, ROOT, child, pinned_blo_hashes, read_pinned, recolour, sha
 
 ITM_PATH, VEH_PATH = "ITM/Rogue_mp.itm", "VEH/Rogue.veh"
 SCHEMA_VERSION = 1
@@ -61,16 +60,6 @@ def ship_graphics(text: str) -> dict[str, dict]:
     return {row[2]: {key: g for key, field in (("death", 398), ("thrust", 406)) if (g := graphic(row, field))}
         | {"thrustX": int(row[367]), "thrustY": int(row[368]), "thrustDelay": int(row[380])}
         for row in rows(text) if len(row) > 413 and row[0] == "2"}
-
-
-def recolour(palette: list[int], hue: int, saturation: int, value: int) -> list[int]:
-    """The palette with its hue turned and its saturation and value changed, each in percent."""
-    result = []
-    for index in range(0, len(palette), 3):
-        h, s, v = colorsys.rgb_to_hsv(*(part / 255 for part in palette[index:index + 3]))
-        colour = colorsys.hsv_to_rgb((h + hue / 100) % 1, min(1, max(0, s * (1 + saturation / 100))), min(1, max(0, v * (1 + value / 100))))
-        result += [round(part * 255) for part in colour]
-    return result
 
 
 def stage(source: Path, manifest_path: Path, out: Path) -> dict:
