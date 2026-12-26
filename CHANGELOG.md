@@ -2,7 +2,7 @@
 
 ## Original colours on the map — December 26, 2026
 
--   RT-F074 slice: stations, walls, gas clouds and safe-zone markings are drawn in the colours the original map gives them. Cold Harbor is green, and the gas fields are yellow-green or red instead of all looking alike.
+-   RT-F074 slice: stations, walls, gas clouds and safe-zone markings are drawn in the colours the original map gives them. Cold Harbor is green, Northern Cross red and Yankee Station purple, and most gas clouds are yellow-green or red. Cassandra and the Marianas keep the colours they had.
 -   RECONSTRUCTED: the colour change, read as for the weapon sprites (hue as a turn of the colour circle in percent). `stage_level_art.py` writes the coloured sprites (schema 5), and `run-client.ps1` prepares the map art again when it is older.
 
 ## Original shots, trails and explosions — December 25, 2026

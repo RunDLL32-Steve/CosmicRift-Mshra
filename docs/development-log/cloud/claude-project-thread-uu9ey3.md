@@ -150,5 +150,6 @@ Scope: the sprites of a slice of RT-F024 and RT-F075. Rules, evidence classes an
 
 Scope: hue and saturation of the sprites `Rogue.lvl` places. Rules and evidence: [rt-f074.md](../../../scripts/original-assets/plan.d/rt-f074.md).
 
--   The map's hues are read like the weapons'. Each station then has one colour of its own, which supports the reading.
+-   The map's hues are read like the weapons'. Three of the five stations are tinted, each in one hue, which supports the reading; the gas clouds use two hues or none.
 -   Checked in rendered captures at three stations and two gas fields.
+-   Review round 1: the marker for loaded original map art is printed only when the staged files are loaded, not by the smoke test's generated sprites.

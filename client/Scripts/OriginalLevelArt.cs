@@ -150,7 +150,9 @@ public sealed class OriginalLevelArt
         if (!Godot.FileAccess.FileExists(path)) return null;
         try
         {
-            return Parse(Godot.FileAccess.GetFileAsString(path), relative => GD.Load(ResourceRoot + relative) as Texture2D);
+            var art = Parse(Godot.FileAccess.GetFileAsString(path), relative => GD.Load(ResourceRoot + relative) as Texture2D);
+            GD.Print($"ORIGINAL_LEVEL_ART_PASS: {art._objectTextures.Length} objects; {art._recoloured.Count} recoloured; {art._document.Minerals.Count} mineral sprites; {art.Entities.Length} placed sprites.");
+            return art;
         }
         catch (Exception exception) when (exception is InvalidOperationException or JsonException)
         {
@@ -278,7 +280,6 @@ public sealed class OriginalLevelArt
             if ((e.Hue != 0 || e.Saturation != 0) && !_recoloured.ContainsKey((e.Object, e.Hue, e.Saturation)))
                 throw new InvalidOperationException($"Object {e.Object} has no atlas for hue {e.Hue} and saturation {e.Saturation}; re-run stage_level_art.py.");
         foreach (var mineral in _document.Minerals) _mineralTextures.TryAdd(mineral.ItemId, LoadTexture(mineral));
-        GD.Print($"ORIGINAL_LEVEL_ART_PASS: {_objectTextures.Length} objects; {_recoloured.Count} recoloured; {_document.Minerals.Count} mineral sprites; {Entities.Length} placed sprites.");
     }
 
     /// <summary>
