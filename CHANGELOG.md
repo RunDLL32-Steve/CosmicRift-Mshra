@@ -6,6 +6,7 @@
 -   Your ship leaves its original engine trail while you thrust, from one or two engines as its record places them, and a destroyed ship shows its original death explosion.
 -   RECONSTRUCTED: the colour change (hue as a turn of the colour circle in percent) and the animation times. NEW: engine trails for your own ship only, and which row of a sprite with several plain rows is shown.
 -   The sprites are copied by `scripts/original-assets/stage_shot_art.py`, which `run-client.ps1` and `export-windows.ps1` call. Without them the plain shapes stay.
+-   `run-client.ps1` now also prepares the original ship sprites when they are missing. Before, a fresh checkout drew ships as plain arrows until they were prepared by hand.
 
 ## Original sounds — December 25, 2026
 

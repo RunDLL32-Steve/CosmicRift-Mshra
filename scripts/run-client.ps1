@@ -3,6 +3,13 @@ param([switch]$NoBuild)
 . (Join-Path $PSScriptRoot 'environment.ps1')
 Push-Location $repoRoot
 try {
+    if (-not (Test-Path -LiteralPath (Join-Path $repoRoot 'client/OriginalContent/runtime.json')) -and
+        (Test-Path -LiteralPath (Join-Path $repoRoot '.tools/references/cosmic-rift-assets/BLO/TerranShipsSmall.blo'))) {
+        # Original ship sprites; without them ships are drawn as plain NEW arrows.
+        & python (Join-Path $PSScriptRoot 'original-assets/decode_blo.py')
+        if ($LASTEXITCODE -eq 0) { & python (Join-Path $PSScriptRoot 'original-assets/stage_original_assets.py') }
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Original ship sprites were not staged; run scripts/sync-reference-assets.ps1, then try again.' }
+    }
     $levelArt = Join-Path $repoRoot 'client/OriginalContent/level/level.json'
     # Re-stage missing, unreadable or incompatible derived level art.
     $levelArtCurrent = $false
