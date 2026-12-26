@@ -221,6 +221,7 @@ public partial class GameClient : Node2D
                 $"Bought the {_stationDefinition.NameOf(hull)}. It waits in your hangar; fly it from the Hangar page.");
             _stationScreen.SwitchShipRequested += hull => SwitchShipInHangar(hull);
             _stationScreen.CloseRequested += () => SetStationVisible(false);
+            _stationScreen.NextSiteRequested += UseNextSite;
             AddChild(_stationScreen);
             _hud.SetOriginalContentAvailable(_originals is not null);
             _inspector = new OriginalContentInspector(_originals) { Visible = false };
@@ -1514,17 +1515,39 @@ public partial class GameClient : Node2D
             RefreshStructures();
             if (_session.DockedAt(PlayerX, PlayerY) is not { } site) return;
             SetSectorMapVisible(false);
-            _dockedSite = site;
             // Save the rounds fired on the way here, then refit: a gun that has run out gives way to the next best one.
             CommitPickups(force: true);
             ApplyUpgrades();
-            _stationScreen.SetMode(site.Service, site.Name, site.StationId);
-            _stationScreen.SetStatus($"Welcome to {site.Name}. {ServiceHint(site.Service)}");
+            UseSite(site);
         }
         _stationVisible = visible;
         _stationScreen.Visible = visible;
         SaveShip();
         _hud.Visible = !visible && !_inspectionVisible;
+        RefreshProfileViews(rebuildStation: true);
+    }
+
+    /// <summary>Shows the pages of one of the sites in range; the screen offers the next one when structures stand close together.</summary>
+    private void UseSite(ServiceSite site)
+    {
+        _dockedSite = site;
+        _stationScreen.SetMode(site.Service, site.Name, site.StationId);
+        _stationScreen.SetNextSite(NextSite()?.Name);
+        _stationScreen.SetStatus($"Welcome to {site.Name}. {ServiceHint(site.Service)}");
+    }
+
+    /// <summary>The site after the open one among those in range, or null when it is the only one.</summary>
+    private ServiceSite? NextSite()
+    {
+        var sites = _session?.SitesAt(PlayerX, PlayerY) ?? [];
+        var open = sites.TakeWhile(s => s.StationId != _dockedSite?.StationId).Count();
+        return sites.Count < 2 ? null : sites[(open + 1) % sites.Count];
+    }
+
+    private void UseNextSite()
+    {
+        if (!_stationVisible || NextSite() is not { } next) return;
+        UseSite(next);
         RefreshProfileViews(rebuildStation: true);
     }
 
@@ -1542,7 +1565,7 @@ public partial class GameClient : Node2D
     {
         if (_session is null) return;
         var held = _session.Profile?.Inventory.GetValueOrDefault(_stationDefinition.RefineRecipe(recipeId)?.InputItemId ?? "") ?? 0;
-        var refusal = _session.OrderRefine(recipeId, PlayerX, PlayerY);
+        var refusal = _session.OrderRefine(recipeId, PlayerX, PlayerY, DockedSite?.StationId);
         if (refusal != RejectionReason.None)
             _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
         else if (!_session.RefineOrderDue)
@@ -1557,7 +1580,7 @@ public partial class GameClient : Node2D
         if (_session is null) return;
         var trade = _stationDefinition.Trade(tradeId);
         var held = _session.Profile?.Inventory.GetValueOrDefault(trade?.InputItemId ?? "") ?? 0;
-        var refusal = _session.OrderTrade(tradeId, PlayerX, PlayerY);
+        var refusal = _session.OrderTrade(tradeId, PlayerX, PlayerY, DockedSite?.StationId);
         if (refusal != RejectionReason.None)
             _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
         else if (!_session.TradeOrderDue)
@@ -1570,7 +1593,7 @@ public partial class GameClient : Node2D
     private void OrderRepair(string repairId)
     {
         if (_session is null) return;
-        var refusal = _session.OrderRepair(repairId, PlayerX, PlayerY, _world.Player.Hull, _world.Player.Definition.Defense.MaximumHull);
+        var refusal = _session.OrderRepair(repairId, PlayerX, PlayerY, _world.Player.Hull, _world.Player.Definition.Defense.MaximumHull, DockedSite?.StationId);
         if (refusal != RejectionReason.None)
             _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
         else if (!_session.RepairOrderDue)
@@ -1618,7 +1641,7 @@ public partial class GameClient : Node2D
     private void OrderProduct(string productId)
     {
         if (_session is null) return;
-        var refusal = _session.OrderProduct(productId, PlayerX, PlayerY);
+        var refusal = _session.OrderProduct(productId, PlayerX, PlayerY, DockedSite?.StationId);
         if (refusal != RejectionReason.None)
             _stationScreen.SetStatus($"Refused: {Describe(refusal)}", error: true);
         else if (!_session.ProductOrderDue)
