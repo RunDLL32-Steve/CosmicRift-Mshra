@@ -144,3 +144,4 @@ Scope: the sprites of a slice of RT-F024 and RT-F075. Rules, evidence classes an
 
 -   A contact sheet settled the hue field: read as a percentage of the colour circle, a weapon's shot, trail and explosion agree with each other.
 -   Checked in rendered captures with four weapons firing at a target.
+-   Review round 1: a smoke step now checks sounds and trails in the running game. It fails when either `AfterTick` call or either `StopEngine` call is removed.

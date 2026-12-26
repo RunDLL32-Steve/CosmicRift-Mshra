@@ -20,10 +20,7 @@ public sealed class ClientSoundSmokeTest(Node parent, FlightHud hud, GameCatalog
         {
             var weapon = catalog.Weapon.Id;
             var hull = catalog.Ship.Id;
-            const string shot = """{"file":"a/shot.snd","maxSimultaneous":2}""", hum = """{"file":"a/hum.snd","maxSimultaneous":0}""";
-            var json = "{\"schemaVersion\":1,\"canonicalCommit\":\"" + OriginalSounds.CanonicalCommit + "\",\"files\":{\"a/shot.snd\":\"\",\"a/hum.snd\":\"\"},"
-                + "\"items\":{\"" + weapon + "\":{\"fire\":" + shot + "}},\"ships\":{\"" + hull + "\":{\"thrust\":" + hum + ",\"rotate\":" + hum + "}}}";
-            var sounds = OriginalSounds.Parse(json, _ => Tone(22050));
+            var sounds = Generated(weapon, hull);
             Require(sounds.LoopOf(sounds.ForShip(hull)!.Thrust!).LoopEnd == 22050, "A looped sound must repeat over its whole length.");
             player = new FlightSounds(sounds);
             parent.AddChild(player);
@@ -72,6 +69,15 @@ public sealed class ClientSoundSmokeTest(Node parent, FlightHud hud, GameCatalog
             }
             SoundVolume.Initialize();
         }
+    }
+
+    /// <summary>One tone for the weapon, at most twice at once, and one for the ship's engine.</summary>
+    internal static OriginalSounds Generated(string weapon, string hull)
+    {
+        const string shot = """{"file":"a/shot.snd","maxSimultaneous":2}""", hum = """{"file":"a/hum.snd","maxSimultaneous":0}""";
+        var json = "{\"schemaVersion\":1,\"canonicalCommit\":\"" + OriginalSounds.CanonicalCommit + "\",\"files\":{\"a/shot.snd\":\"\",\"a/hum.snd\":\"\"},"
+            + "\"items\":{\"" + weapon + "\":{\"fire\":" + shot + "}},\"ships\":{\"" + hull + "\":{\"thrust\":" + hum + ",\"rotate\":" + hum + "}}}";
+        return OriginalSounds.Parse(json, _ => Tone(22050));
     }
 
     /// <summary>One second of a quiet 8-bit tone at <paramref name="rate"/> samples a second.</summary>
