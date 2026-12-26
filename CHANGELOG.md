@@ -1,5 +1,21 @@
 # Changelog
 
+## Original shots, trails and explosions — December 25, 2026
+
+-   RT-F024 and RT-F075 slice: weapons, mines, meteors and satellite shots are drawn with the sprites their item records name, in each weapon's own colours. Beams are drawn as the original beam trail, missiles point where they fly, and every shot and mine explodes with its original explosion.
+-   Your ship leaves its original engine trail while you thrust, from one or two engines as its record places them, and a destroyed ship shows its original death explosion.
+-   RECONSTRUCTED: the colour change (hue as a turn of the colour circle in percent) and the animation times. NEW: engine trails for your own ship only, and which row of a sprite with several plain rows is shown.
+-   The sprites are copied by `scripts/original-assets/stage_shot_art.py`, which `run-client.ps1` and `export-windows.ps1` call. Without them the plain shapes stay.
+-   `run-client.ps1` now also prepares the original ship sprites when they are missing. Before, a fresh checkout drew ships as plain arrows until they were prepared by hand.
+
+## Original sounds — December 25, 2026
+
+-   RT-F024, RT-F066 and RT-F069 slice: the game plays the original sounds. Every weapon, mine, meteor and defense satellite uses the firing and explosion sound its item record names, and a sound plays at most as many times at once as the record allows.
+-   Your ship's engine sounds while you thrust and while you turn, and ships explode with their original sound. The docks play the docking announcement when you fly in, and two places near Cassandra have their ambient sound.
+-   The pause menu has a volume slider. At 0 the sound is off. It is saved on this computer in `user://sound.cfg`.
+-   NEW: how sounds fade with distance and pan, the looping engine and the 48-sound ceiling. How the original mixed them is unknown.
+-   The sounds are copied from the original archives by `scripts/original-assets/stage_sounds.py`, which `run-client.ps1` and `export-windows.ps1` call. Without them the game is silent. `scripts/sync-reference-assets.ps1` already fetches the archives.
+
 ## Two defensive weapons with a slot of their own — December 25, 2026
 
 -   RT-F234 and RT-F245: home stores sell the Wake Caster (2,000 credits, every ship) and the Bio Orbitor (5,000, the four Skithzar ships). They use energy only, and V fires them (NEW key, rebindable).

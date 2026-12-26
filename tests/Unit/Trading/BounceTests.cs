@@ -189,6 +189,7 @@ public sealed class BounceTests
         for (var bounce = 1; bounce <= 3; bounce++)
         {
             var before = UntilBounce(world, shot);
+            Assert.Equal(new ShotEvent(ShotEventKind.Bounced, "ball", shot.Position), Assert.Single(world.ShotEvents));
             TestWorld.Near(before * new Vector2(-1, 1) * (share ?? 1), shot.Velocity, 0.001f);
             Assert.Equal(210 * MathF.Pow(share ?? 1, bounce), shot.Velocity.Length(), 0.01f);
         }

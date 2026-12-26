@@ -17,6 +17,7 @@ public partial class GameClient : Node2D
     private OriginalContentInspector _inspector = null!;
     private OriginalSpriteLibrary? _originals;
     private OriginalLevelArt? _levelArt;
+    private FlightSounds? _sounds;
     private bool _inspectionVisible;
     private bool _verifyOriginals;
     private long _inspectionStartTick;
@@ -111,6 +112,7 @@ public partial class GameClient : Node2D
         try
         {
             FlightInput.Initialize();
+            SoundVolume.Initialize();
             _roster = ShipRoster.FromJson(ReadDefinition("ships/roster.json"));
             var practiceJson = ReadDefinition("sectors/first_contact.json");
             var sectorJson = ReadDefinition("sectors/rogue.json");
@@ -172,6 +174,7 @@ public partial class GameClient : Node2D
             _levelArt = OriginalLevelArt.LoadIfAvailable();
             _view.LevelArt = _levelArt;
             if (_levelArt is not null) GD.Print($"ORIGINAL_LEVEL_ART: {_levelArt.Entities.Length} placed sprites, {_levelArt.Objects.Count} objects.");
+            if (OriginalShotArt.LoadIfAvailable() is { } shotArt) _view.Shots = new ShotEffects(shotArt);
             _view.Station = (new System.Numerics.Vector2(_stationDefinition.X, _stationDefinition.Y), _stationDefinition.DockRadius, _stationDefinition.Name);
             if (_stationDefinition.Refinery is { } refinery)
                 _view.Refinery = (new System.Numerics.Vector2(refinery.X, refinery.Y), refinery.DockRadius, refinery.Name);
@@ -180,6 +183,7 @@ public partial class GameClient : Node2D
             _view.Spawn = new System.Numerics.Vector2(_catalog.Sector.PlayerSpawn.X, _catalog.Sector.PlayerSpawn.Y);
             AddChild(_view);
             _view.SetWorld(_world);
+            if (OriginalSounds.LoadIfAvailable() is { } sounds) AddChild(_sounds = new FlightSounds(sounds));
             _camera = new Camera2D { Enabled = true };
             AddChild(_camera);
             _hud = new FlightHud();
@@ -312,6 +316,8 @@ public partial class GameClient : Node2D
             if (_inspectionVisible || _stationVisible || _shipPickerVisible)
             {
                 _view.InputState = default;
+                _sounds?.StopEngine();
+                _view.Shots?.WhileStill();
                 // An open station screen is activity: the dock clock stays at zero while the pilot shops (Steve, Nov 17 2026).
                 if (_stationVisible) _world.RegisterPlayerActivity();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while docked, inspecting or choosing a ship
@@ -333,6 +339,8 @@ public partial class GameClient : Node2D
             {
                 var input = FlightInput.Capture();
                 _world.Tick(input);
+                _sounds?.AfterTick(_world, input);
+                _view.Shots?.AfterTick(_world, input);
                 RefreshStructures();
                 _view.InputState = input;
                 AnnounceMeteorShowers();
@@ -347,6 +355,8 @@ public partial class GameClient : Node2D
             else
             {
                 _view.InputState = default;
+                _sounds?.StopEngine();
+                _view.Shots?.WhileStill();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while paused
                 ObserveDockTime();
             }
@@ -1771,6 +1781,16 @@ public partial class GameClient : Node2D
             GetTree().Quit(1);
             return;
         }
+        if (!new ClientSoundSmokeTest(this, _hud, _catalog).Run() || !ClientShotArtSmokeTest.Run(_catalog))
+        {
+            GetTree().Quit(1);
+            return;
+        }
+        if (!await new ClientEffectsSmokeTest(this, () => _world, ResetSector, NextPhysicsFrame).RunAsync())
+        {
+            GetTree().Quit(1);
+            return;
+        }
         var stationTest = new ClientStationSmokeTest(this, _hud, () => _world, ResetSector, NextPhysicsFrame);
         if (!await stationTest.RunAsync())
         {
@@ -1782,6 +1802,16 @@ public partial class GameClient : Node2D
         _world = _smokeTest.World;
         _view.SetWorld(_world);
     }
+
+    /// <summary>For the smoke test: gives the running game these sounds and pictures, and returns the ones it had.</summary>
+    internal (FlightSounds? Sounds, ShotEffects? Shots) SwapEffects(FlightSounds? sounds, ShotEffects? shots)
+    {
+        var before = (_sounds, _view.Shots);
+        _sounds?.StopEngine();
+        (_sounds, _view.Shots) = (sounds, shots);
+        return before;
+    }
+
     private async Task NextPhysicsFrame()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
