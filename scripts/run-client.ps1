@@ -16,7 +16,7 @@ try {
     if (Test-Path -LiteralPath $levelArt -PathType Leaf) {
         try {
             $staged = Get-Content -LiteralPath $levelArt -Raw | ConvertFrom-Json
-            $levelArtCurrent = $staged.schemaVersion -eq 4 -and $staged.entityStride -eq 19 -and
+            $levelArtCurrent = $staged.schemaVersion -eq 5 -and $staged.entityStride -eq 19 -and
                 $staged.canonicalCommit -ceq 'eb1514eaae7f9b9425307d9cc043c74ecdd15e35'
         } catch { $levelArtCurrent = $false }
     }
