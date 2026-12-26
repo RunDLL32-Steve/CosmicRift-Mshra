@@ -12,16 +12,7 @@ public static class ClientShotArtSmokeTest
     {
         try
         {
-            var picture = new { png = "a/b.png", animationTime = 50 };
-            var json = JsonSerializer.Serialize(new
-            {
-                schemaVersion = 1,
-                canonicalCommit = OriginalSounds.CanonicalCommit,
-                sprites = new Dictionary<string, object> { ["a/b.png"] = new { width = 4, height = 4, rowCount = 1, columnCount = 4, directional = false, animationTime = 100 } },
-                items = new Dictionary<string, object> { [catalog.Weapon.Id] = new { trail = picture, explosion = picture, trailDelay = 5 } },
-                ships = new Dictionary<string, object> { [catalog.Ship.Id] = new { death = picture, thrust = picture, thrustX = 6, thrustY = 10, thrustDelay = 10 } },
-            });
-            var art = OriginalShotArt.Parse(json, _ => ImageTexture.CreateFromImage(Image.CreateEmpty(16, 4, false, Image.Format.Rgba8)));
+            var art = Generated(catalog.Weapon.Id, catalog.Ship.Id);
             Require(art.ForItem(catalog.Weapon.Id)!.Trail!.DurationMilliseconds == 200, "The record's own frame time must win over the sprite's.");
 
             // Engines: two of them leave a puff each every 100 ms, and a puff lasts 200 ms.
@@ -49,6 +40,21 @@ public static class ClientShotArtSmokeTest
             GD.PushError($"SHOT_ART_SMOKE_FAILED: {exception.Message}");
             return false;
         }
+    }
+
+    /// <summary>One blank sprite of four frames for the weapon's trail and explosion and the ship's engine and death.</summary>
+    internal static OriginalShotArt Generated(string weapon, string hull)
+    {
+        var picture = new { png = "a/b.png", animationTime = 50 };
+        var json = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            canonicalCommit = OriginalSounds.CanonicalCommit,
+            sprites = new Dictionary<string, object> { ["a/b.png"] = new { width = 4, height = 4, rowCount = 1, columnCount = 4, directional = false, animationTime = 100 } },
+            items = new Dictionary<string, object> { [weapon] = new { trail = picture, explosion = picture, trailDelay = 5 } },
+            ships = new Dictionary<string, object> { [hull] = new { death = picture, thrust = picture, thrustX = 6, thrustY = 10, thrustDelay = 10 } },
+        });
+        return OriginalShotArt.Parse(json, _ => ImageTexture.CreateFromImage(Image.CreateEmpty(16, 4, false, Image.Format.Rgba8)));
     }
 
     private static void Step(WorldSimulation world, ShotEffects effects, ShipInput input)

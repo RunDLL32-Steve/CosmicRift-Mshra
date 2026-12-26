@@ -11,8 +11,9 @@ offset, hue, saturation, value, animation time.
 The field names are the InfantryOnline emulator's (bb97579: ItmInfo.Projectile.cs, ItmInfo.Graphics.cs, VehInfo.Car.cs); they
 are RECONSTRUCTED, the values ORIGINAL. RECONSTRUCTED too: hue is a turn of the colour circle in percent, saturation and value
 are changes in percent (as for the gas clouds of the level art), animation time is milliseconds per frame and 0 takes the
-sprite's own, and the two puff times are hundredths of a second like the other item times. With that reading the Bio weapons
-come out green in shot, trail and explosion alike. Light permutation and palette offset are staged but not applied.
+sprite's own, and the two puff times are hundredths of a second like the other item times. With that reading the Bio Cannon,
+Bio Orbitor and Bio Mine come out green throughout; the other Bio weapons come out cyan, blue, teal or red, so the reading
+still needs the native comparison. Light permutation and palette offset are staged but not applied.
 
 Every file is checked against its pinned SHA-256 before and after reading. Output goes to client/OriginalContent/shots/
 (git-ignored): one PNG atlas per sprite and colour, and shots.json.

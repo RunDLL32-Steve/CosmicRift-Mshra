@@ -1786,6 +1786,11 @@ public partial class GameClient : Node2D
             GetTree().Quit(1);
             return;
         }
+        if (!await new ClientEffectsSmokeTest(this, () => _world, ResetSector, NextPhysicsFrame).RunAsync())
+        {
+            GetTree().Quit(1);
+            return;
+        }
         var stationTest = new ClientStationSmokeTest(this, _hud, () => _world, ResetSector, NextPhysicsFrame);
         if (!await stationTest.RunAsync())
         {
@@ -1797,6 +1802,16 @@ public partial class GameClient : Node2D
         _world = _smokeTest.World;
         _view.SetWorld(_world);
     }
+
+    /// <summary>For the smoke test: gives the running game these sounds and pictures, and returns the ones it had.</summary>
+    internal (FlightSounds? Sounds, ShotEffects? Shots) SwapEffects(FlightSounds? sounds, ShotEffects? shots)
+    {
+        var before = (_sounds, _view.Shots);
+        _sounds?.StopEngine();
+        (_sounds, _view.Shots) = (sounds, shots);
+        return before;
+    }
+
     private async Task NextPhysicsFrame()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
