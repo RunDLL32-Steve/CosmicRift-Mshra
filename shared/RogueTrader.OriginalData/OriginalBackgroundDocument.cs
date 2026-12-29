@@ -4,8 +4,9 @@ namespace RogueTrader.OriginalData;
 
 /// <summary>
 /// The derived <c>background.json</c> written by <c>scripts/original-assets/stage_background_art.py</c> for the five
-/// type-9 (Parallax) rows of Rogue.lio (RT-F066). Pure JSON validation only: no Godot types and no original bytes are
-/// read here, so the staged document can be unit-tested without running the Python staging script. <c>F10</c> and the
+/// type-9 (Parallax) rows of Rogue.lio (RT-F066). Pure JSON validation and draw geometry only: no Godot types and
+/// no original bytes are read here, so the staged document and the first-frame draw decisions can be unit-tested
+/// without running the Python staging script. <c>F10</c> and the
 /// raw <c>F19</c> values are kept verbatim; their meaning is not claimed. Throws <see cref="InvalidOperationException"/>
 /// (or <see cref="JsonException"/> for malformed JSON) when the document is not the staged schema/commit, so the
 /// client falls back to drawing no background objects.
@@ -35,6 +36,12 @@ public sealed class OriginalBackgroundDocument
 
         /// <summary>Atlas pixel size implied by the cell size and grid: width x ColumnCount by height x RowCount.</summary>
         public (long Width, long Height) AtlasSize => ((long)Width * ColumnCount, (long)Height * RowCount);
+
+        /// <summary>Draw destination in map pixels: the raw LIO x/y and the staged cell size, with no scaling.</summary>
+        public (int X, int Y, int Width, int Height) Destination => (X, Y, Width, Height);
+
+        /// <summary>Atlas source for the still first frame: the cell at the atlas origin.</summary>
+        public (int X, int Y, int Width, int Height) FirstFrameSource => (0, 0, Width, Height);
     }
 
     public const int SchemaVersion = 1;
@@ -80,6 +87,25 @@ public sealed class OriginalBackgroundDocument
     {
         var (width, height) = sprite.AtlasSize;
         return textureWidth == width && textureHeight == height;
+    }
+
+    /// <summary>
+    /// Indices, in document (LIO row) order, of the objects whose destination cell overlaps the view with
+    /// positive area; a view that only touches an edge does not count. Pure geometry so the client's
+    /// visibility and first-frame draw decisions can be unit-tested without Godot.
+    /// </summary>
+    public static List<int> VisibleIndices(IReadOnlyList<BackgroundObject> objects, double viewX, double viewY,
+        double viewWidth, double viewHeight)
+    {
+        var result = new List<int>();
+        for (var i = 0; i < objects.Count; i++)
+        {
+            var sprite = objects[i];
+            if (sprite.X < viewX + viewWidth && (long)sprite.X + sprite.Width > viewX &&
+                sprite.Y < viewY + viewHeight && (long)sprite.Y + sprite.Height > viewY)
+                result.Add(i);
+        }
+        return result;
     }
 
     private sealed class RawDocument

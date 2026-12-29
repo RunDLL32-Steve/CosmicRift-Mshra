@@ -56,23 +56,17 @@ public sealed class OriginalBackgroundArt
     }
 
     /// <summary>Indices of the objects whose cell can overlap <paramref name="view"/>, in LIO row order.</summary>
-    public List<int> Visible(Rect2 view)
-    {
-        var result = new List<int>();
-        for (var i = 0; i < Objects.Count; i++)
-        {
-            var sprite = Objects[i];
-            if (view.Intersects(new Rect2(sprite.X, sprite.Y, sprite.Width, sprite.Height))) result.Add(i);
-        }
-        return result;
-    }
+    public List<int> Visible(Rect2 view) =>
+        OriginalBackgroundDocument.VisibleIndices(Objects, view.Position.X, view.Position.Y, view.Size.X, view.Size.Y);
 
     /// <summary>Draws one background object on its first frame at its raw LIO position.</summary>
     public void Draw(CanvasItem canvas, int index)
     {
         var sprite = Objects[index];
-        canvas.DrawTextureRectRegion(_textures[index], new Rect2(sprite.X, sprite.Y, sprite.Width, sprite.Height),
-            new Rect2(0, 0, sprite.Width, sprite.Height));
+        var (destX, destY, destWidth, destHeight) = sprite.Destination;
+        var (sourceX, sourceY, sourceWidth, sourceHeight) = sprite.FirstFrameSource;
+        canvas.DrawTextureRectRegion(_textures[index], new Rect2(destX, destY, destWidth, destHeight),
+            new Rect2(sourceX, sourceY, sourceWidth, sourceHeight));
     }
 
     private static Texture2D LoadTexture(OriginalBackgroundDocument.BackgroundObject sprite, Func<string, Texture2D?> load)

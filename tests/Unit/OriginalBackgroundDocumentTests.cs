@@ -119,4 +119,38 @@ public sealed class OriginalBackgroundDocumentTests
     [InlineData(null, false)]
     public void IsSafeRelativePath(string? path, bool expected) =>
         Assert.Equal(expected, OriginalBackgroundDocument.IsSafeRelativePath(path));
+
+    [Fact]
+    public void DrawRectsUseRawPositionAndFirstAtlasCell()
+    {
+        var document = OriginalBackgroundDocument.Parse(DocumentJson([ObjectJson(Pinned[0], width: 32, height: 24)]));
+
+        Assert.Equal((7824, 5504, 32, 24), document.Objects[0].Destination);
+        Assert.Equal((0, 0, 32, 24), document.Objects[0].FirstFrameSource);
+    }
+
+    [Fact]
+    public void VisibleIndicesReturnsOverlappingObjectsInRowOrder()
+    {
+        var document = OriginalBackgroundDocument.Parse(FiveObjectDocument());
+
+        // All five default cells (32x24) at their pinned positions.
+        Assert.Equal([0, 1, 2, 3, 4], OriginalBackgroundDocument.VisibleIndices(document.Objects, 7000, 5000, 20000, 7000));
+        // Only Jupiter's cell.
+        Assert.Equal([0], OriginalBackgroundDocument.VisibleIndices(document.Objects, 7824, 5504, 32, 24));
+        // One pixel of overlap with Jupiter counts; an empty view counts nothing.
+        Assert.Equal([0], OriginalBackgroundDocument.VisibleIndices(document.Objects, 7855, 5504, 10, 24));
+        Assert.Empty(OriginalBackgroundDocument.VisibleIndices(document.Objects, 0, 0, 0, 0));
+    }
+
+    [Fact]
+    public void VisibleIndicesExcludesViewsTouchingOnlyAnEdge()
+    {
+        var document = OriginalBackgroundDocument.Parse(DocumentJson([ObjectJson(Pinned[0], width: 32, height: 24)]));
+
+        // Jupiter spans x 7824..7856, y 5504..5528; touching either edge is not overlap.
+        Assert.Empty(OriginalBackgroundDocument.VisibleIndices(document.Objects, 7856, 5504, 10, 24));
+        Assert.Empty(OriginalBackgroundDocument.VisibleIndices(document.Objects, 7824, 5528, 32, 10));
+        Assert.Empty(OriginalBackgroundDocument.VisibleIndices(document.Objects, 7792, 5504, 32, 24));
+    }
 }
