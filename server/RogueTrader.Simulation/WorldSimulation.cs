@@ -11,12 +11,15 @@ public sealed partial class WorldSimulation
     /// <summary>Ship id of the local player.</summary>
     public const string PlayerShipId = "player";
     private readonly List<ProjectileState> _projectiles = [];
+    private readonly List<ShipState> _joinedShips = [];
     private readonly List<CollectibleState> _collectibles;
     private readonly List<TargetKill> _kills = [];
     private long _nextProjectileId;
 
     public GameCatalog Catalog { get; }
     public ShipState Player { get; }
+    /// <summary>Ships joined through <see cref="AddJoinedShip"/> (multi-ship sessions), in join order. Separate from <see cref="Player"/>.</summary>
+    public IReadOnlyList<ShipState> JoinedShips => _joinedShips.AsReadOnly();
     public IReadOnlyList<ShipState> Targets { get; }
     public IReadOnlyList<AsteroidState> Asteroids { get; }
     public IReadOnlyList<ProjectileState> Projectiles { get; }
@@ -129,6 +132,36 @@ public sealed partial class WorldSimulation
             TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
         }
         if (_npcShips.Count > 0) StepNpcShips();
+        MoveProjectiles();
+        StepMines();
+        if (_ammoUsed.Count > 0 && TickNumber >= _ammoRecordTick) RecordAmmoUse();
+    }
+
+    /// <summary>Creates a joined ship at rest at full hull/shield/energy using the catalog ship and weapon (NEW/provisional, M3-04).</summary>
+    public ShipState AddJoinedShip(string id, Vector2 position, float heading)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        var ship = new ShipState(id, Catalog.Ship, Catalog.Weapon, position, heading);
+        _joinedShips.Add(ship);
+        return ship;
+    }
+
+    /// <summary>Advances one tick for joined ships only (inputs aligned with <see cref="JoinedShips"/>); shared projectile stepping included. Does not move <see cref="Player"/>.</summary>
+    public void TickJoined(IReadOnlyList<ShipInput> inputs)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (inputs.Count != _joinedShips.Count) throw new ArgumentException("One input per joined ship, in join order.", nameof(inputs));
+        TickNumber++;
+        _shotEvents.Clear();
+        for (var i = 0; i < _joinedShips.Count; i++)
+        {
+            var ship = _joinedShips[i];
+            if (ship.IsDestroyed) continue;
+            var (_, _, engagedHyper) = ShipMotion.Step(ship, Asteroids, Map, inputs[i]);
+            ShipMotion.Recharge(ship, Map, engagedHyper, stopped: TickNumber < ship.RechargeOffUntil);
+            if (inputs[i].Fire && TryFire(ship, ship.Weapon, ship.NextFireTick, ship.GunClip, consumePlayerAmmo: false) is { } next)
+                ship.NextFireTick = next;
+        }
         MoveProjectiles();
         StepMines();
         if (_ammoUsed.Count > 0 && TickNumber >= _ammoRecordTick) RecordAmmoUse();
