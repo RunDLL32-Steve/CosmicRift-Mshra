@@ -17,9 +17,9 @@ public sealed record StationGood(string Id, string Name, long UnitWeight, long? 
     public bool Droppable { get; init; }
     /// <summary>ITM f[13] raw: a negative value caps the held quantity at its absolute value, 0 is unlimited (RT-F049).</summary>
     public int MaxAllowed { get; init; }
-    /// <summary>Raw ITM f[8] exactly as parsed, before the effective <see cref="Buy"/> null mapping (RT-F013–RT-F018).</summary>
+    /// <summary>Raw ITM f[8] exactly as parsed, before the effective <see cref="Buy"/> null mapping (RT-F013–RT-F019).</summary>
     public long RawBuy { get; init; }
-    /// <summary>Raw ITM f[15] exactly as parsed, before the effective <see cref="Sell"/> null mapping; -1 is preserved, not interpreted (RT-F013–RT-F018).</summary>
+    /// <summary>Raw ITM f[15] exactly as parsed, before the effective <see cref="Sell"/> null mapping; -1 is preserved, not interpreted (RT-F013–RT-F019).</summary>
     public long RawSell { get; init; }
 }
 
