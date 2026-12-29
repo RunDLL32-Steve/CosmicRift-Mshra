@@ -112,7 +112,48 @@ public sealed class OriginalChunkTests
         Assert.Equal(16, blast.HullRadius);
         Assert.Equal(3.0f, blast.HullOuter);
         Assert.Equal(56, blast.DrainRadius);
+        // DrainOuter derives from raw f[173], which is 0 in both pinned rows (see AssertDamageRaws).
         Assert.Equal(0.0f, blast.DrainOuter);
         Assert.True(blast.HurtsOwner);
+    }
+
+    // Incorporated from the blind test for PR 188 (valid checks only; its DrainOuter 250.0
+    // expectation duplicated the card's error against raw f[173]=0 and was not incorporated).
+    [RequiresOriginalAssetsFact]
+    public void ChunkBListedFieldsEqualChunkAExceptIdentityAndSpeeds()
+    {
+        var a = Chunk(1002);
+        var b = Chunk(1003);
+        Assert.Equal(a.Fields.Count, b.Fields.Count);
+        foreach (var i in new[] { 0, 1, 4, 5, 6, 7, 8, 15, 54, 104, 108, 110, 115, 116, 131, 142, 151, 152, 153, 171, 172 })
+            Assert.Equal(a.Fields[i].Value, b.Fields[i].Value);
+        Assert.Equal("1002", a.Fields[2].Value);
+        Assert.Equal("1003", b.Fields[2].Value);
+        Assert.Equal("ChunkA", a.Fields[3].Value);
+        Assert.Equal("ChunkB", b.Fields[3].Value);
+        Assert.Equal("1250", a.Fields[94].Value);
+        Assert.Equal("1500", b.Fields[94].Value);
+        Assert.Equal("900", a.Fields[101].Value);
+        Assert.Equal("1200", b.Fields[101].Value);
+    }
+
+    [RequiresOriginalAssetsTheory]
+    [InlineData(1002)]
+    [InlineData(1003)]
+    public void BlastFalseHasNoBlast(int id) =>
+        Assert.Null(OriginalWeaponBuilder.Weapon(Chunk(id).Item, blast: false).Blast);
+
+    [RequiresOriginalAssetsFact]
+    public void UnknownIdThrows() =>
+        Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
+
+    [Fact]
+    public void ProjectileViewRejectsNonProjectileLayout()
+    {
+        var fields = Enumerable.Repeat("0", 31).ToArray();
+        fields[0] = "6"; fields[1] = "v57"; fields[2] = "1"; fields[3] = "\"n\""; fields[4] = "\"c\"";
+        var catalog = OriginalItemCatalog.FromRecords(RawRecordReader.Parse(string.Join(",", fields), "t.itm"));
+        Assert.Throws<OriginalItemException>(() => OriginalProjectile.Of(catalog.Items[0]));
+        Assert.False(OriginalProjectile.TryOf(catalog.Items[0], out _));
     }
 }
