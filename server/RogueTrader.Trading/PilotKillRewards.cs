@@ -7,7 +7,7 @@ namespace RogueTrader.Trading;
 /// <summary>A pilot on the killer's team who could share a kill (RT-F051).</summary>
 public sealed record KillWitness(string PilotId, Vector2 Position);
 
-/// <summary>One pilot's reward from a kill: credits, points and experience (computed, no experience stat exists yet) and bounty gained.</summary>
+/// <summary>One pilot's reward from a kill: credits, experience, points and bounty gained.</summary>
 public sealed record PilotKillPayout(string PilotId, int Cash, int Experience, int Points, int Bounty);
 
 /// <summary>The full outcome of one pilot-versus-pilot kill: the killer's payout and every teammate's assist share.</summary>

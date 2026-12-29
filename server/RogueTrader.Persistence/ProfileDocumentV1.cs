@@ -19,6 +19,10 @@ internal sealed class ProfileDocumentV1
     public ShipConditionDto? Ship { get; set; }
     /// <summary>Schema 5. Absent in older payloads (no bounty).</summary>
     public long Bounty { get; set; }
+    /// <summary>Schema 10 (RT-F051). Absent in older payloads (no accumulated points or experience).</summary>
+    public long Points { get; set; }
+    /// <summary>Schema 10 (RT-F051). Absent in older payloads (no accumulated points or experience).</summary>
+    public long Experience { get; set; }
     /// <summary>Schema 5. Absent in older payloads (neutral standing).</summary>
     public Dictionary<string, long>? Reputation { get; set; }
     /// <summary>Schema 9. Absent in older payloads (the balanced militia rule).</summary>
@@ -115,6 +119,8 @@ internal sealed class ProfileDocumentV1
         NextLedgerSequence = p.NextLedgerSequence,
         Ship = ToDto(p.Ship),
         Bounty = p.Bounty,
+        Points = p.Points,
+        Experience = p.Experience,
         ChosenTeam = p.ChosenTeam,
         Reputation = p.Reputation.Count > 0 ? new Dictionary<string, long>(p.Reputation, StringComparer.Ordinal) : null,
         OwnedShips = p.OwnedShips.ToDictionary(o => o.Key, o => ToDto(o.Value), StringComparer.Ordinal),
@@ -181,6 +187,8 @@ internal sealed class ProfileDocumentV1
             NextLedgerSequence = NextLedgerSequence,
             Ship = Ship is { } s ? FromDto(s) : null,
             Bounty = Bounty,
+            Points = Points,
+            Experience = Experience,
             ChosenTeam = ChosenTeam,
             Reputation = ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, Reputation ?? []),
             OwnedShips = owned.ToImmutable(),

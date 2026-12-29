@@ -355,7 +355,7 @@ public sealed class FreeTradersTests
         var profile = PlayerProfile.CreateNew(Pilot, 0, "starter_interceptor") with { ChosenTeam = Free };
         var decoded = ProfileSerializer.Decode(ProfileSerializer.Serialize(profile), []);
         Assert.Equal(Free, decoded.Profile!.ChosenTeam);
-        Assert.Equal(9, PlayerProfile.CurrentSchemaVersion);
+        Assert.Equal(10, PlayerProfile.CurrentSchemaVersion);
         // A schema 8 payload (the 60-second dock rule, no chosenTeam) or an older one migrates by advancing the version and reads as the balanced rule.
         var older = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Encoding.UTF8.GetString(ProfileSerializer.Serialize(profile with { ChosenTeam = null })))!.AsObject();
         var payload = System.Text.Json.Nodes.JsonNode.Parse(older["payload"]!.GetValue<string>())!.AsObject();
@@ -367,7 +367,7 @@ public sealed class FreeTradersTests
         {
             older["schemaVersion"] = version;
             var migrated = ProfileSerializer.Decode(System.Text.Encoding.UTF8.GetBytes(older.ToJsonString()), ProfileSchemaMigrations.BuiltIn);
-            Assert.Equal(9, migrated.Profile!.SchemaVersion);
+            Assert.Equal(10, migrated.Profile!.SchemaVersion);
             Assert.Null(migrated.Profile.ChosenTeam);
         }
     }
