@@ -55,9 +55,11 @@ public sealed partial class WorldSimulation
         IEnumerable<KeyValuePair<string, int>>? initialCargo = null, MiningCatalog? mining = null, MineralFieldCatalog? minerals = null,
         SectorMap? map = null, MeteorShowerCatalog? meteors = null,
         DefenseSatelliteCatalog? satellites = null, IReadOnlyList<MineDefinition>? playerMines = null,
-        IReadOnlyList<MineDefinition>? mineKinds = null, IReadOnlyList<PlayerStructureDefinition>? structures = null)
+        IReadOnlyList<MineDefinition>? mineKinds = null, IReadOnlyList<PlayerStructureDefinition>? structures = null,
+        IReadOnlyList<NpcShipSlot>? npcShips = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
+        SetNpcShips(npcShips, catalog.Sector);
         Catalog = catalog;
         Map = map;
         cargo ??= new CargoCatalog(0, []);
@@ -126,6 +128,7 @@ public sealed partial class WorldSimulation
             // Laying a mine is an item use, which the emulator counts as activity like a shot.
             TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
         }
+        if (_npcShips.Count > 0) StepNpcShips();
         MoveProjectiles();
         StepMines();
         if (_ammoUsed.Count > 0 && TickNumber >= _ammoRecordTick) RecordAmmoUse();

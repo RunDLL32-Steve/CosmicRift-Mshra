@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace RogueTrader.AI;
+namespace RogueTrader.Simulation;
 
 /// <summary>Read-only snapshot of one ship as an AI controller may observe it. Contains no mutable simulation state.</summary>
 public readonly record struct AiShipView(

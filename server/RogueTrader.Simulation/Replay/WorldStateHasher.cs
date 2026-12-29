@@ -92,6 +92,9 @@ public static class WorldStateHasher
             }
             hash = Add(hash, world.Pickups.Count);
         }
+        // NPC ships are named and hashed only when a world has them, so digests of worlds without them are unchanged.
+        foreach (var slot in world.NpcShips)
+            hash = AddShip(Add(Add(hash, "npc"), slot.Team), slot.Ship);
         foreach (var (item, quantity) in world.UnrecordedAmmo) // empty unless a gun that needs ammunition fired in the last second
         {
             hash = Add(hash, item);

@@ -1,6 +1,4 @@
-using RogueTrader.Simulation;
-
-namespace RogueTrader.AI;
+namespace RogueTrader.Simulation;
 
 /// <summary>An automatic pilot. It emits the same <see cref="ShipInput"/> a human player produces; it cannot move a ship any other way.</summary>
 public interface IShipController
