@@ -13,3 +13,8 @@ Status: **LOCAL ACCEPTANCE VERIFIED / UNPUBLISHED**. `ShipPredictor` is a pure C
 -   [ ] Master M3 independent-client gameplay acceptance and original fidelity.
 
 Fire is outbound intent only; hull/shield remain authoritative. No combat, rewards, cargo, mining or persistence effects are predicted. The C5 wire format is unchanged. Queue policy, identifiers, fixtures and controls are NEW/provisional. Original/master feature boxes and registry counts remain unchanged (397/22/375).
+
+## M3-06 driver
+
+-   [x] `PredictionDriver` over `ShipPredictor` (transport-agnostic, no clock/cadence gate) with loopback harness over a real `AuthoritativeSession`: 3-tick lead, snapshots every 3 ticks, delayed/lost/duplicate/out-of-order snapshots and invalid acknowledgements. See [plan.d/m3-06.md](plan.d/m3-06.md).
+-   [ ] Live two-client acceptance (master M3 remains open).
