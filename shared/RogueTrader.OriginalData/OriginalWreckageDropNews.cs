@@ -9,10 +9,10 @@ public sealed record OriginalWreckageHullDrop(OriginalHull Hull, OriginalInt Dro
 /// Data-pinning view of RT-F043 "wreckage drop conflict" (evidence only, no rule). It pins, from the hash-verified
 /// canonical package, NWS/Rogue.nws lines 41, 301, 338, 339, 340 and 359 verbatim, each with the nearest
 /// <c>*</c>-heading above it and that heading's date when dated, beside the VEH f[68]/f[69] drop of every
-/// selectable hull. The dated rows do not agree with each other or with the raw drop: line 359 (5/7/02) says
+/// selectable hull and of the pirate and Null rows NWS 340 names (VEH 403, 401 and 405). The dated rows do not agree with each other or with the raw drop: line 359 (5/7/02) says
 /// 25% of unrefined minerals and wreckage, lines 338/340 (2/19/03) say more than 1 wreckage / a large amount
-/// plus part of any ammo, and line 301 (2/24/03, the latest dated row) says 100% of the wrecks carried.
-/// Every hull still carries f[68]=2008 / f[69]=1 (ITM row 87, Wreckage). No quantity, fraction, ammo-spill
+/// plus part of any ammo, and line 301 (2/24/03, the latest of these rows, not of the file) says 100% of the wrecks carried.
+/// Every hull, and each of those three rows, still carries f[68]=2008 / f[69]=1 (ITM row 87, Wreckage). No quantity, fraction, ammo-spill
 /// or spec/team-change behaviour is implemented or chosen here; RT-F043 stays open.
 /// </summary>
 public sealed class OriginalWreckageDropNews
@@ -33,10 +33,11 @@ public sealed class OriginalWreckageDropNews
 
     private static readonly Regex DatedHeading = new(@"^\*+\s*(\d{1,2}/\d{1,2}/\d{2})\s*$", RegexOptions.CultureInvariant);
 
-    private OriginalWreckageDropNews(IReadOnlyList<OriginalNwsEvidenceLine> lines, IReadOnlyList<OriginalWreckageHullDrop> hullDrops, OriginalItem wreckageItem, IReadOnlyList<string> visibleMismatches)
+    private OriginalWreckageDropNews(IReadOnlyList<OriginalNwsEvidenceLine> lines, IReadOnlyList<OriginalWreckageHullDrop> hullDrops, IReadOnlyList<OriginalPirateStationDropRow> npcDrops, OriginalItem wreckageItem, IReadOnlyList<string> visibleMismatches)
     {
         Lines = lines;
         HullDrops = hullDrops;
+        NpcDrops = npcDrops;
         WreckageItem = wreckageItem;
         VisibleMismatches = visibleMismatches;
     }
@@ -45,6 +46,8 @@ public sealed class OriginalWreckageDropNews
     public IReadOnlyList<OriginalNwsEvidenceLine> Lines { get; }
     /// <summary>Every hull's raw f[68]/f[69] drop, in RPG file order.</summary>
     public IReadOnlyList<OriginalWreckageHullDrop> HullDrops { get; }
+    /// <summary>Raw f[68]/f[69] drops of the rows NWS 340 may refer to: VEH 403 PirateStation, then 401 and 405 (the "Null" structures), as read by <see cref="OriginalPirateStation"/>.</summary>
+    public IReadOnlyList<OriginalPirateStationDropRow> NpcDrops { get; }
     /// <summary>ITM id 2008, row 87, named Wreckage.</summary>
     public OriginalItem WreckageItem { get; }
     /// <summary>Where the pinned texts do not line up with each other or with the raw drop. Informational; no value is changed.</summary>
@@ -56,9 +59,9 @@ public sealed class OriginalWreckageDropNews
 
     /// <summary>Reads and hash-verifies RPG/Rogue.rpg, VEH/Rogue.veh, ITM/Rogue_mp.itm and NWS/Rogue.nws (never writes them) and builds the view.</summary>
     public static OriginalWreckageDropNews Load(string assetsRoot) =>
-        Resolve(OriginalHullCatalog.Load(assetsRoot), OriginalItemCatalog.Load(assetsRoot), OriginalNws.LoadRogue(assetsRoot));
+        Resolve(OriginalVehicleCatalog.Load(assetsRoot), OriginalHullCatalog.Load(assetsRoot), OriginalItemCatalog.Load(assetsRoot), OriginalNws.LoadRogue(assetsRoot));
 
-    public static OriginalWreckageDropNews Resolve(OriginalHullCatalog hulls, OriginalItemCatalog items, OriginalNws nws)
+    public static OriginalWreckageDropNews Resolve(OriginalVehicleCatalog vehicles, OriginalHullCatalog hulls, OriginalItemCatalog items, OriginalNws nws)
     {
         var lines = NwsLines.Select(n => WithHeading(nws, nws.Range(n, n)[0])).ToList();
         Require(lines, NwsOverviewWreckage, "small piece of wreckage");
@@ -80,7 +83,12 @@ public sealed class OriginalWreckageDropNews
         }).ToList();
         if (drops.Count == 0) throw new OriginalDataException("No hulls were loaded.");
 
-        return new OriginalWreckageDropNews(lines, drops, wreckage, DescribeMismatches(lines, drops));
+        var pirate = OriginalPirateStation.Resolve(vehicles, items, hulls, nws);
+        var r = pirate.Record;
+        List<OriginalPirateStationDropRow> npcDrops =
+            [new(r.Id, r.Name, r.Hitpoints.Value, r.DropItemId.Value, r.DropItemQuantity.Value, r.ExplodeItemId.Value), .. pirate.NullDropComparison];
+
+        return new OriginalWreckageDropNews(lines, drops, npcDrops, wreckage, DescribeMismatches(lines, drops, npcDrops));
     }
 
     private static void Require(IReadOnlyList<OriginalNwsEvidenceLine> lines, int lineNumber, string needle)
@@ -106,7 +114,7 @@ public sealed class OriginalWreckageDropNews
         throw new OriginalDataException($"NWS line {line.LineNumber} has no heading above it.");
     }
 
-    private static IReadOnlyList<string> DescribeMismatches(IReadOnlyList<OriginalNwsEvidenceLine> lines, IReadOnlyList<OriginalWreckageHullDrop> drops)
+    private static IReadOnlyList<string> DescribeMismatches(IReadOnlyList<OriginalNwsEvidenceLine> lines, IReadOnlyList<OriginalWreckageHullDrop> drops, IReadOnlyList<OriginalPirateStationDropRow> npcDrops)
     {
         var notes = new List<string>();
         var allSingleWreckage = drops.All(d => d.DropItemId.Value == WreckageItemId && d.DropQuantity.Value == 1);
@@ -120,6 +128,8 @@ public sealed class OriginalWreckageDropNews
         {
             notes.Add($"Hull drops are not uniform (f[{VehFields.DropItemId}]/f[{VehFields.DropQuantity}] differ across the {drops.Count} hulls); the NWS {NwsMoreThanOneWreckage}/{NwsNullPirateLargeAmount} quantity text is not reconciled with them here.");
         }
+        notes.Add($"NWS {NwsNullPirateLargeAmount} says Null/Pirates drop 'a large amount of wreckage', while the pirate and Null rows carry (raw f[{VehFields.DropItemId}] x f[{VehFields.DropQuantity}]): "
+            + string.Join(", ", npcDrops.Select(d => $"VEH {d.VehicleId} {d.Name} {d.DropItemId} x{d.DropItemQuantity}")) + ".");
         var oldest = lines.Single(l => l.Line.LineNumber == NwsDrop25Percent);
         var latest = lines.Single(l => l.Line.LineNumber == NwsDrop100Percent);
         notes.Add($"Revision order: NWS {oldest.Line.LineNumber} (under '{oldest.Heading.Text}', date {oldest.HeadingDate ?? "undated"}) says 25% of unrefined minerals and wreckage, NWS {NwsMoreThanOneWreckage}/{NwsNullPirateLargeAmount} (under '{lines.Single(l => l.Line.LineNumber == NwsMoreThanOneWreckage).Heading.Text}') say more than 1 / a large amount, and NWS {latest.Line.LineNumber} (under '{latest.Heading.Text}', date {latest.HeadingDate ?? "undated"}) says 100% of wrecks carried; the scopes differ too (minerals and wreckage vs wrecks carried), so no one row is taken as the winning rule and the undated NWS {NwsOverviewWreckage} 'small piece of wreckage' is not dated against them.");
