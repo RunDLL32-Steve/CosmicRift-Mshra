@@ -75,8 +75,9 @@ public sealed class MiningRewardTests
     {
         var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
         var row = OriginalMineralSpawns.Load(OriginalAssets.Root!, items)[0];
-        // f[22]/f[25] semantics are undecoded: pin that they survive in Source.Raw
-        // and that changing only them changes no derived spawn field.
+        // f[22] and f[25] (AssignFrequency, the owning team) are kept raw and not applied to a mineral spawn: pin that they
+        // survive in Source.Raw and that changing only them changes no derived spawn field. The one use of f[25] is a guard:
+        // the builder refuses a row that has both a RelativeId and an owning team. This row has no RelativeId.
         var changed = row with
         {
             Raw = row.Raw.Select(r => r.FieldIndex is 22 or 25 ? new OriginalInt(r.FieldIndex, r.Value + 7, r.IsNegativeSentinel) : r).ToArray()
