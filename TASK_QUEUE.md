@@ -15,12 +15,12 @@ This file schedules unfinished queue items. Each active row links to one actiona
 
 ## A. Fidelity gate
 
-| ID  | Task                                                                            | Where                     | Run             | Depends on        | Status snapshot                                                                                                                    | Brief                    |
-| --- | ------------------------------------------------------------------------------- | ------------------------- | --------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| G1  | Isolated original-client/emulator compatibility and production-engine choice    | Native client             | Local (desktop) | —                 | BLOCKED: user must be present (RT-F380/F384/F387/F393)                                                                             | [G1](docs/tasks/g1.md)   |
-| G8  | Validate flight scaling/sentinels against recorded evidence; no gameplay change | Docs + OriginalData tests | Local           | G2, G3 MERGED     | IN REVIEW (`claude/project-thread-9vx2de`: cloud evidence table; native measurements and G8a subscope remain)                      | [G8](docs/tasks/g8.md)   |
-| G9  | BLO member identity and dependency closure recompute, RT-F069                   | original-assets tools     | Local           | —                 | CLAIMED `claim/g9-dependency-checkpoint`; read-only checkpoint verified, overall acceptance incomplete                             | [G9](docs/tasks/g9.md)   |
-| G10 | Original flight/weapons/controls/HUD validation against evidence                | Client + simulation       | Local           | G2, G3, G6 MERGED | PARTIAL (map #118, local boost #120, dock flight #127 and cannon units #133 merged; local strafe #124 and native comparisons open) | [G10](docs/tasks/g10.md) |
+| ID  | Task                                                                            | Where                     | Run             | Depends on        | Status snapshot                                                                                                                                                                   | Brief                    |
+| --- | ------------------------------------------------------------------------------- | ------------------------- | --------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| G1  | Isolated original-client/emulator compatibility and production-engine choice    | Native client             | Local (desktop) | —                 | BLOCKED: user must be present (RT-F380/F384/F387/F393)                                                                                                                            | [G1](docs/tasks/g1.md)   |
+| G8  | Validate flight scaling/sentinels against recorded evidence; no gameplay change | Docs + OriginalData tests | Local           | G2, G3 MERGED     | MERGED ([PR 105](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/105), `claude/project-thread-9vx2de`: cloud evidence table; native measurements and G8a subscope remain) | [G8](docs/tasks/g8.md)   |
+| G9  | BLO member identity and dependency closure recompute, RT-F069                   | original-assets tools     | Local           | —                 | CLAIMED `claim/g9-dependency-checkpoint`; read-only checkpoint verified, overall acceptance incomplete                                                                            | [G9](docs/tasks/g9.md)   |
+| G10 | Original flight/weapons/controls/HUD validation against evidence                | Client + simulation       | Local           | G2, G3, G6 MERGED | PARTIAL (map #118, local boost #120, dock flight #127 and cannon units #133 merged; local strafe #124 and native comparisons open)                                                | [G10](docs/tasks/g10.md) |
 
 ## B. Milestone 2 loop
 
@@ -30,24 +30,20 @@ No active rows: M1 to M9 are merged (see the history below).
 
 Only after every earlier cloud-eligible row is claimed, merged or blocked. Apply the listed dependencies as hard gates.
 
--   RT-F043 (wreckage/drop lifecycle): a destroyed hull drops its original VEH f[68]/f[69] Wreckage where it died. IN REVIEW on `claude/project-thread-mddct7` (November 9, 2026); NWS row 338/340 quantities and spec/team-change order remain open.
--   RT-F048 (upgrade effects): engine, thruster and power mods apply the original UtilityItem fields (f[42] top speed, f[43] boost top speed, f[44] thrust, f[45] rotation, f[33] energy capacity, f[34] recharge). IN REVIEW on `claude/project-thread-ypyib7-rt-f048` (November 17, 2026). The per mille unit is RECONSTRUCTED; slots, stacking and HyperDrive systems remain open.
-
--   RT-F047 (Repair Docks): the original VEH 407 services (Repair 5 for 10, Repair 10 for 20, Remove Armor for 100, 1.5 s each) plus Steve's NEW Full Repair, CFG radius 250. IN REVIEW on `claude/project-thread-ypyib7-rt-f047`, stacked on RT-F045 (November 17, 2026). Native acceptance remains open.
-
--   RT-F045 (Trading Posts): the original all-held/free/timed VEH 404 trades, CFG radius 250, one timed order at a time across refineries and posts. IN REVIEW on `claude/project-thread-ypyib7`, stacked on RT-F044 (November 17, 2026). Native acceptance remains open.
-
--   RT-F044 (public refinery): both LIO refineries, plus the original all-held/free/timed refine with CFG radius 250 and one timed order at a time. IN REVIEW on `claude/project-thread-v252zd` (November 16, 2026). Native acceptance remains open.
-
-Otherwise no active rows: C1 is merged; C7 scoped library acceptance is verified and its [PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117) awaits final gates.
-
-In progress (claim by branch `claude/project-thread-n1dvi7`, November 9, 2026, stacked on the meteor shower branch of PR 130): station defense satellites, RT-F278 GunSat (VEH 410) with its PirateStationCannon RT-F168 (ITM 1038) at the twelve team-owned LIO hide rows RT-F351 to RT-F362. Destruction drops stay with the RT-F043 claim.
-
-In progress (claim by branch `claude/project-thread-gh5bol`, December 1, 2026, stacked on the defense satellite branch of PR 136): RT-F059 Null Death Orb (VEH 401) and Null Kill Station (VEH 405) at LIO rows 19 and 23, with their DeathOrbCannon (ITM 1014) and DeathRay (ITM 1037). Null Wreckage and drops stay open.
+No active rows: the former RT-F043, RT-F044, RT-F045, RT-F047, RT-F048, RT-F059, RT-F168 and RT-F278 rows, and C1 and C7, are in Completed queue history below; their native-acceptance and other open questions remain there.
 
 ## Completed queue history (not active work)
 
--   C7 — scoped motion prediction/reconciliation acceptance verified; [PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117) awaits independent current-head review and merge gates. [Evidence](docs/development-log/2026-11-03-c7-publication.md). Master M3 remains open.
+-   C7 — merged ([PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117)): scoped motion prediction/reconciliation acceptance verified. [Evidence](docs/development-log/2026-11-03-c7-publication.md). Live transport/renderer integration and master M3 remain open.
+-   G8 — merged ([PR 105](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/105), `claude/project-thread-9vx2de`): cloud evidence table; native measurements and the G8a subscope remain open.
+-   RT-F043 — merged ([PR 134](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/134)): a destroyed hull drops its original VEH f[68]/f[69] Wreckage where it died. NWS row 338/340 quantities and spec/team-change order remain open.
+-   RT-F044 — merged ([PR 138](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/138)): both LIO refineries, original all-held/free/timed refine, CFG radius 250, one timed order at a time. Native acceptance remains open.
+-   RT-F045 — merged ([PR 141](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/141)): original all-held/free/timed VEH 404 trades, CFG radius 250, one timed order at a time across refineries and posts. Native acceptance remains open.
+-   RT-F047 — merged ([PR 150](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/150)): original VEH 407 services (Repair 5 for 10, Repair 10 for 20, Remove Armor for 100, 1.5 s each) plus Steve's NEW Full Repair, CFG radius 250. Native acceptance remains open.
+-   RT-F048 — merged ([PR 149](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/149)): engine, thruster and power mods apply original UtilityItem fields (f[42] top speed, f[43] boost top speed, f[44] thrust, f[45] rotation, f[33] energy capacity, f[34] recharge). The per mille unit is RECONSTRUCTED; slots, stacking and HyperDrive systems remain open.
+-   RT-F059 — merged ([PR 151](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/151)): Null Death Orb (VEH 401) and Null Kill Station (VEH 405) at LIO rows 19 and 23, with DeathOrbCannon (ITM 1014) and DeathRay (ITM 1037). Null Wreckage and drops remain open.
+-   RT-F278/RT-F168 — merged ([PR 136](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/136)): station defense satellites, GunSat (VEH 410) with PirateStationCannon (ITM 1038) at the twelve team-owned LIO hide rows RT-F351 to RT-F362. Destruction drops remain with RT-F043 history above.
+-   Selected-hull sprite — merged ([PR 123](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/123)): all twelve canonical vehicle IDs select their own atlas; legacy/unmapped hulls retain the geometric fallback. Original hull/pose parity remains open.
 -   C1 — raw directory/member acceptance independently reproduced at `2a302a2` (89 archives / 1,262 members); [PR116](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/116) merged at `e2a5aa6`. No RT-F023/RT-F069 or original fidelity completion. [Evidence](docs/development-log/2026-11-03-c1-publication.md).
 
 -   G2 — merged 2e76140 (loader fe879b1): 12 raw hull records and integrity guard; native ship choice/loadout/movement and field meaning remain open.
