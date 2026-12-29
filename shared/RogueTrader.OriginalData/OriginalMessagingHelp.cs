@@ -114,7 +114,8 @@ public sealed class OriginalMessagingHelp
         var sections = new List<(int LineNumber, string Heading, List<string> Body)>();
         for (var i = 0; i < count; i++)
         {
-            var raw = lines[i].TrimEnd('\r');
+            var raw = lines[i];
+            if (raw.EndsWith('\r')) raw = raw[..^1];
             if (HeadingSet.Contains(raw))
             {
                 sections.Add((i + 1, raw, []));
@@ -126,7 +127,7 @@ public sealed class OriginalMessagingHelp
         }
         if (sections.Count == 0)
             throw new OriginalDataException($"{sourceFile}: no heading found; the document is empty or contains only blank lines.");
-        var built = sections.Select(s => new MessagingHelpSection(s.LineNumber, s.Heading, s.Body)).ToList();
+        var built = sections.Select(s => new MessagingHelpSection(s.LineNumber, s.Heading, s.Body.ToArray())).ToArray();
         return new OriginalMessagingHelp(built, count, sourceFile);
     }
 }
