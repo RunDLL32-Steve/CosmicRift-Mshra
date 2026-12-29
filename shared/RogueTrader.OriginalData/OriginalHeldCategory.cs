@@ -1,7 +1,7 @@
 namespace RogueTrader.OriginalData;
 
 /// <summary>
-/// One raw <c>LimitN</c>/<c>ExtendedLimitN</c> pair of the CFG <c>[HeldCategory]</c> section (RT-F033, data only).
+/// One raw <c>LimitN</c>/<c>ExtendedLimitN</c> pair of the CFG <c>[HeldCategory]</c> section (RT-F033).
 /// Values are as written: -1 appears in the file for "no limit" and is kept as -1 (flagged by <see cref="IsUnlimited"/>,
 /// not translated; that -1 means unlimited is an inference, not decoded behaviour). Which ITM category each
 /// <see cref="CategoryId"/> denotes is NOT established here.
@@ -26,6 +26,26 @@ public sealed record OriginalHeldCategoryLimit(int CategoryId, int LimitLine, in
             list.Add(new OriginalHeldCategoryLimit(i, l.LineNumber, s.Int($"Limit{i}"), e.LineNumber, s.Int($"ExtendedLimit{i}")));
         }
         return list;
+    }
+
+    /// <summary>
+    /// Pure cap comparison for one held category: true while <paramref name="currentCount"/> is below the
+    /// applicable cap (<see cref="ExtendedLimit"/> when <paramref name="extended"/> is true, otherwise
+    /// <see cref="Limit"/>). A cap of -1 means unlimited in both modes; that -1-means-unlimited reading is
+    /// an existing inference, not decoded original behaviour. <paramref name="extended"/> is caller-supplied;
+    /// which categories are extended in gameplay is still undecoded. Not wired into gameplay.
+    /// </summary>
+    /// <param name="currentCount">
+    /// How many different items of the category are held, not how many units: the game reads Limit7=1 as one kind of mine at a
+    /// time, of which a pilot may carry several (RECONSTRUCTED from the emulator's <c>Player.heldCategoryCheck</c>).
+    /// </param>
+    public static bool Allows(int category, int currentCount, IReadOnlyList<OriginalHeldCategoryLimit> limits, bool extended)
+    {
+        var entry = limits.FirstOrDefault(l => l.CategoryId == category)
+            ?? throw new OriginalDataException($"CFG [HeldCategory] has no entry for category {category}.");
+        return extended
+            ? entry.ExtendedIsUnlimited || currentCount < entry.ExtendedLimit
+            : entry.IsUnlimited || currentCount < entry.Limit;
     }
 }
 
