@@ -9,7 +9,7 @@ namespace RogueTrader.Protocol;
 public static class ProtocolLimits
 {
     /// <summary>Explicit wire version byte. Bump on any incompatible layout change.</summary>
-    public const byte Version = 2;
+    public const byte Version = 3;
     public const int HeaderBytes = 6;
     /// <summary>NEW/provisional: largest accepted payload (checked before any allocation).</summary>
     public const int MaxPayloadBytes = 65535;
@@ -17,6 +17,8 @@ public static class ProtocolLimits
     public const int MaxSnapshotEntities = 512;
     /// <summary>NEW/provisional: longest item id in UTF-8 bytes.</summary>
     public const int MaxItemIdBytes = 64;
+    /// <summary>NEW/provisional: longest profile id in UTF-8 bytes.</summary>
+    public const int MaxProfileIdBytes = 64;
     public const int MaxFrameBytes = HeaderBytes + MaxPayloadBytes;
     /// <summary>id u32 + kind u8 + 8 floats (version 2 added energy).</summary>
     internal const int EntityBytes = 37;
