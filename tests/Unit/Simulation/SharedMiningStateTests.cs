@@ -143,6 +143,38 @@ public sealed class SharedMiningStateTests
         Assert.Equal(5, w.Asteroids[0].ResourceQuantity);
     }
 
+    // Valid adversarial-probe cases (review 2/3): whitespace/case ids miss the
+    // ordinal lookup, huge finite positions fail the range check, diagonal drop
+    // is asteroid centre + unit vector toward caller * (Radius + DropRadius).
+    [Fact]
+    public void WhitespaceAndCaseMismatchedIdsRejected()
+    {
+        var w = World(x: 20);
+        Assert.False(w.TryExtractFromDeposit(" ", new Vector2(13, 0), 1));
+        Assert.False(w.TryExtractFromDeposit("Rock", new Vector2(13, 0), 1));
+        Assert.Equal(7, w.Asteroids[0].ResourceQuantity);
+        Assert.Empty(w.Collectibles);
+    }
+
+    [Fact]
+    public void HugeFinitePositionRejectedByRange()
+    {
+        var w = World(x: 20);
+        Assert.False(w.TryExtractFromDeposit("rock", new Vector2(1e30f, 0), 1));
+        Assert.Equal(7, w.Asteroids[0].ResourceQuantity);
+        Assert.Empty(w.Collectibles);
+    }
+
+    [Fact]
+    public void DiagonalDropFollowsUnitVectorTowardCaller()
+    {
+        var w = World(x: 20);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(17, 4), 1));
+        var pile = Assert.Single(w.Collectibles);
+        Assert.Equal(18.2f, pile.Position.X, 3);
+        Assert.Equal(2.4f, pile.Position.Y, 3);
+    }
+
     [Fact]
     public void SecondCallerSeesFirstCallersDepletion()
     {
