@@ -27,6 +27,23 @@ public sealed record OriginalHeldCategoryLimit(int CategoryId, int LimitLine, in
         }
         return list;
     }
+
+    /// <summary>
+    /// Pure cap comparison for one held category: true while <paramref name="currentCount"/> is below the
+    /// applicable cap (<see cref="ExtendedLimit"/> when <paramref name="extended"/> is true, otherwise
+    /// <see cref="Limit"/>). A cap of -1 means unlimited in both modes; that -1-means-unlimited reading is
+    /// an existing inference, not decoded original behaviour. <paramref name="extended"/> is caller-supplied;
+    /// which categories are extended in gameplay is still undecoded. Not wired into gameplay.
+    /// </summary>
+    public static bool Allows(int category, int currentCount, IReadOnlyList<OriginalHeldCategoryLimit> limits, bool extended)
+    {
+        var entry = limits.FirstOrDefault(l => l.CategoryId == category)
+            ?? throw new OriginalDataException($"CFG [HeldCategory] has no entry for category {category}.");
+        var cap = extended ? entry.ExtendedLimit : entry.Limit;
+        if (cap == -1)
+            return true;
+        return currentCount < cap;
+    }
 }
 
 /// <summary>Raw <c>[Soul]</c> UtilitySlots keys of the Rogue arena: the plain key and the five 100-id range keys, as written.</summary>
