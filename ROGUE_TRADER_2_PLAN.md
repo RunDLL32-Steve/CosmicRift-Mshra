@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;22 scoped completions,375 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;23 scoped completions,374 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1525,7 +1525,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F369 - [Original Command Listing](docs/original-research/FEATURE_CATALOG.md#rt-f369)
 -   [ ] RT-F370 - [Original Messaging System](docs/original-research/FEATURE_CATALOG.md#rt-f370)
 -   [ ] RT-F371 - [Original Rules menu](docs/original-research/FEATURE_CATALOG.md#rt-f371)
--   [ ] RT-F372 - [Original Moderators menu](docs/original-research/FEATURE_CATALOG.md#rt-f372)
+-   [x] RT-F372 - [Original Moderators menu](docs/original-research/FEATURE_CATALOG.md#rt-f372)
 -   [x] RT-F373 - [Original-content standalone Windows package](docs/original-research/FEATURE_CATALOG.md#rt-f373)
 -   [x] RT-F374 - [Inspector input/navigation and frame-selection regression](docs/original-research/FEATURE_CATALOG.md#rt-f374)
 -   [x] RT-F375 - [All-archive directory and raw dependency inventory](docs/original-research/FEATURE_CATALOG.md#rt-f375)

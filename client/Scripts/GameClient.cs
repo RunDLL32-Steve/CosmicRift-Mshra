@@ -15,6 +15,7 @@ public partial class GameClient : Node2D
     private FlightHud _hud = null!;
     private Camera2D _camera = null!;
     private OriginalContentInspector _inspector = null!;
+    private ModeratorsHelpView _moderatorsHelp = null!;
     private OriginalSpriteLibrary? _originals;
     private OriginalLevelArt? _levelArt;
     private FlightSounds? _sounds;
@@ -227,6 +228,9 @@ public partial class GameClient : Node2D
             _inspector = new OriginalContentInspector(_originals) { Visible = false };
             _inspector.CloseRequested += () => SetInspectionVisible(false);
             AddChild(_inspector);
+            _moderatorsHelp = new ModeratorsHelpView { Visible = false };
+            _moderatorsHelp.CloseRequested += () => SetModeratorsHelpVisible(false);
+            AddChild(_moderatorsHelp);
             _shipPicker = new ShipPicker { Visible = false };
             _shipPicker.ShipChosen += ChooseShip;
             AddChild(_shipPicker);
@@ -618,6 +622,15 @@ public partial class GameClient : Node2D
         _inspector.Visible = visible;
         _hud.Visible = !visible;
         if (visible) _inspectionStartTick = _world.TickNumber;
+    }
+
+    /// <summary>The archived Moderators help (RT-F372); hidden by default and loaded from RT_ROGUE_MODS_TXT only.</summary>
+    public ModeratorsHelpView ModeratorsHelp => _moderatorsHelp;
+
+    public void SetModeratorsHelpVisible(bool visible)
+    {
+        _moderatorsHelp.Visible = visible;
+        if (visible) _moderatorsHelp.LoadFromEnvironment();
     }
 
     private void TogglePause()
