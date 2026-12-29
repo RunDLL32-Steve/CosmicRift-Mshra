@@ -10,7 +10,7 @@ public sealed class OriginalHeldCategoryAllowsTests
 {
     private static IReadOnlyList<OriginalHeldCategoryLimit> Limits()
     {
-        // Real values: 2 = -1/-1, 5 = 1/-1, 15 = 2/50. All other categories -1/-1.
+        // 2 = -1/-1, 5 = 1/-1 and 15 = 2/50 are the real CFG values. The other categories are filled with -1/-1, which is not what the CFG has for all of them.
         var values = Enumerable.Range(1, 30).ToDictionary(
             i => i, i => i switch
             {
