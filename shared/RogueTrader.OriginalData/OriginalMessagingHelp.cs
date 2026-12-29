@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -37,7 +38,7 @@ public sealed class OriginalMessagingHelp
     public const string Sha256 = "a9cf2b48ff37d8dae0e17ecd356573a36283c8a2b9ccaefbcfe12a089c920747";
 
     /// <summary>The six heading lines of the archived file, in file order (ordinal, case-sensitive).</summary>
-    public static readonly IReadOnlyList<string> Headings =
+    public static readonly IReadOnlyList<string> Headings = new ReadOnlyCollection<string>(
     [
         "COMMUNICATION",
         "Simple Message",
@@ -45,7 +46,7 @@ public sealed class OriginalMessagingHelp
         "Private Message",
         "QuickBack Message",
         "Chat channels",
-    ];
+    ]);
 
     private static readonly HashSet<string> HeadingSet = new(Headings, StringComparer.Ordinal);
 
@@ -103,7 +104,8 @@ public sealed class OriginalMessagingHelp
     /// the six known heading strings exactly (ordinal, case-sensitive); every other line is a body line of the current
     /// section, kept verbatim (including blank lines and leading/trailing spaces). CRLF is accepted. A repeated
     /// heading starts a new section (sections are never merged). Body before the first heading, and an empty or
-    /// blank-only document, raise <see cref="OriginalDataException"/>.
+    /// blank-only document, raise <see cref="OriginalDataException"/>. Returned sections and body lines are
+    /// read-only snapshots: neither a <c>List&lt;T&gt;</c> nor an array backing store is exposed.
     /// </summary>
     public static OriginalMessagingHelp Parse(string text, string sourceFile)
     {
@@ -127,8 +129,10 @@ public sealed class OriginalMessagingHelp
         }
         if (sections.Count == 0)
             throw new OriginalDataException($"{sourceFile}: no heading found; the document is empty or contains only blank lines.");
-        var built = sections.Select(s => new MessagingHelpSection(s.LineNumber, s.Heading, s.Body.ToArray())).ToArray();
-        return new OriginalMessagingHelp(built, count, sourceFile);
+        var built = sections
+            .Select(s => new MessagingHelpSection(s.LineNumber, s.Heading, new ReadOnlyCollection<string>(s.Body.ToArray())))
+            .ToArray();
+        return new OriginalMessagingHelp(new ReadOnlyCollection<MessagingHelpSection>(built), count, sourceFile);
     }
 }
 

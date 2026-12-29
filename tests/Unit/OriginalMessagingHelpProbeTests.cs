@@ -25,10 +25,14 @@ public sealed class OriginalMessagingHelpProbeTests
         var doc = OriginalMessagingHelp.Parse("COMMUNICATION\n\nFirst\n", "t.txt");
         Assert.IsNotType<List<string>>(doc.Sections[0].BodyLines);
         Assert.IsNotType<List<MessagingHelpSection>>(doc.Sections);
+        Assert.IsNotType<string[]>(doc.Sections[0].BodyLines);
+        Assert.IsNotType<MessagingHelpSection[]>(doc.Sections);
         var before = MessagingHelp.Format(doc);
-        // No List<T> backing store is exposed, so the injection cast used by the probe must fail.
+        // No List<T> or array backing store is exposed, so the injection casts used by the probes must fail.
         Assert.Null(doc.Sections[0].BodyLines as List<string>);
         Assert.Null(doc.Sections as List<MessagingHelpSection>);
+        Assert.Null(doc.Sections[0].BodyLines as string[]);
+        Assert.Null(doc.Sections as MessagingHelpSection[]);
         Assert.Equal(before, MessagingHelp.Format(doc));
     }
 }
