@@ -59,7 +59,7 @@ public sealed partial class WorldSimulation
         IReadOnlyList<NpcShipSlot>? npcShips = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        SetNpcShips(npcShips);
+        SetNpcShips(npcShips, catalog.Sector);
         Catalog = catalog;
         Map = map;
         cargo ??= new CargoCatalog(0, []);
