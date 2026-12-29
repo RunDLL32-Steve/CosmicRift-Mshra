@@ -85,6 +85,7 @@ public sealed class MultiShipSessionTests
         Assert.Equal(1, s.PlayerCount);
         Assert.Throws<ArgumentException>(() => s.Join(" ", hull, 0));
         Assert.Throws<ArgumentException>(() => s.SnapshotFor("ghost"));
+        Assert.Throws<ArgumentNullException>(() => s.SubmitInput(null!, Input(1, 1)));
     }
 
     [Fact]

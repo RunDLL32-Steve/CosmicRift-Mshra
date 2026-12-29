@@ -78,7 +78,8 @@ public sealed class MultiShipSession
     public InputVerdict SubmitInput(string profileId, PlayerInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (profileId is null || !_profiles.TryGetValue(profileId, out var p)) return InputVerdict.Invalid;
+        ArgumentNullException.ThrowIfNull(profileId);
+        if (!_profiles.TryGetValue(profileId, out var p)) return InputVerdict.Invalid;
         var verdict = Classify(p, input);
         if (verdict == InputVerdict.Accepted)
         {
