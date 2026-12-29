@@ -1,0 +1,3 @@
+-   Controller-driven tick (NEW engineering groundwork, December 29, 2026; [master §12.1](../../../ROGUE_TRADER_2_PLAN.md#121-initial-npc-pirate)). `WorldSimulationExtensions.Tick(world, controller, selfTeam, teamOf)` builds the controller's view of the world as it is before the tick, asks the controller once and passes its answer to `WorldSimulation.Tick(ShipInput)`. A test pins that the result equals a direct tick with the same input.
+
+    It steps the player's slot only. The view lists the practice targets as the other ships. A destroyed or spectating player's controller is still asked, and the world ignores its input as it does a person's. Nothing in the game calls it yet. No original controller behaviour is claimed and no feature box is ticked.

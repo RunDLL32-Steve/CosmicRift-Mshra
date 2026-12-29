@@ -54,6 +54,7 @@ public sealed class ControllerTickTests
         Func<ShipState, string> teamOf = _ => "traders";
         Assert.Throws<ArgumentNullException>(() => ((WorldSimulation?)null)!.Tick(controller, "pirates", teamOf));
         Assert.Throws<ArgumentNullException>(() => world.Tick((IShipController?)null!, "pirates", teamOf));
+        Assert.Throws<ArgumentNullException>(() => world.Tick(controller, null!, teamOf));
         Assert.Throws<ArgumentNullException>(() => world.Tick(controller, "pirates", (Func<ShipState, string>?)null!));
         Assert.Equal(0, world.TickNumber);
         Assert.Equal(0, controller.Calls);

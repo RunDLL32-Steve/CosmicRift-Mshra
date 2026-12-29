@@ -9,6 +9,7 @@ public static class WorldSimulationExtensions
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(selfTeam);
         ArgumentNullException.ThrowIfNull(teamOf);
         var view = SimulationAiViews.Build(world, world.Player, selfTeam, world.Targets, teamOf);
         world.Tick(controller.Think(view));
