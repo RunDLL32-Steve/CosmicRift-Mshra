@@ -51,12 +51,14 @@ public partial class MessagingHelpView : CanvasLayer
         ShowNotSupplied();
     }
 
-    /// <summary>Displays the formatted text of a hash-verified document (loaded by the caller via <see cref="OriginalMessagingHelp.Load"/>).</summary>
-    public void Show(OriginalMessagingHelp help)
+    /// <summary>Displays the formatted text of <paramref name="help"/>. The "(hash-verified)" claim is shown only
+    /// when <paramref name="hashVerified"/> is true, i.e. the document came from <see cref="OriginalMessagingHelp.Load"/>;
+    /// a <see cref="OriginalMessagingHelp.Parse"/> result is unverified.</summary>
+    public void Show(OriginalMessagingHelp help, bool hashVerified = false)
     {
         ArgumentNullException.ThrowIfNull(help);
         _text.Text = MessagingHelp.Format(help);
-        _status.Text = $"Source: {OriginalMessagingHelp.SourcePath} (hash-verified)";
+        _status.Text = $"Source: {help.SourceFile}" + (hashVerified ? " (hash-verified)" : "");
         IsNotSupplied = false;
     }
 
@@ -66,7 +68,7 @@ public partial class MessagingHelpView : CanvasLayer
         ArgumentNullException.ThrowIfNull(path);
         try
         {
-            Show(OriginalMessagingHelp.Load(path));
+            Show(OriginalMessagingHelp.Load(path), hashVerified: true);
         }
         catch (AssetIntegrityException exception)
         {

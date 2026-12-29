@@ -174,7 +174,8 @@ public sealed class OriginalMessagingHelpTests
         var help = Comms.Value;
         Assert.Equal("Communication between players", help.Sections[0].BodyLines[4]);
         Assert.Equal("\"Hello everyone in my game arena\" <-- You dont type the \"\" marks.", help.Sections[1].BodyLines[4]);
-        Assert.Equal("?Hello teammates in my game arena", help.Sections[2].BodyLines[4]);
+        // Line 27 starts with byte 0x91 (the teammate prefix), kept as U+0091, not guessed as '?'.
+        Assert.Equal("\u0091Hello teammates in my game arena", help.Sections[2].BodyLines[4]);
         // The teammate-prefix example uses byte 0x91, kept as the Latin-1 character U+0091, not guessed.
         Assert.Equal("A Player can send a message only to his teammates by prefixing his message with a \u0091",
             help.Sections[2].BodyLines[1]);
