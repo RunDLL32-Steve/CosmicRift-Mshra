@@ -20,7 +20,7 @@ function Invoke-PackageCheck {
     $stdoutPath = Join-Path $qaRoot "$Name.log"
     $stderrPath = Join-Path $qaRoot "$Name.stderr.log"
     $checkProcess = Start-Process -FilePath (Join-Path $outputRoot 'RogueTrader2.console.exe') -ArgumentList $CheckArguments -WorkingDirectory $outputRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
-    if (-not $checkProcess.WaitForExit(45000)) {
+    if (-not $checkProcess.WaitForExit(180000)) {
         Stop-Process -Id $checkProcess.Id
         throw "Package check timed out: $Name."
     }

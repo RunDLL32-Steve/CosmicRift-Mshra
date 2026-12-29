@@ -1,0 +1,1 @@
+-   Package check time limit (branch fix/package-check-timeout): `export-windows.ps1` gives each package check 180 seconds instead of 45. On December 29, 2026 `prototype-smoke` timed out on a slow GitHub runner while the same commit passed in a second run. The exit code and the expected marker are still required. The new limit has not yet been seen on a slow runner.

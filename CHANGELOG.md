@@ -1,5 +1,9 @@
 # Changelog
 
+## Package check time limit — December 29, 2026
+
+-   FIXED: the Windows package check waits up to 3 minutes for each started check instead of 45 seconds, so a slow GitHub machine no longer fails a good build.
+
 ## Computer pilot groundwork — December 29, 2026
 
 -   NEW: an automatic pilot can fly the player's ship for one tick through the same input as a person (`WorldSimulationExtensions.Tick`). Nothing in the game uses it yet, and no feature box is ticked.
