@@ -4,11 +4,11 @@ The target is an exact reproduction of the original Cosmic Rift Rogue Trader. `R
 
 ## Read before special work
 
-| Before you                                                                                 | Read                                                                                   |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| spawn an agent, or choose a model or effort                                                | [docs/agents/delegation.md](docs/agents/delegation.md)                                 |
-| review, rework or merge a pull request, answer a comment on one, or run as a cloud routine | [docs/agents/reviews-and-cloud-routines.md](docs/agents/reviews-and-cloud-routines.md) |
-| mark your pull request ready, or build a sprint branch                                     | [docs/agents/sprint-integration.md](docs/agents/sprint-integration.md)                 |
+| Before you                                                                                                  | Read                                                                                   |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| spawn an agent, or choose a model or effort                                                                 | [docs/agents/delegation.md](docs/agents/delegation.md)                                 |
+| open, hand over, review, rework or merge a pull request, answer a comment on one, or run as a cloud routine | [docs/agents/reviews-and-cloud-routines.md](docs/agents/reviews-and-cloud-routines.md) |
+| mark your pull request ready, or build a sprint branch                                                      | [docs/agents/sprint-integration.md](docs/agents/sprint-integration.md)                 |
 
 Those files are as binding as this one.
 
@@ -51,7 +51,7 @@ Useful commands (PowerShell, repository root): `./scripts/bootstrap.ps1`, `./scr
 
 -   One scoped branch and worktree per issue, feature or fix. Inspect the existing checkout first and preserve unrelated uncommitted work. Avoid concurrent builds against the same outputs.
 -   **The author never reviews or merges its own work, in any agent.** A newly started review agent reviews the diff, intent, tests and conflicts, re-runs the relevant checks, and merges only what it approved and understood.
--   Push only feature branches (including `sprint/*`), and only where the user has authorized it. Never push main directly: work reaches it only through the merge gate in the review rules, or a merge the user orders.
+-   Push only feature branches (including `sprint/*`), and only where the user has authorized it. Never push main directly. The only way cloud work reaches main is the merge gate in the review rules. Who may push `sprint/*` is in the sprint rules.
 -   Every agent comment on a pull request starts with `[agent]`. A comment without it is the owner's and gets an answer.
 -   Diagnostic or work-in-progress branches merge only as clearly labelled tooling and never mark a feature complete.
 -   A completion claim is not acceptance. Whoever coordinates inspects the actual diff and evidence.

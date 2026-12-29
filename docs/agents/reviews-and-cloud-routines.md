@@ -1,6 +1,6 @@
 # Reviews, merging and cloud routines
 
-Part of [AGENTS.md](../../AGENTS.md). Read it before you review, rework or merge a pull request, answer a comment on one, or run as a cloud routine. "Batch review trigger" overrides the parts of "Cloud routines" that it names.
+Part of [AGENTS.md](../../AGENTS.md). Read it before you open, hand over, review, rework or merge a pull request, answer a comment on one, or run as a cloud routine. "Every rule above" includes AGENTS.md, and "the matrix" is in [delegation.md](delegation.md). "Batch review trigger" overrides the parts of "Cloud routines" that it names.
 
 ## Agent and branch workflow — October 15, 2026
 
