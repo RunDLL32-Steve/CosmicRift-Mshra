@@ -1,6 +1,6 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 22 scoped completions, 375 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 23 scoped completions, 374 open.** No original feature or milestone acceptance flag changed in this documentation audit.
 
 Defensive weapons — December 25, 2026: home stores sell the Wake Caster and the Bio Orbitor at their original values, and V fires the slot they share ([branch log](cloud/claude-project-thread-uu9ey3.md), [rules](../../server/RogueTrader.Trading/plan.d/defensive-weapons.md)). RT-F234 and RT-F245 stay open (native check); 397/22/375 unchanged.
 

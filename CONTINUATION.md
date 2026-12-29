@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 22 scoped completions, 375 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 23 scoped completions, 374 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
