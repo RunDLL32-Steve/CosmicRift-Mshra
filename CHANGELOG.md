@@ -4,6 +4,10 @@
 
 -   NEW: an automatic pilot can fly the player's ship for one tick through the same input as a person (`WorldSimulationExtensions.Tick`). Nothing in the game uses it yet, and no feature box is ticked.
 
+## Computer-controlled ship groundwork — December 29, 2026
+
+-   NEW: the simulation can move extra ships flown by automatic pilots, with the same flight rules as the player's ship. They cannot fight or be hit yet, and the game creates none. No feature box is ticked.
+
 ## Original colours on the map — December 26, 2026
 
 -   RT-F074 slice: stations, walls, gas clouds and safe-zone markings are drawn in the colours the original map gives them. Cold Harbor is green, Northern Cross red and Yankee Station purple, and most gas clouds are yellow-green or red. Cassandra and the Marianas keep the colours they had.

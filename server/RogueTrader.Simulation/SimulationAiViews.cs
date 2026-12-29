@@ -1,6 +1,4 @@
-using RogueTrader.Simulation;
-
-namespace RogueTrader.AI;
+namespace RogueTrader.Simulation;
 
 /// <summary>Builds immutable controller views from the authoritative simulation. Copies values; hands out no live state.</summary>
 public static class SimulationAiViews

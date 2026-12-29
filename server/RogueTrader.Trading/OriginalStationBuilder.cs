@@ -180,6 +180,8 @@ public static class OriginalStationBuilder
         {
             Droppable = i.Droppable,
             MaxAllowed = i.MaxAllowed.Value,
+            RawBuy = i.Buy.Value,
+            RawSell = i.Sell.Value,
         }).ToList();
         var repairs = Repairs(repairDock ?? [])
             // Steve (Nov 4 2026): the Full Repair costs 500 credits and fills the hull. NEW: the original dock does not sell it.
