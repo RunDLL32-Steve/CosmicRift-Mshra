@@ -35,49 +35,63 @@
       "name": "Tellerium",
       "unitWeight": 50000,
       "droppable": true,
-      "maxAllowed": 0
+      "maxAllowed": 0,
+      "rawBuy": 0,
+      "rawSell": 0
     },
     {
       "id": "2004",
       "name": "Refined Tellerium",
       "unitWeight": 25000,
       "droppable": false,
-      "maxAllowed": 0
+      "maxAllowed": 0,
+      "rawBuy": 0,
+      "rawSell": -1
     },
     {
       "id": "2005",
       "name": "Krandazite",
       "unitWeight": 100000,
       "droppable": true,
-      "maxAllowed": 0
+      "maxAllowed": 0,
+      "rawBuy": 0,
+      "rawSell": 0
     },
     {
       "id": "2006",
       "name": "Refined Krandazite",
       "unitWeight": 50000,
       "droppable": false,
-      "maxAllowed": 0
+      "maxAllowed": 0,
+      "rawBuy": 0,
+      "rawSell": -1
     },
     {
       "id": "2008",
       "name": "Wreckage",
       "unitWeight": 200000,
       "droppable": true,
-      "maxAllowed": 0
+      "maxAllowed": 0,
+      "rawBuy": 0,
+      "rawSell": 0
     },
     {
       "id": "2019",
       "name": "Iron Ore",
       "unitWeight": 100000,
       "droppable": true,
-      "maxAllowed": 0
+      "maxAllowed": 0,
+      "rawBuy": 0,
+      "rawSell": 0
     },
     {
       "id": "2020",
       "name": "Alloy",
       "unitWeight": 75000,
       "droppable": false,
-      "maxAllowed": 0
+      "maxAllowed": 0,
+      "rawBuy": 0,
+      "rawSell": 0
     }
   ],
   "trades": [
