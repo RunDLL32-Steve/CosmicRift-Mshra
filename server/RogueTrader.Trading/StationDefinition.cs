@@ -150,7 +150,8 @@ public sealed record UpgradeEffect
 
     /// <summary>
     /// The hyperdrive ability an owned upgrade of this kind grants (RT-F054): <see cref="WarpAbility.CoreKind"/> for the HyperCore,
-    /// <see cref="WarpAbility.JumpKind"/> or <see cref="WarpAbility.RecallKind"/> for the system. Null for every other upgrade.
+    /// <see cref="WarpAbility.JumpKind"/>, <see cref="WarpAbility.RecallKind"/>, <see cref="WarpAbility.BeaconKind"/>,
+    /// <see cref="WarpAbility.ControlledKind"/> or <see cref="WarpAbility.GateKind"/> for the system. Null for every other upgrade.
     /// Abilities are keys, not numbers: they do not touch the ship's statistics and each one holds its own slot.
     /// </summary>
     public string? WarpAbility { get; init; }

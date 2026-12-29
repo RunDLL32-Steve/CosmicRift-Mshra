@@ -39,12 +39,13 @@ public sealed class HyperDriveTests
         var station = LoadStation();
         var jump = station.WarpAbilities.Single(a => a.Kind == WarpAbility.JumpKind);
         var recall = station.WarpAbilities.Single(a => a.Kind == WarpAbility.RecallKind);
-        Assert.Equal(2, station.WarpAbilities.Count);
+        Assert.Equal(5, station.WarpAbilities.Count);
         Assert.Equal(("25", 0, 9, "2011", 1, 50, 1000), (jump.UpgradeId, jump.WarpMode, jump.WarpGroup, jump.RequiredItemId, jump.RequiredItemAmount, jump.FireDelay, jump.EntryFireDelay));
         Assert.Equal(("31", 6, 10), (recall.UpgradeId, recall.WarpMode, recall.WarpGroup));
         Assert.All(station.WarpAbilities, a => Assert.Equal(Enumerable.Repeat(-2, 16), a.EnergyCostTerrain));
-        Assert.Equal(new[] { (5000L, "2011"), (2500L, "25"), (2500L, "31") },
-            All.Select(id => station.Upgrades.Single(u => u.Id == id)).Select(u => (u.Price, u.Id)).OrderByDescending(p => p.Item1).ThenBy(p => p.Item2, StringComparer.Ordinal).ToArray());
+        Assert.Equal(new[] { (5000L, "2011"), (5000L, "30"), (3500L, "29"), (3500L, "33"), (2500L, "25"), (2500L, "31") },
+            new[] { WarpAbility.CoreId, WarpAbility.JumpId, WarpAbility.RecallId, WarpAbility.BeaconId, WarpAbility.ControlledId, WarpAbility.GateId }
+                .Select(id => station.Upgrades.Single(u => u.Id == id)).Select(u => (u.Price, u.Id)).OrderByDescending(p => p.Item1).ThenBy(p => p.Item2, StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
@@ -194,8 +195,7 @@ public sealed class HyperDriveTests
         var at = world.Player.Position;
         Assert.Equal(HyperDriveRefusal.MissingCore, Use(world, WarpAbility.JumpId, Own("25", "31")).Refusal);
         Assert.Equal(HyperDriveRefusal.NotOwned, Use(world, WarpAbility.JumpId, Own("2011", "31")).Refusal);
-        Assert.Equal(HyperDriveRefusal.UnknownAbility, Use(world, "29").Refusal); // Hyper Beacon is not implemented
-        Assert.Equal(HyperDriveRefusal.UnknownAbility, Use(world, "9999").Refusal);
+        Assert.Equal(HyperDriveRefusal.UnknownAbility, Use(world, "9999").Refusal); // Hyper Beacon ("29") is now pinned; its refusal is covered in HyperBeaconControlledGateTests
         Assert.Equal((at, energy, 0), (world.Player.Position, world.Player.Energy, world.Warps));
     }
 
