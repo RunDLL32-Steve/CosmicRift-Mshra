@@ -305,11 +305,23 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(FindAction($"upgrade:{upgrade.Id}").Text == "ACTIVE", "An owned upgrade must be shown as active.");
             Require(ReferenceEquals(worldBeforeUpgrade, readWorld()) && readWorld().Collectibles.Select(p => p.Id).SequenceEqual(pilesBeforeUpgrade),
                 "Installing an upgrade must change the ship in place, not rebuild the world or respawn piles.");
-            var noEffect = station.Upgrades.First(u => u.Effect == RogueTrader.Trading.UpgradeEffect.None);
-            Require(FindAction($"upgrade:{noEffect.Id}").Disabled, "An upgrade with no effect must not be offered.");
-            beforeRefusal = session.Profile;
-            Press($"upgrade:{noEffect.Id}");
-            Require(ReferenceEquals(beforeRefusal, session.Profile), "An upgrade with no effect must not be charged.");
+            // Key-action upgrades have no numeric stat bonus, but must remain available in the real store.
+            foreach (var (id, kind) in new[] { (WarpAbility.BeaconId, WarpAbility.BeaconKind),
+                         (WarpAbility.ControlledId, WarpAbility.ControlledKind), (WarpAbility.GateId, WarpAbility.GateKind) })
+            {
+                var keyAction = station.Upgrades.Single(u => u.Id == id);
+                Require(keyAction.Effect.WarpAbility == kind && keyAction.Effect != UpgradeEffect.None,
+                    $"{keyAction.Name} must grant its key action.");
+                Require(session.UpgradeRefusal(id) == RejectionReason.None && !FindAction($"upgrade:{id}").Disabled,
+                    $"{keyAction.Name} must be offered in the store.");
+            }
+            foreach (var noEffect in station.Upgrades.Where(u => u.Effect == UpgradeEffect.None))
+            {
+                Require(FindAction($"upgrade:{noEffect.Id}").Disabled, "An upgrade with no effect must not be offered.");
+                beforeRefusal = session.Profile;
+                Press($"upgrade:{noEffect.Id}");
+                Require(ReferenceEquals(beforeRefusal, session.Profile), "An upgrade with no effect must not be charged.");
+            }
             var unaffordable = station.Upgrades.First(u => u.Price > session.Profile.Wallet && session.UpgradeRefusal(u.Id) == RejectionReason.None);
             beforeRefusal = session.Profile;
             Press($"upgrade:{unaffordable.Id}");
