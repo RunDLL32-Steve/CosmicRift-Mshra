@@ -3,9 +3,9 @@ using RogueTrader.GameData;
 namespace RogueTrader.Simulation;
 
 /// <summary>
-/// One controlled NPC ship in a world (NEW/provisional, movement only). The ship's id comes from
-/// <see cref="ShipState.Id"/>; <see cref="Team"/> is the team reported to controllers. Only the controller's thrust and turn
-/// count in this slice: every flag (Fire, Mine, Hyper, LayMine, Bomb, Missile, Defense) is ignored. A destroyed ship stays
+/// One controlled NPC ship in a world (NEW/provisional). The ship's id comes from
+/// <see cref="ShipState.Id"/>; <see cref="Team"/> is the team reported to controllers. Only the controller's thrust, turn and
+/// Fire count in this slice: every other flag (Mine, Hyper, LayMine, Bomb, Missile, Defense) is ignored. A destroyed ship stays
 /// where it is and its controller is no longer asked.
 /// </summary>
 public sealed record NpcShipSlot(string Team, ShipState Ship, IShipController Controller);
@@ -47,12 +47,14 @@ public sealed partial class WorldSimulation
         {
             if (slot.Ship.IsDestroyed) continue;
             var input = slot.Controller.Think(SimulationAiViews.Build(this, slot.Ship, slot.Team, ships, TeamOf));
-            moves.Add((slot.Ship, new ShipInput(input.Thrust, input.Turn, Fire: false)));
+            moves.Add((slot.Ship, input with { Mine = false, Hyper = false, LayMine = false, Bomb = false, Missile = false, Defense = false }));
         }
         foreach (var (ship, input) in moves)
         {
             var (_, _, engagedHyper) = ShipMotion.Step(ship, Asteroids, Map, input);
             ShipMotion.Recharge(ship, Map, engagedHyper);
+            if (input.Fire && TryFire(ship, ship.Weapon, ship.NextFireTick, ship.GunClip, consumePlayerAmmo: false) is { } nextShot)
+                ship.NextFireTick = nextShot;
         }
     }
 

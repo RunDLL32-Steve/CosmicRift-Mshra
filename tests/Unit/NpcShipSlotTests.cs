@@ -40,15 +40,17 @@ public sealed class NpcShipSlotTests
     }
 
     [Fact]
-    public void FireFlagFiresNothing()
+    public void NonFireFlagsHaveNoProjectileMineOrShotSideEffects()
     {
         var catalog = Catalog();
-        var controller = new ScriptedController(new ShipInput(0, 0, true));
+        var controller = new ScriptedController(new ShipInput(0, 0, false, Mine: true, Hyper: true, LayMine: true, Bomb: true, Missile: true, Defense: true));
         var npc = Ship(catalog, "npc1", 100);
         var world = new WorldSimulation(catalog, npcShips: [new NpcShipSlot("pirates", npc, controller)]);
         world.Tick(default);
         Assert.Equal(0, world.ShotsFired);
         Assert.Empty(world.Projectiles);
+        Assert.Equal(0, world.MinesLaid);
+        Assert.Empty(world.Mines);
     }
 
     [Fact]

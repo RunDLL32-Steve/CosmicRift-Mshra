@@ -120,10 +120,10 @@ public sealed partial class WorldSimulation
             // Existing swept pickups precede extraction; new drops use only the current position.
             if (input.Mine && TryMine()) CollectPickups(Player.Position);
             ShipMotion.Recharge(Player, Map, engagedHyper, stopped: TickNumber < Player.RechargeOffUntil);
-            if (input.Fire && TryFire(Player.Weapon, Player.NextFireTick, Player.GunClip) is { } nextShot) Player.NextFireTick = nextShot;
-            if (input.Bomb && Player.Bomb is { } bomb && TryFire(bomb, Player.NextBombTick, Player.BombClip) is { } nextBomb) Player.NextBombTick = nextBomb;
-            if (input.Missile && Player.Missile is { } missile && TryFire(missile, Player.NextMissileTick, Player.MissileClip) is { } nextMissile) Player.NextMissileTick = nextMissile;
-            if (input.Defense && Player.Defense is { } defense && TryFire(defense, Player.NextDefenseTick, Player.DefenseClip) is { } nextDefense) Player.NextDefenseTick = nextDefense;
+            if (input.Fire && TryFire(Player, Player.Weapon, Player.NextFireTick, Player.GunClip, consumePlayerAmmo: true) is { } nextShot) Player.NextFireTick = nextShot;
+            if (input.Bomb && Player.Bomb is { } bomb && TryFire(Player, bomb, Player.NextBombTick, Player.BombClip, consumePlayerAmmo: true) is { } nextBomb) Player.NextBombTick = nextBomb;
+            if (input.Missile && Player.Missile is { } missile && TryFire(Player, missile, Player.NextMissileTick, Player.MissileClip, consumePlayerAmmo: true) is { } nextMissile) Player.NextMissileTick = nextMissile;
+            if (input.Defense && Player.Defense is { } defense && TryFire(Player, defense, Player.NextDefenseTick, Player.DefenseClip, consumePlayerAmmo: true) is { } nextDefense) Player.NextDefenseTick = nextDefense;
             if (input.LayMine) TryLayMine();
             // Laying a mine is an item use, which the emulator counts as activity like a shot.
             TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
@@ -320,25 +320,29 @@ public sealed partial class WorldSimulation
         }
     }
 
-    /// <summary>Fires <paramref name="weapon"/> and returns the first tick it may fire again; null when it does not fire.</summary>
-    private long? TryFire(WeaponDefinition weapon, long readyTick, ClipState clip)
+    /// <summary>
+    /// Fires <paramref name="weapon"/> from <paramref name="ship"/> and returns the first tick it may fire again; null when it does
+    /// not fire. <paramref name="consumePlayerAmmo"/> draws an ammo weapon's rounds from the player's hold; NPC ships have no hold
+    /// in this slice, so their shots use energy only (NEW/provisional).
+    /// </summary>
+    private long? TryFire(ShipState ship, WeaponDefinition weapon, long readyTick, ClipState clip, bool consumePlayerAmmo)
     {
-        if (TickNumber < readyTick || Player.Energy < weapon.EnergyCost || TickNumber < Player.FireOffUntil || !clip.HasShot(weapon.Clip, TickNumber))
+        if (TickNumber < readyTick || ship.Energy < weapon.EnergyCost || TickNumber < ship.FireOffUntil || !clip.HasShot(weapon.Clip, TickNumber))
             return null;
-        if (IsSafe(Player))
+        if (IsSafe(ship))
         {
-            ShotsRefusedInSafeZone++;
+            if (ReferenceEquals(ship, Player)) ShotsRefusedInSafeZone++;
             return null;
         }
-        if (weapon.Ammo is { } ammo && !TryUseAmmo(ammo)) return null;
-        Player.Energy -= weapon.EnergyCost;
+        if (weapon.Ammo is { } ammo && consumePlayerAmmo && !TryUseAmmo(ammo)) return null;
+        ship.Energy -= weapon.EnergyCost;
         clip.Spend(weapon.Clip, TickNumber);
         // With the nose at a wall the muzzle lies inside it: the shot starts in front of the wall, so it bounces or bursts on the near side.
-        var position = InFrontOfWall(Player.Position, Direction(Player.Heading) * (Player.Radius + weapon.ProjectileRadius + 1));
+        var position = InFrontOfWall(ship.Position, Direction(ship.Heading) * (ship.Radius + weapon.ProjectileRadius + 1));
         if (weapon.Shots is { } shots)
-            Launch(_projectiles, shots, Player.Id, position, Player.Heading, Player.Velocity, Player.Position);
+            Launch(_projectiles, shots, ship.Id, position, ship.Heading, ship.Velocity, ship.Position);
         else
-            Launch(_projectiles, weapon, Player.Id, position, Player.Heading, Player.Velocity);
+            Launch(_projectiles, weapon, ship.Id, position, ship.Heading, ship.Velocity);
         ShotsFired++;
         Report(ShotEventKind.Fired, weapon.Id, position);
         return TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
