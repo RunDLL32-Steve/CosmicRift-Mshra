@@ -27,6 +27,8 @@ public partial class WorldView : Node2D
         }
     }
     private OriginalLevelArt? _levelArt;
+    /// <summary>The five original type-9 background sprites (planets and nebula); null draws none. Drawn behind the placed level art.</summary>
+    public OriginalBackgroundArt? BackgroundArt { get; set; }
     /// <summary>Provisional station marker (queue M8). With <see cref="LevelArt"/> staged, the original station sprites stand on the map and only the name and dock ring are drawn here.</summary>
     public (System.Numerics.Vector2 Position, float DockRadius, string Name)? Station { get; set; }
     /// <summary>Provisional refinery marker (queue M7 mining slice), drawn like the station.</summary>
@@ -149,6 +151,8 @@ public partial class WorldView : Node2D
         if (_world is null) return;
         var player = ToGodot(_world.Player.Position);
         DrawStars(player);
+        if (BackgroundArt is not null)
+            foreach (var index in BackgroundArt.Visible(VisibleWorldRect())) BackgroundArt.Draw(this, index);
         if (_mapTexture is not null && _map is not null)
             DrawTextureRect(_mapTexture, new Rect2(Vector2.Zero, new Vector2(_map.PixelWidth, _map.PixelHeight)), false);
         if (_levelArt is not null && _map is not null)

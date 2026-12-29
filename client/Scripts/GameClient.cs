@@ -173,6 +173,7 @@ public partial class GameClient : Node2D
             _view = new WorldView { Originals = _originals, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
             _levelArt = OriginalLevelArt.LoadIfAvailable();
             _view.LevelArt = _levelArt;
+            _view.BackgroundArt = OriginalBackgroundArt.LoadIfAvailable();
             if (_levelArt is not null) GD.Print($"ORIGINAL_LEVEL_ART: {_levelArt.Entities.Length} placed sprites, {_levelArt.Objects.Count} objects.");
             if (OriginalShotArt.LoadIfAvailable() is { } shotArt) _view.Shots = new ShotEffects(shotArt);
             _view.Station = (new System.Numerics.Vector2(_stationDefinition.X, _stationDefinition.Y), _stationDefinition.DockRadius, _stationDefinition.Name);
