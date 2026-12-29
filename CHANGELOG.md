@@ -1,5 +1,9 @@
 # Changelog
 
+## Computer pilot groundwork — December 29, 2026
+
+-   NEW: an automatic pilot can fly the player's ship for one tick through the same input as a person (`WorldSimulationExtensions.Tick`). Nothing in the game uses it yet, and no feature box is ticked.
+
 ## Computer-controlled ship groundwork — December 29, 2026
 
 -   NEW: the simulation can move extra ships flown by automatic pilots, with the same flight rules as the player's ship. They cannot fight or be hit yet, and the game creates none. No feature box is ticked.
