@@ -4,8 +4,9 @@ using RogueTrader.Trading;
 namespace RogueTrader.UnitTests;
 
 /// <summary>
-/// RT-F037: a negative <c>aliveTime</c> (f[110]) is a sentinel whose meaning is open, so
-/// <see cref="OriginalShipPhysics.LifetimeSeconds"/> refuses it instead of taking its absolute value.
+/// RT-F037: <see cref="OriginalShipPhysics.LifetimeSeconds"/> reads plain lifetimes only, so it refuses a negative
+/// <c>aliveTime</c> (f[110]) instead of taking its absolute value. The sign's native meaning is open; the weapon store's
+/// RECONSTRUCTED reading (that long, then it explodes) belongs to <see cref="OriginalWeaponBuilder"/>.
 /// Asset-free synthetic pin: the real MIRV row is covered only by the asset-gated
 /// <c>G10ProjectileUnitTests.SentinelsAndStillProjectilesAreRefusedNotRead</c>.
 /// </summary>
