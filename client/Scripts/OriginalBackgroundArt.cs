@@ -22,9 +22,22 @@ public sealed class OriginalBackgroundArt
 
     private OriginalBackgroundArt(OriginalBackgroundDocument document, Func<string, Texture2D?> load)
     {
-        Objects = document.Objects;
-        _textures = new Texture2D[Objects.Count];
-        for (var i = 0; i < Objects.Count; i++) _textures[i] = LoadTexture(Objects[i], load);
+        var objects = new List<OriginalBackgroundDocument.BackgroundObject>();
+        var textures = new List<Texture2D>();
+        foreach (var sprite in document.Objects)
+        {
+            try
+            {
+                textures.Add(LoadTexture(sprite, load));
+                objects.Add(sprite);
+            }
+            catch (InvalidOperationException exception)
+            {
+                GD.PushWarning($"Original background object omitted: {exception.Message}");
+            }
+        }
+        Objects = objects;
+        _textures = textures.ToArray();
     }
 
     /// <summary>Validates the staged document (shared pure parser) and loads each atlas texture.</summary>

@@ -60,9 +60,10 @@ public sealed class OriginalBackgroundDocumentTests
     }
 
     [Fact]
-    public void EmptyObjectsAreRejected()
+    public void EmptyObjectsAreAcceptedButMissingObjectsAreRejected()
     {
-        Assert.Throws<InvalidOperationException>(() => OriginalBackgroundDocument.Parse(DocumentJson([])));
+        Assert.Empty(OriginalBackgroundDocument.Parse(DocumentJson([])).Objects);
+        Assert.Throws<InvalidOperationException>(() => OriginalBackgroundDocument.Parse($$"""{"schemaVersion":1,"canonicalCommit":"{{OriginalBackgroundDocument.CanonicalCommit}}"}"""));
     }
 
     [Fact]

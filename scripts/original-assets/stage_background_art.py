@@ -19,6 +19,7 @@ import csv
 import json
 from pathlib import Path
 import sys
+import tempfile
 from decode_blo import parse_blo, decode_cfs, FormatError
 from stage_level_art import COMMIT, ROOT, child, pinned_blo_hashes, read_pinned, sha
 
@@ -65,40 +66,53 @@ def stage(source: Path, manifest_path: Path, out: Path) -> dict:
     rows = parallax_rows(lio_bytes.decode("latin-1"))
 
     pins = pinned_blo_hashes()
-    archives: dict[str, tuple[str, bytes, dict]] = {}
-    objects = []
-    out.mkdir(parents=True, exist_ok=True)
-    for row in rows:
-        key = row["group"].casefold()
-        if key not in archives:
-            pinned = next((path for path in pins if path.casefold() == f"blo/{key}.blo"), None)
-            if pinned is None:
-                raise ValueError(f"Archive is not a pinned canonical BLO: {row['group']}")
-            data = read_pinned(source, pinned, *pins[pinned])
-            archives[key] = (pinned, data, {entry["objectName"].casefold(): entry for entry in parse_blo(data)[1]})
-        pinned, data, directory = archives[key]
-        entry = directory.get(f"{row['member']}.cfs".casefold())
-        if entry is None:
-            raise ValueError(f"Member {row['member']}.cfs is absent from {pinned}")
-        metadata, image = decode_cfs(data[entry["dataOffset"]:entry["dataOffset"] + entry["sizeBytes"]])
-        relative = f"{Path(pinned).stem}/{Path(entry['objectName']).stem}.png"
-        png = child(out, relative)
-        png.parent.mkdir(parents=True, exist_ok=True)
-        image.save(png, optimize=False)
-        objects.append({**row, "archive": pinned, "member": entry["objectName"], "png": relative,
-            "pngSha256": sha(png.read_bytes()), "width": metadata["width"], "height": metadata["height"],
-            "rowCount": metadata["rowCount"], "columnCount": metadata["columnCount"],
-            "frameCount": metadata["frameCount"], "animationTime": metadata["animationTime"]})
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="background-stage-", dir=out.parent) as temporary:
+        staging = Path(temporary)
+        archives: dict[str, tuple[str, bytes, dict]] = {}
+        objects = []
+        for row in rows:
+            key = row["group"].casefold()
+            if key not in archives:
+                pinned = next((path for path in pins if path.casefold() == f"blo/{key}.blo"), None)
+                if pinned is None:
+                    raise ValueError(f"Archive is not a pinned canonical BLO: {row['group']}")
+                data = read_pinned(source, pinned, *pins[pinned])
+                archives[key] = (pinned, data, {entry["objectName"].casefold(): entry for entry in parse_blo(data)[1]})
+            pinned, data, directory = archives[key]
+            entry = directory.get(f"{row['member']}.cfs".casefold())
+            if entry is None:
+                print(f"BACKGROUND_ART_OMITTED row {row['row']}: member {row['member']}.cfs is absent from {pinned}", file=sys.stderr)
+                continue
+            try:
+                metadata, image = decode_cfs(data[entry["dataOffset"]:entry["dataOffset"] + entry["sizeBytes"]])
+            except FormatError as exception:
+                print(f"BACKGROUND_ART_OMITTED row {row['row']}: cannot decode {entry['objectName']}: {exception}", file=sys.stderr)
+                continue
+            relative = f"{Path(pinned).stem}/{Path(entry['objectName']).stem}.png"
+            png = child(staging, relative)
+            png.parent.mkdir(parents=True, exist_ok=True)
+            image.save(png, optimize=False)
+            objects.append({**row, "archive": pinned, "member": entry["objectName"], "png": relative,
+                "pngSha256": sha(png.read_bytes()), "width": metadata["width"], "height": metadata["height"],
+                "rowCount": metadata["rowCount"], "columnCount": metadata["columnCount"],
+                "frameCount": metadata["frameCount"], "animationTime": metadata["animationTime"]})
 
-    read_pinned(source, LIO_PATH, len(lio_bytes), sha(lio_bytes))
-    for pinned, _, _ in archives.values():
-        read_pinned(source, pinned, *pins[pinned])
-    document = {"schemaVersion": SCHEMA_VERSION, "canonicalCommit": COMMIT,
-        "source": {"lio": LIO_PATH, "lioSha256": sha(lio_bytes)},
-        "objects": objects}
-    child(out, "background.json").write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
-    print("BACKGROUND_ART_STAGE_PASS " + json.dumps({"objects": len(objects), "output": str(out)}))
-    return document
+        read_pinned(source, LIO_PATH, len(lio_bytes), sha(lio_bytes))
+        for pinned, _, _ in archives.values():
+            read_pinned(source, pinned, *pins[pinned])
+        document = {"schemaVersion": SCHEMA_VERSION, "canonicalCommit": COMMIT,
+            "source": {"lio": LIO_PATH, "lioSha256": sha(lio_bytes)},
+            "objects": objects}
+        child(staging, "background.json").write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+        out.mkdir(parents=True, exist_ok=True)
+        for obj in objects:
+            target = child(out, obj["png"])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            child(staging, obj["png"]).replace(target)
+        child(staging, "background.json").replace(child(out, "background.json"))
+        print("BACKGROUND_ART_STAGE_PASS " + json.dumps({"objects": len(objects), "output": str(out)}))
+        return document
 
 
 def main() -> int:
