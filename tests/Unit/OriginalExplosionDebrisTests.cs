@@ -91,18 +91,18 @@ public sealed class OriginalExplosionDebrisTests
     }
 
     [RequiresOriginalAssetsFact]
-    public void DebrisRowsDifferOnlyInIdNameAndFirstEightEntryIds()
+    public void DebrisRowsDifferOnlyInIdNameAndSixEntryIdsWithinFirstEight()
     {
         var skithzar = Resolve(3007);
         var terran = Resolve(3000);
-        // f[0..96] except id f[2] and name f[3]; f[97..144] are the first eight stride-6
-        // entries (97, 103, 109, 115, 121, 127, 133, 139), whose ids differ;
-        // f[145..174] are the remaining five entries and the tail.
-        for (var i = 0; i <= 96; i++)
-            if (i is not (2 or 3))
-                Assert.True(skithzar.Fields[i].Value == terran.Fields[i].Value, $"f[{i}]");
-        for (var i = 145; i < 175; i++)
-            Assert.True(skithzar.Fields[i].Value == terran.Fields[i].Value, $"f[{i}]");
+        // Six entry ids differ, within the first eight stride-6 entries
+        // (starts 97, 103, 109, 115, 121, 127, 133, 139): f[103] and f[115]
+        // both hold 3001 in both rows, and the last five entries match.
+        Assert.Equal(skithzar.FieldCount, terran.FieldCount);
+        var differing = Enumerable.Range(0, skithzar.FieldCount)
+            .Where(i => skithzar.Fields[i].Value != terran.Fields[i].Value)
+            .ToArray();
+        Assert.Equal([2, 3, 97, 109, 121, 127, 133, 139], differing);
     }
 
     private static void AssertChunk(OriginalItemReferences m, int row, int id, string name, string debrisMember,
