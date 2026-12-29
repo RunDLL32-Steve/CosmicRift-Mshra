@@ -29,9 +29,8 @@ public sealed class RequiresRogueInfcmdlstTxtFactAttribute : FactAttribute
 /// RT-F369 (help display only). Synthetic parser/formatter/provenance tests always run. Oracle tests read the archived
 /// infcmdlst.txt (InfantryOnline/Zone-Assets 401633b9, git blob d644a34e, 11315 bytes; NOT committed) from
 /// RT_ROGUE_INFCMDLST_TXT. No listed command is executed here.
-/// Blind test 1/4 of PR 197 tests kept in this file (renamed where they duplicated a name); two pinned
-/// trailing-line expectations were corrected to preserve the pinned file's 31 leading spaces on line 134
-/// (the parser keeps trailing Text untrimmed, as the synthetic test below also asserts).
+/// Blind test 1/4 of PR 197 tests kept in this file (renamed where they duplicated a name).
+/// Blind test 2/4 AC05/AC07: trailing Text is trimmed (pinned line 134's 31 leading spaces stay only in RawLine).
 /// </summary>
 public sealed class OriginalCommandListingTests
 {
@@ -74,7 +73,7 @@ public sealed class OriginalCommandListingTests
         Assert.Equal(11, l.TrailingLines[0].LineNumber);
         Assert.Equal("Updated to match the commands in 1.05.", l.TrailingLines[0].Text);
         Assert.Equal(13, l.TrailingLines[1].LineNumber);
-        Assert.Equal("                               - gambit,the One Spirit guy.", l.TrailingLines[1].Text);
+        Assert.Equal("- gambit,the One Spirit guy.", l.TrailingLines[1].Text);
     }
 
     // Blind-test AC01 (corrected): line 1 blank, 2 title, 3 separator, 4 blank, 5 first section.
@@ -150,7 +149,7 @@ public sealed class OriginalCommandListingTests
             "*commands (used by sys-ops and owners of private arenas)",
             "*warp - Warps.",
             "Updated to match the commands in 1.05.",
-            "                               - gambit,the One Spirit guy."), formatted);
+            "- gambit,the One Spirit guy."), formatted);
         Assert.False(formatted.EndsWith("\n"));
     }
 
@@ -471,7 +470,7 @@ public sealed class OriginalCommandListingTests
         Assert.Equal("Displays a list of all the players in the permission list.", last.Description);
     }
 
-    // Corrected from the blind test: pinned line 134 has 31 leading spaces, preserved by Strip.
+    // Blind test 2/4 AC05: pinned line 134's leading whitespace is trimmed from Text; RawLine keeps it.
     [RequiresRogueInfcmdlstTxtFact]
     public void PinnedTrailingSignatureIsStrippedButRawPreserved()
     {
@@ -479,12 +478,13 @@ public sealed class OriginalCommandListingTests
         Assert.Equal(132, l.TrailingLines[0].LineNumber);
         Assert.Equal("Updated to match the commands in 1.05.", l.TrailingLines[0].Text);
         Assert.Equal(134, l.TrailingLines[1].LineNumber);
-        Assert.Equal(new string(' ', 31) + "- gambit,the One Spirit guy.", l.TrailingLines[1].Text);
-        Assert.Contains("~", l.TrailingLines[1].RawLine);
+        Assert.Equal("- gambit,the One Spirit guy.", l.TrailingLines[1].Text);
+        Assert.Contains("~B~4gambit~B~2", l.TrailingLines[1].RawLine);
+        Assert.Contains("~B~4One Spirit~2~B", l.TrailingLines[1].RawLine);
         Assert.NotEqual(l.TrailingLines[1].Text, l.TrailingLines[1].RawLine);
     }
 
-    // Corrected from the blind test: formatted last line preserves line 134's 31 leading spaces.
+    // Blind test 2/4 AC07: formatted last line is the trimmed trailing text.
     [RequiresRogueInfcmdlstTxtFact]
     public void FormatsPinnedFileWith126Lines()
     {
@@ -495,7 +495,30 @@ public sealed class OriginalCommandListingTests
         Assert.Equal("?commands", lines[1]);
         Assert.Equal("?accountinfo - Shows all your aliases and their usage.", lines[2]);
         Assert.Equal("Updated to match the commands in 1.05.", lines[^2]);
-        Assert.Equal(new string(' ', 31) + "- gambit,the One Spirit guy.", lines[^1]);
+        Assert.Equal("- gambit,the One Spirit guy.", lines[^1]);
         Assert.False(text.EndsWith('\n'));
+    }
+
+    // Blind test 2/4 supplementary: the local reference copy, when present, loads through
+    // Load (hash-verified) and its trailing text is trimmed, without relying on the env var.
+    [Fact]
+    public void LocalReferenceCopyLoadsAndTrailingTextIsStripped()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        string? found = null;
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, ".tools", "compatibility", "references", "rogue-original-help", "infcmdlst.txt");
+            if (File.Exists(candidate)) { found = candidate; break; }
+            dir = dir.Parent;
+        }
+        if (found == null) return; // Ignored .tools reference copy is not always present.
+        var l = OriginalCommandListing.Load(found);
+        Assert.Equal(134, l.LineCount);
+        Assert.Equal(120, l.Entries.Count);
+        Assert.Equal("- gambit,the One Spirit guy.", l.TrailingLines[1].Text);
+        var lines = CommandListingHelp.Format(l).Split('\n');
+        Assert.Equal(126, lines.Length);
+        Assert.Equal("- gambit,the One Spirit guy.", lines[^1]);
     }
 }

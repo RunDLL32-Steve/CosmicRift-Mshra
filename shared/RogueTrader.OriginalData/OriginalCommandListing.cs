@@ -153,7 +153,7 @@ public sealed class OriginalCommandListing
             if (entries.Count == 0)
                 throw new OriginalDataException($"{sourceFile} line {no}: unrecognised line before any command entry.");
             inTrailing = true;
-            trailing.Add(new CommandListingTrailingLine(no, raw, Strip(raw, sourceFile, no)));
+            trailing.Add(new CommandListingTrailingLine(no, raw, Strip(raw, sourceFile, no).Trim()));
         }
         if (title is null)
             throw new OriginalDataException($"{sourceFile}: missing title line.");
