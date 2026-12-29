@@ -70,6 +70,24 @@ public sealed class MiningRewardTests
         Assert.Equal((-1, -1), (rows.Single(r => r.Row == 54).F(18), rows.Single(r => r.Row == 54).F(19)));
     }
 
+    [RequiresOriginalAssetsFact]
+    public void MineralF22AndF25_AreRawPreservedAndNotApplied()
+    {
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var row = OriginalMineralSpawns.Load(OriginalAssets.Root!, items)[0];
+        // f[22]/f[25] semantics are undecoded: pin that they survive in Source.Raw
+        // and that changing only them changes no derived spawn field.
+        var changed = row with
+        {
+            Raw = row.Raw.Select(r => r.FieldIndex is 22 or 25 ? new OriginalInt(r.FieldIndex, r.Value + 7, r.IsNegativeSentinel) : r).ToArray()
+        };
+        var before = OriginalMineralFieldBuilder.Build([row], 80, 1, 720, 2).Spawns.Single();
+        var after = OriginalMineralFieldBuilder.Build([changed], 80, 1, 720, 2).Spawns.Single();
+        Assert.Equal(before.Source.Raw["f22"] + 7, after.Source.Raw["f22"]);
+        Assert.Equal(before.Source.Raw["f25"] + 7, after.Source.Raw["f25"]);
+        Assert.Equal(before with { Source = before.Source with { Raw = after.Source.Raw } }, after);
+    }
+
     [Fact]
     public void ShippedMineralField_IsLabelledAndReadsTheRawFieldsAsTheEmulatorDoes()
     {
