@@ -8,8 +8,14 @@ namespace RogueTrader.UnitTests.Server;
 
 public sealed class MultiShipSessionTests
 {
-    private static MultiShipSession NewSession(SessionOptions? options = null, WorldSimulation? world = null) =>
-        new(world ?? new WorldSimulation(TestWorld.ExternalCatalog()), options);
+    private static MultiShipSession NewSession(SessionOptions? options = null, WorldSimulation? world = null, IWarpRandom? warpRandom = null) =>
+        new(world ?? new WorldSimulation(TestWorld.ExternalCatalog()), options, warpRandom);
+
+    private static SectorMap WarpMap(params WarpFieldDefinition[] fields) =>
+        new(100, 100, new byte[100 * 100], new int[16], 48, 48, null, fields, initialEntryWarpGroup: 0);
+
+    private static WarpFieldDefinition WarpField(float x, float y, int group = 0, WarpFieldMode mode = WarpFieldMode.Anybody, int param = 0) =>
+        new(1, "warp", (int)x + 48, (int)y + 48, x, y, 64, 64, 0, -3, 0, 500, 0, 500, group, mode, param, "");
 
     private static PlayerInput Input(uint tick, uint seq, float thrust = 1, float turn = 0, InputFlags flags = InputFlags.None) =>
         new(tick, seq, 0, thrust, turn, flags);
@@ -40,6 +46,30 @@ public sealed class MultiShipSessionTests
         Assert.Equal(Vector2.Zero, s.World.JoinedShips[0].Velocity);
         s.Step(); // neutral
         Assert.Equal(new Vector2(10, 20), s.World.JoinedShips[0].Position);
+    }
+
+    [Fact]
+    public void JoinWithMapUsesWarpGroupPositionAndFallbackHeading()
+    {
+        var world = new WorldSimulation(TestWorld.ExternalCatalog(), map: WarpMap(WarpField(500, 500, mode: WarpFieldMode.SpecificTeam, param: 0)));
+        var s = NewSession(world: world, warpRandom: new SeededWarpRandom(0));
+        var fallback = s.World.Catalog.Sector.SpawnOf(0);
+        var r = s.Join("a", s.World.Catalog.Ship.Id, 0);
+        Assert.True(r.Accepted);
+        Assert.Equal((500f, 500f), (r.X, r.Y));
+        Assert.Equal(fallback.Heading, r.Heading);
+        Assert.Equal(new Vector2(500, 500), s.World.JoinedShips[0].Position);
+    }
+
+    [Fact]
+    public void JoinWithMapWithoutResolvingWarpFallsBackToSectorSpawn()
+    {
+        var world = new WorldSimulation(TestWorld.ExternalCatalog(), map: WarpMap(WarpField(500, 500, group: 5)));
+        var s = NewSession(world: world, warpRandom: new SeededWarpRandom(0));
+        var fallback = s.World.Catalog.Sector.SpawnOf(0);
+        var r = s.Join("a", s.World.Catalog.Ship.Id, 0);
+        Assert.True(r.Accepted);
+        Assert.Equal((fallback.X, fallback.Y, fallback.Heading), (r.X, r.Y, r.Heading));
     }
 
     [Fact]
