@@ -101,6 +101,8 @@ def stage(source: Path, manifest_path: Path, out: Path) -> dict:
         read_pinned(source, LIO_PATH, len(lio_bytes), sha(lio_bytes))
         for pinned, _, _ in archives.values():
             read_pinned(source, pinned, *pins[pinned])
+        if not objects:
+            raise ValueError("No usable background sprites, previous staging unchanged")
         document = {"schemaVersion": SCHEMA_VERSION, "canonicalCommit": COMMIT,
             "source": {"lio": LIO_PATH, "lioSha256": sha(lio_bytes)},
             "objects": objects}

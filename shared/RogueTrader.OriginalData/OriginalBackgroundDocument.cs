@@ -63,7 +63,7 @@ public sealed class OriginalBackgroundDocument
     {
         var raw = JsonSerializer.Deserialize<RawDocument>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
             ?? throw new InvalidOperationException("Invalid original background art JSON.");
-        if (raw.SchemaVersion != SchemaVersion || raw.CanonicalCommit != CanonicalCommit || raw.Objects is null)
+        if (raw.SchemaVersion != SchemaVersion || raw.CanonicalCommit != CanonicalCommit || raw.Objects is not { Count: > 0 })
             throw new InvalidOperationException("Original background art schema or canonical commit mismatch; re-run stage_background_art.py.");
         for (var i = 0; i < raw.Objects.Count; i++)
         {
@@ -112,6 +112,6 @@ public sealed class OriginalBackgroundDocument
     {
         public int SchemaVersion { get; set; }
         public string CanonicalCommit { get; set; } = "";
-        public List<BackgroundObject>? Objects { get; set; }
+        public List<BackgroundObject> Objects { get; set; } = [];
     }
 }
