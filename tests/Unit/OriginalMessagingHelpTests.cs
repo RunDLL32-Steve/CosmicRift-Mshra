@@ -80,13 +80,23 @@ public sealed class OriginalMessagingHelpTests
     }
 
     [Fact]
-    public void RejectsBodyBeforeFirstHeadingEmptyBlankOnlyAndDuplicateHeadings()
+    public void RejectsBodyBeforeFirstHeadingEmptyAndBlankOnly()
     {
         Assert.Throws<OriginalDataException>(() => OriginalMessagingHelp.Parse("stray body\nCOMMUNICATION\n", "t.txt"));
         Assert.Throws<OriginalDataException>(() => OriginalMessagingHelp.Parse("", "t.txt"));
         Assert.Throws<OriginalDataException>(() => OriginalMessagingHelp.Parse("\n\n", "t.txt"));
         Assert.Throws<OriginalDataException>(() => OriginalMessagingHelp.Parse("  \n\t\n", "t.txt"));
-        Assert.Throws<OriginalDataException>(() => OriginalMessagingHelp.Parse("COMMUNICATION\na\nCOMMUNICATION\nb\n", "t.txt"));
+    }
+
+    [Fact]
+    public void DuplicateHeadingStartsANewSection()
+    {
+        var help = OriginalMessagingHelp.Parse("COMMUNICATION\n\nFirst\nCOMMUNICATION\n\nSecond\n", "t.txt");
+        Assert.Equal(2, help.Sections.Count);
+        Assert.Equal("COMMUNICATION", help.Sections[0].Heading);
+        Assert.Equal("COMMUNICATION", help.Sections[1].Heading);
+        Assert.Equal(new[] { "", "First" }, help.Sections[0].Lines);
+        Assert.Equal(new[] { "", "Second" }, help.Sections[1].Lines);
     }
 
     [Fact]

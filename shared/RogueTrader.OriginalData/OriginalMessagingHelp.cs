@@ -101,8 +101,9 @@ public sealed class OriginalMessagingHelp
     /// <summary>
     /// Parses comms.txt text with no provenance check (synthetic tests). A line is a heading only when it equals one of
     /// the six known heading strings exactly (ordinal, case-sensitive); every other line is a body line of the current
-    /// section, kept verbatim (including blank lines and leading/trailing spaces). CRLF is accepted. Body before the
-    /// first heading, an empty or blank-only document, and a repeated heading raise <see cref="OriginalDataException"/>.
+    /// section, kept verbatim (including blank lines and leading/trailing spaces). CRLF is accepted. A repeated
+    /// heading starts a new section (sections are never merged). Body before the first heading, and an empty or
+    /// blank-only document, raise <see cref="OriginalDataException"/>.
     /// </summary>
     public static OriginalMessagingHelp Parse(string text, string sourceFile)
     {
@@ -111,14 +112,11 @@ public sealed class OriginalMessagingHelp
         var count = lines.Length;
         if (count > 0 && lines[^1].Length == 0) count--;
         var sections = new List<(int LineNumber, string Heading, List<string> Body)>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < count; i++)
         {
             var raw = lines[i].TrimEnd('\r');
             if (HeadingSet.Contains(raw))
             {
-                if (!seen.Add(raw))
-                    throw new OriginalDataException($"{sourceFile} line {i + 1}: heading '{raw}' appears more than once.");
                 sections.Add((i + 1, raw, []));
                 continue;
             }
