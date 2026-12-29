@@ -629,7 +629,7 @@ public sealed class StationProfileSession
 
         async Task<TransactionResult?> GrantAsync() => await _processor.GrantRewardAsync(new TransactionContext(profileId, StationAccessVerified: false),
             new GrantRewardRequest(PilotKillTransactionId(worldInstanceId, tick, victimId, payout.PilotId), profileId, $"pilotkill:{victimId}",
-                Math.Max(0, payout.Cash), new Dictionary<string, int>(), Math.Max(0, payout.Bounty), Math.Max(0, payout.Points), Math.Max(0, payout.Experience)), ct).ConfigureAwait(false);
+                Math.Max(0, payout.Cash), new Dictionary<string, int>(), Math.Max(0, payout.Bounty), payout.Points, payout.Experience), ct).ConfigureAwait(false);
     }
 
     /// <summary>

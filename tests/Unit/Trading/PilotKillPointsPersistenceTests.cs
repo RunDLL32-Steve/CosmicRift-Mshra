@@ -66,18 +66,36 @@ public sealed class PilotKillPointsPersistenceTests
     }
 
     [Fact]
-    public async Task NegativePayoutParts_AreFlooredToZero()
+    public async Task NegativeCashAndBountyAreFloored()
     {
         var session = await OpenAsync(new InMemoryProfileRepository());
         var wallet = session.Profile!.Wallet;
-        var paid = await session.GrantPilotKillPayoutAsync("w", 1, "v", new PilotKillPayout(Pilot, -5, -3, 10, -2));
+        var paid = await session.GrantPilotKillPayoutAsync("w", 1, "v", new PilotKillPayout(Pilot, -5, 3, 10, -2));
         Assert.Equal(TransactionStatus.Applied, paid!.Status);
         Assert.Equal(wallet, session.Profile.Wallet);
         Assert.Equal(0, session.Profile.Bounty);
         Assert.Equal(10, session.Profile.Points);
-        Assert.Equal(0, session.Profile.Experience);
+        Assert.Equal(3, session.Profile.Experience);
     }
 
+    [Theory]
+    [InlineData(-1, 3)]
+    [InlineData(3, -1)]
+    public async Task MixedPayoutWithNegativePointsOrExperienceIsRejected(int points, int experience)
+    {
+        var session = await OpenAsync(new InMemoryProfileRepository());
+        var before = session.Profile!;
+        var wallet = before.Wallet;
+        var revision = before.Revision;
+        var result = await session.GrantPilotKillPayoutAsync("w", 1, "v", new PilotKillPayout(Pilot, 100, experience, points, 10));
+        Assert.Equal(TransactionStatus.Rejected, result!.Status);
+        Assert.Equal(wallet, session.Profile!.Wallet);
+        Assert.Equal(revision, session.Profile.Revision);
+        Assert.Equal(0, session.Profile.Bounty);
+        Assert.Equal(0, session.Profile.Points);
+        Assert.Equal(0, session.Profile.Experience);
+        Assert.Null(await session.GrantPilotKillPayoutAsync("w", 2, "v", new PilotKillPayout(Pilot, -1, -1, -1, -1)));
+    }
     [Fact]
     public async Task PayoutForAnotherPilot_ChangesNoPointsOrExperience()
     {
