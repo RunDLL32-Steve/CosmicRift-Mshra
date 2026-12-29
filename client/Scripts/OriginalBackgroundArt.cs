@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Godot;
+using RogueTrader.OriginalData;
 
 namespace RogueTrader.Client;
 
@@ -13,67 +14,22 @@ namespace RogueTrader.Client;
 /// </summary>
 public sealed class OriginalBackgroundArt
 {
-    public sealed class BackgroundObject
-    {
-        public int Row { get; set; }
-        public int Id { get; set; }
-        public string Name { get; set; } = "";
-        public int X { get; set; }
-        public int Y { get; set; }
-        public int F10 { get; set; }
-        public string Group { get; set; } = "";
-        public string Member { get; set; } = "";
-        public int F19 { get; set; }
-        public string Archive { get; set; } = "";
-        public string Png { get; set; } = "";
-        public int Width { get; set; }
-        public int Height { get; set; }
-        public int RowCount { get; set; }
-        public int ColumnCount { get; set; }
-        public int FrameCount { get; set; }
-        public int AnimationTime { get; set; }
-    }
-
-    private sealed class Document
-    {
-        public int SchemaVersion { get; set; }
-        public string CanonicalCommit { get; set; } = "";
-        public List<BackgroundObject> Objects { get; set; } = [];
-    }
-
-    private const string CanonicalCommit = "eb1514eaae7f9b9425307d9cc043c74ecdd15e35";
-    private const int SchemaVersion = 1;
     private const string ResourceRoot = "res://OriginalContent/background/";
 
     private readonly Texture2D[] _textures;
-    public IReadOnlyList<BackgroundObject> Objects { get; }
+    public IReadOnlyList<OriginalBackgroundDocument.BackgroundObject> Objects { get; }
     public int Count => Objects.Count;
 
-    private OriginalBackgroundArt(Document document, Func<string, Texture2D?> load)
+    private OriginalBackgroundArt(OriginalBackgroundDocument document, Func<string, Texture2D?> load)
     {
-        if (document.SchemaVersion != SchemaVersion || document.CanonicalCommit != CanonicalCommit ||
-            document.Objects is not { Count: > 0 })
-            throw new InvalidOperationException("Original background art schema or canonical commit mismatch; re-run stage_background_art.py.");
-        for (var i = 0; i < document.Objects.Count; i++)
-        {
-            var sprite = document.Objects[i];
-            if (sprite is null || string.IsNullOrWhiteSpace(sprite.Name) || sprite.Width <= 0 || sprite.Height <= 0 ||
-                sprite.RowCount <= 0 || sprite.ColumnCount <= 0 || sprite.FrameCount <= 0 ||
-                sprite.FrameCount > (long)sprite.RowCount * sprite.ColumnCount ||
-                (i > 0 && sprite.Row <= document.Objects[i - 1].Row))
-                throw new InvalidOperationException($"Invalid original background object at index {i}: {sprite?.Name}");
-        }
         Objects = document.Objects;
         _textures = new Texture2D[Objects.Count];
         for (var i = 0; i < Objects.Count; i++) _textures[i] = LoadTexture(Objects[i], load);
     }
 
-    public static OriginalBackgroundArt Parse(string json, Func<string, Texture2D?> load)
-    {
-        var document = JsonSerializer.Deserialize<Document>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-            ?? throw new InvalidOperationException("Invalid original background art JSON.");
-        return new OriginalBackgroundArt(document, load);
-    }
+    /// <summary>Validates the staged document (shared pure parser) and loads each atlas texture.</summary>
+    public static OriginalBackgroundArt Parse(string json, Func<string, Texture2D?> load) =>
+        new(OriginalBackgroundDocument.Parse(json), load);
 
     /// <summary>Null when the art is not staged: the game starts and draws no background objects.</summary>
     public static OriginalBackgroundArt? LoadIfAvailable()
@@ -119,15 +75,14 @@ public sealed class OriginalBackgroundArt
             new Rect2(0, 0, sprite.Width, sprite.Height));
     }
 
-    private static Texture2D LoadTexture(BackgroundObject sprite, Func<string, Texture2D?> load)
+    private static Texture2D LoadTexture(OriginalBackgroundDocument.BackgroundObject sprite, Func<string, Texture2D?> load)
     {
         var relative = sprite.Png;
-        if (string.IsNullOrWhiteSpace(relative) || relative.Contains('\\') || relative.Contains(':') || relative.StartsWith('/') ||
-            relative.Split('/').Any(part => part is "" or "." or ".."))
+        if (!OriginalBackgroundDocument.IsSafeRelativePath(relative))
             throw new InvalidOperationException($"Unsafe original resource path: {relative}");
         var texture = load(relative)
             ?? throw new InvalidOperationException($"Missing original texture: {relative}. Run stage_background_art.py and import.");
-        if (texture.GetWidth() != (long)sprite.Width * sprite.ColumnCount || texture.GetHeight() != (long)sprite.Height * sprite.RowCount)
+        if (!OriginalBackgroundDocument.HasAtlasSize(sprite, texture.GetWidth(), texture.GetHeight()))
             throw new InvalidOperationException($"Original background atlas dimensions changed: {relative}.");
         return texture;
     }
