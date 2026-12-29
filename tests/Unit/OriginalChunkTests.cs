@@ -14,6 +14,7 @@ namespace RogueTrader.UnitTests;
 public sealed class OriginalChunkTests
 {
     private static readonly Lazy<OriginalItemReferenceResolver> Resolver = new(() => OriginalItemReferenceResolver.Load(OriginalAssets.Root!));
+    private static readonly Lazy<OriginalItemCatalog> Catalog = new(() => OriginalItemCatalog.Load(OriginalAssets.Root!));
 
     private static OriginalItemReferences Chunk(int id) => Resolver.Value.Resolve(id);
 
@@ -30,6 +31,7 @@ public sealed class OriginalChunkTests
         Assert.Equal("Effects", m.Category);
         Assert.Equal("", m.Description);
         Assert.Equal("", m.LogicRaw);
+        Assert.IsType<SkillLogicEmpty>(m.Logic);
         Assert.Equal((7, 0), (m.Mass.FieldIndex, m.Mass.Value));
         Assert.Equal((8, 0), (m.Buy.FieldIndex, m.Buy.Value));
         Assert.Equal((15, 0), (m.Sell.FieldIndex, m.Sell.Value));
@@ -100,11 +102,13 @@ public sealed class OriginalChunkTests
     }
 
     [RequiresOriginalAssetsTheory]
-    [InlineData(1002)]
-    [InlineData(1003)]
-    public void BlastWeaponMatchesRawDamageFields(int id)
+    [InlineData(1002, "ChunkA")]
+    [InlineData(1003, "ChunkB")]
+    public void BlastWeaponMatchesRawDamageFields(int id, string name)
     {
         var weapon = OriginalWeaponBuilder.Weapon(Chunk(id).Item, blast: true);
+        Assert.Equal(id.ToString(), weapon.Id);
+        Assert.Equal(name, weapon.Name);
         Assert.Equal(5.0f, weapon.Damage);
         Assert.Equal(250.0f, weapon.ShieldDrain!.Value);
         var blast = weapon.Blast;
@@ -125,7 +129,7 @@ public sealed class OriginalChunkTests
         var a = Chunk(1002);
         var b = Chunk(1003);
         Assert.Equal(a.Fields.Count, b.Fields.Count);
-        foreach (var i in new[] { 0, 1, 4, 5, 6, 7, 8, 15, 54, 104, 108, 110, 115, 116, 131, 142, 151, 152, 153, 171, 172 })
+        foreach (var i in new[] { 0, 1, 4, 5, 6, 7, 8, 15, 54, 104, 108, 110, 115, 116, 131, 142, 151, 152, 153, 171, 172, 173 })
             Assert.Equal(a.Fields[i].Value, b.Fields[i].Value);
         Assert.Equal("1002", a.Fields[2].Value);
         Assert.Equal("1003", b.Fields[2].Value);
@@ -135,17 +139,35 @@ public sealed class OriginalChunkTests
         Assert.Equal("1500", b.Fields[94].Value);
         Assert.Equal("900", a.Fields[101].Value);
         Assert.Equal("1200", b.Fields[101].Value);
+        // Flight values apart, the built weapons are identical, including the blast.
+        var wa = OriginalWeaponBuilder.Weapon(a.Item, blast: true);
+        var wb = OriginalWeaponBuilder.Weapon(b.Item, blast: true);
+        Assert.Equal(wa.Damage, wb.Damage);
+        Assert.Equal(wa.ShieldDrain, wb.ShieldDrain);
+        Assert.Equal(wa.Blast, wb.Blast);
     }
 
     [RequiresOriginalAssetsTheory]
     [InlineData(1002)]
     [InlineData(1003)]
-    public void BlastFalseHasNoBlast(int id) =>
-        Assert.Null(OriginalWeaponBuilder.Weapon(Chunk(id).Item, blast: false).Blast);
+    public void BlastFalseHasNoBlast(int id)
+    {
+        var weapon = OriginalWeaponBuilder.Weapon(Chunk(id).Item, blast: false);
+        Assert.Null(weapon.Blast);
+        Assert.Equal(5.0f, weapon.Damage);
+        Assert.Equal(250.0f, weapon.ShieldDrain!.Value);
+    }
 
     [RequiresOriginalAssetsFact]
-    public void UnknownIdThrows() =>
+    public void UnknownIdThrows()
+    {
         Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
+        Assert.Throws<KeyNotFoundException>(() => Catalog.Value.ById(999999));
+    }
+
+    [Fact]
+    public void WeaponNullThrows() =>
+        Assert.Throws<ArgumentNullException>(() => OriginalWeaponBuilder.Weapon(null!));
 
     [Fact]
     public void ProjectileViewRejectsNonProjectileLayout()
@@ -154,6 +176,8 @@ public sealed class OriginalChunkTests
         fields[0] = "6"; fields[1] = "v57"; fields[2] = "1"; fields[3] = "\"n\""; fields[4] = "\"c\"";
         var catalog = OriginalItemCatalog.FromRecords(RawRecordReader.Parse(string.Join(",", fields), "t.itm"));
         Assert.Throws<OriginalItemException>(() => OriginalProjectile.Of(catalog.Items[0]));
-        Assert.False(OriginalProjectile.TryOf(catalog.Items[0], out _));
+        Assert.False(OriginalProjectile.TryOf(catalog.Items[0], out var view));
+        Assert.Null(view);
+        Assert.Throws<OriginalItemException>(() => OriginalWeaponBuilder.Weapon(catalog.Items[0], blast: true));
     }
 }
