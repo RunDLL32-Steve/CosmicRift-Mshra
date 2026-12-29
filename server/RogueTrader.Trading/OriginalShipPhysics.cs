@@ -74,8 +74,9 @@ public static class OriginalShipPhysics
     /// G10 W3: a projectile's aliveTime in seconds, read in the same 10 ms ticks as fireDelay (W1) and the lead-aim tick
     /// (<c>Math.cs:210</c>, milliseconds / 10). The rest of the same file is consistent with that reading: every space mine lives
     /// 6000 (60 s), the cannons 550 (5.5 s), bombs and missile children 2000 (20 s). Negative values (aliveTime -65, -2000 and
-    /// so on) are sentinels whose meaning is open, so they are refused rather than read. RECONSTRUCTED: no emulator code times a
-    /// projectile out.
+    /// so on) are sentinels whose native meaning is open, so they are refused here rather than read. <see cref="OriginalWeaponBuilder"/>
+    /// has its own RECONSTRUCTED reading of them for store weapons: that long, then the shot explodes. RECONSTRUCTED: no emulator
+    /// code times a projectile out.
     /// </summary>
     public static float LifetimeSeconds(OriginalProjectile projectile)
     {
