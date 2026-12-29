@@ -98,4 +98,59 @@ public sealed class SharedMiningStateTests
         w.Tick(Mine); Assert.Equal(3, w.Asteroids[0].ResourceQuantity);
         Assert.Equal(4, w.Cargo.Quantity(Ore)); // pickup after extraction each success (2 successes x 2)
     }
+
+    // Independent blind-test cases (AC01 corrected to the card prose: the final
+    // call takes the remaining 1 and returns true; a further call returns false).
+    [Fact]
+    public void SharedDepletionCapAndPartialFinalExtractionQuantitySeven()
+    {
+        var w = World(x: 20);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(13, 0), 1));
+        Assert.Equal(5, w.Asteroids[0].ResourceQuantity);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(13, 0), 1));
+        Assert.Equal(3, w.Asteroids[0].ResourceQuantity);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(13, 0), 1));
+        Assert.Equal(1, w.Asteroids[0].ResourceQuantity);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(13, 0), 1));
+        Assert.Equal(0, w.Asteroids[0].ResourceQuantity);
+        Assert.False(w.TryExtractFromDeposit("rock", new Vector2(13, 0), 1));
+        Assert.Equal(0, w.Asteroids[0].ResourceQuantity);
+        Assert.Equal([2, 2, 2, 1], w.Collectibles.Select(p => p.Quantity));
+        Assert.Equal(0, w.Cargo.Quantity(Ore));
+    }
+
+    [Fact]
+    public void ExactReachWithShipRadiusOneAndDropPosition()
+    {
+        var w = World(x: 20);
+        Assert.False(w.TryExtractFromDeposit("rock", new Vector2(12.999f, 0), 1));
+        Assert.Equal(7, w.Asteroids[0].ResourceQuantity);
+        Assert.Empty(w.Collectibles);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(13, 0), 1));
+        var pile = Assert.Single(w.Collectibles);
+        Assert.Equal("mining:1", pile.Id);
+        Assert.Equal(new Vector2(17, 0), pile.Position);
+        Assert.Equal(1, pile.Radius);
+        Assert.Equal(2, pile.Quantity);
+    }
+
+    [Fact]
+    public void CoincidentPositionFromAsteroidCentreDropsPlusX()
+    {
+        var w = World(x: 20);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(20, 0), 1));
+        Assert.Equal(new Vector2(23, 0), Assert.Single(w.Collectibles).Position);
+        Assert.Equal(5, w.Asteroids[0].ResourceQuantity);
+    }
+
+    [Fact]
+    public void SecondCallerSeesFirstCallersDepletion()
+    {
+        var w = World(x: 20);
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(13, 0), 1));
+        Assert.True(w.TryExtractFromDeposit("rock", new Vector2(27, 0), 1));
+        Assert.Equal(3, w.Asteroids[0].ResourceQuantity);
+        Assert.Equal(["mining:1", "mining:2"], w.Collectibles.Select(p => p.Id));
+        Assert.All(w.Collectibles, p => Assert.Equal(2, p.Quantity));
+    }
 }
