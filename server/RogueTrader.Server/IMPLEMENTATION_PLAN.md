@@ -15,6 +15,8 @@ Reviewed October 13, 2026 against the current source tree and saved compatibilit
 
 These do not satisfy native entry, gameplay, authority, persistence or final engine selection. The native client reached Welcome FreeInfantry; Start gave no confirmed entry. Owned processes/private test namespace were cleaned: [cleanup](../../.tools/native-client-inspection/native-test-cleanup.json).
 
+-   **Done (in-process, NEW/provisional) — M3-04/M3-05:** `MultiShipSession` (`plan.d/m3-04-m3-05.md`): per-profile queues/allowances/acks, warp-group or saved-position spawn, `MaxPlayers`, per-recipient snapshots. Not transport/auth/combat acceptance.
+
 ## Active outstanding work
 
 -   [ ] **Investigating — RT-F380/F384:** actual native engine channel, profile isolation and welcome/Start route. No desktop interaction while the user is playing; actual entry remains unverified.
