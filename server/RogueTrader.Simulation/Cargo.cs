@@ -53,6 +53,7 @@ public sealed class CargoCatalog
             throw new ArgumentException("Cargo capacity must not be negative.", nameof(capacity));
         Capacity = capacity;
         Items = Array.AsReadOnly(items.ToArray());
+        var seenCategoryLimits = new Dictionary<int, int?>();
         foreach (var item in Items)
         {
             if (item is null || string.IsNullOrEmpty(item.Id))
@@ -67,12 +68,18 @@ public sealed class CargoCatalog
             if (item.KeptOnDestruction) _kept.Add(item.Id);
             if (item.HeldCategory < 0 || item.ExtendedLimit is < -1)
                 throw new ArgumentException($"Cargo item '{item.Id}' has an invalid held category or extended limit.", nameof(items));
-            if (item.HeldCategory != 0 && item.ExtendedLimit is >= 0)
+            if (item.HeldCategory != 0)
             {
-                _categories[item.Id] = item.HeldCategory;
-                if (_categoryLimits.TryGetValue(item.HeldCategory, out var existing) && existing != item.ExtendedLimit.Value)
+                // -1 and null both mean no cap; a category must not mix capped and uncapped items.
+                int? limit = item.ExtendedLimit is >= 0 ? item.ExtendedLimit : null;
+                if (seenCategoryLimits.TryGetValue(item.HeldCategory, out var existing) && existing != limit)
                     throw new ArgumentException($"Cargo items disagree on ExtendedLimit for held category {item.HeldCategory}.", nameof(items));
-                _categoryLimits[item.HeldCategory] = item.ExtendedLimit.Value;
+                seenCategoryLimits[item.HeldCategory] = limit;
+                if (limit is { } cap)
+                {
+                    _categories[item.Id] = item.HeldCategory;
+                    _categoryLimits[item.HeldCategory] = cap;
+                }
             }
         }
         Collectibles = Array.AsReadOnly((collectibles ?? []).ToArray());
@@ -258,7 +265,7 @@ public sealed class CargoHold
         TotalWeight = weight;
     }
 
-    /// <summary>The most units of the item that can be added now (capacity, the item's carry limit and int range).</summary>
+    /// <summary>The most units of the item that can be added now (capacity, the item's carry limit, its held-category cap and int range).</summary>
     public int MaxAccept(string itemId)
     {
         var weight = _catalog.UnitWeight(itemId);

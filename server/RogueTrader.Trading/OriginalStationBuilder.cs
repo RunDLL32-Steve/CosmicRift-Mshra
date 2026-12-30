@@ -80,7 +80,7 @@ public static class OriginalStationBuilder
         var home = teams.FirstOrDefault(t => t.Index == OriginalMapBuilder.PilotTeam)?.Name;
         var cfg = OriginalCfg.LoadRogue(assetsRoot);
         var produceRadius = cfg.Section("Vehicle").Int(ComputerProduceRadiusKey);
-        var heldLimits = OriginalHeldCategoryLimit.All(cfg).Where(l => l.CategoryId is 15 or 16 or 17 or 20 && !l.ExtendedIsUnlimited)
+        var heldLimits = OriginalHeldCategoryLimit.All(cfg).Where(l => (l.CategoryId is 15 or 16 or 17 or 20) && !l.ExtendedIsUnlimited)
             .ToDictionary(l => l.CategoryId, l => l.ExtendedLimit);
         var (refinery, moreRefineries) = Refineries(veh, lio, items, map, produceRadius);
         var recipes = OriginalTradingPost.FromRecords(veh, items);
@@ -183,7 +183,7 @@ public static class OriginalStationBuilder
         var goods = items.Resources.Select(i =>
         {
             var cat = i.Record.Int(20).Value;
-            var cap = heldCategoryLimits is not null && cat is 15 or 16 or 17 or 20 && heldCategoryLimits.TryGetValue(cat, out var v) ? v : (int?)null;
+            var cap = heldCategoryLimits is not null && (cat is 15 or 16 or 17 or 20) && heldCategoryLimits.TryGetValue(cat, out var v) ? v : (int?)null;
             return new StationGood(Key(i.Id), i.Name, i.Mass.Value,
                 i.Buy.Value > 0 ? i.Buy.Value : null, i.Sell.Value > 0 ? i.Sell.Value : null)
             {

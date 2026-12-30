@@ -29,6 +29,9 @@ public sealed class HeldCategoryCargoTests
     [Fact] public void RefineOneToOneNeverBlocked() { var h = new CargoHold(Cat(), D(("2003", 50))); Assert.True(Cat().AllowsChange(h.Items, D(("2004", 50)))); }
     [Fact] public void UncappedItem() { var h = new CargoHold(Cat()); Assert.Equal(1_000_000, h.MaxAccept("9999")); }
     [Theory][InlineData("2003", 50)][InlineData("2008", 25)][InlineData("2019", 35)] public void Caps(string id, int cap) { Assert.Equal(cap, new CargoHold(Cat()).MaxAccept(id)); }
+    [Fact] public void MixedCappedAndMinusOneSameCategoryThrows() { Assert.Throws<ArgumentException>(() => new CargoCatalog(10000, [new("2003", 1) { HeldCategory = 15, ExtendedLimit = 50 }, new("2004", 1) { HeldCategory = 15, ExtendedLimit = -1 }])); }
+    [Fact] public void MixedCappedAndNullSameCategoryThrows() { Assert.Throws<ArgumentException>(() => new CargoCatalog(10000, [new("2003", 1) { HeldCategory = 15, ExtendedLimit = 50 }, new("2004", 1) { HeldCategory = 15, ExtendedLimit = null }])); }
+    [Fact] public void UniformUncappedCategoryStillAllowed() { var c = new CargoCatalog(10000, [new("9001", 1) { HeldCategory = 18, ExtendedLimit = -1 }, new("9002", 1) { HeldCategory = 18, ExtendedLimit = null }]); Assert.Equal(10000, new CargoHold(c).MaxAccept("9001")); }
 
     [RequiresOriginalAssetsFact]
     public void VehHullOverridesAllMinusOne()
