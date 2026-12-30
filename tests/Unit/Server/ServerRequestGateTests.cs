@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 using RogueTrader.Persistence;
 using RogueTrader.Protocol;
 using RogueTrader.Server;
@@ -24,7 +26,7 @@ public sealed class ServerRequestGateTests
         public required ServerRequestGate Gate { get; init; }
         public PlayerProfile Snapshot => Proc.GetSnapshot(Fx.ProfileId)!;
 
-        public static async Task<Rig> CreateAsync(bool openProfile = true, IEnumerable<(string Item, int Qty)>? held = null)
+        public static async Task<Rig> CreateAsync(bool openProfile = true, IEnumerable<(string Item, int Qty)>? held = null, bool twoStations = false)
         {
             var options = new PersistenceOptions();
             var repo = new InMemoryProfileRepository(options);
@@ -36,7 +38,9 @@ public sealed class ServerRequestGateTests
                 new FixedTimeProvider(new DateTimeOffset(2030, 1, 2, 3, 4, 5, TimeSpan.Zero)));
             if (openProfile) Assert.True((await proc.OpenProfileAsync(Fx.ProfileId)).Succeeded);
             var session = new AuthoritativeSession(new WorldSimulation(TestWorld.ExternalCatalog()));
-            var stations = new StationDirectory([new StationSite(Fx.Station, 0f, 0f, DockRadius)]);
+            var stations = twoStations
+                ? new StationDirectory([new StationSite(Fx.Station, 0f, 0f, DockRadius), new StationSite(Fx.OtherStation, 0f, 0f, DockRadius)])
+                : new StationDirectory([new StationSite(Fx.Station, 0f, 0f, DockRadius)]);
             var economy = new ServerEconomy(proc, stations, session);
             return new Rig { Proc = proc, Session = session, Gate = new ServerRequestGate(session, economy, stations) };
         }
@@ -180,5 +184,82 @@ public sealed class ServerRequestGateTests
         var outcome = await rig.Gate.HandleAsync(Tx(1, TransactionKind.Buy, Fx.OreA, 1), Fx.ProfileId);
         Assert.True(outcome.Accepted);
         Assert.Equal(RejectionReason.ProfileNotOpen, outcome.Transaction!.Reason);
+    }
+
+    // Hand-built frames (Encode refuses invalid values) built with explicit spans so the
+    // declared payload length is written into the header.
+    private static byte[] HandInputFrame(float thrust, byte flags)
+    {
+        var payload = new byte[21];
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(0), 1u);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(4), 1u);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(8), 0u);
+        BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(12), thrust);
+        BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(16), 0f);
+        payload[20] = flags;
+        var frame = new byte[ProtocolLimits.HeaderBytes + payload.Length];
+        frame[0] = ProtocolLimits.Version;
+        frame[1] = (byte)MessageType.PlayerInput;
+        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(2), (uint)payload.Length);
+        payload.CopyTo(frame, ProtocolLimits.HeaderBytes);
+        return frame;
+    }
+
+    private static byte[] HandRequestFrame(ulong requestId, byte kind, string itemId, uint quantity)
+    {
+        var itemBytes = Encoding.UTF8.GetBytes(itemId);
+        var payload = new byte[8 + 1 + 1 + itemBytes.Length + 4];
+        BinaryPrimitives.WriteUInt64LittleEndian(payload.AsSpan(0), requestId);
+        payload[8] = kind;
+        payload[9] = (byte)itemBytes.Length;
+        itemBytes.CopyTo(payload, 10);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(10 + itemBytes.Length), quantity);
+        var frame = new byte[ProtocolLimits.HeaderBytes + payload.Length];
+        frame[0] = ProtocolLimits.Version;
+        frame[1] = (byte)MessageType.TransactionRequest;
+        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(2), (uint)payload.Length);
+        payload.CopyTo(frame, ProtocolLimits.HeaderBytes);
+        return frame;
+    }
+
+    [Fact]
+    public async Task NonFiniteThrust_RejectedWithCodecErrorAndNoStateChange()
+    {
+        var rig = await Rig.CreateAsync();
+        var outcome = await rig.Gate.HandleAsync(HandInputFrame(float.NaN, 0), Fx.ProfileId);
+        Assert.False(outcome.Accepted);
+        Assert.Equal(ProtocolError.NonFiniteValue, outcome.ProtocolError);
+        Assert.Equal(0, rig.Session.QueuedInputCount);
+    }
+
+    [Fact]
+    public async Task UndefinedTransactionKind_RejectedWithCodecErrorAndNoStateChange()
+    {
+        var rig = await Rig.CreateAsync();
+        var outcome = await rig.Gate.HandleAsync(HandRequestFrame(1, 99, Fx.OreA, 1), Fx.ProfileId);
+        Assert.False(outcome.Accepted);
+        Assert.Equal(ProtocolError.InvalidEnumValue, outcome.ProtocolError);
+        Assert.Equal(Wallet, rig.Snapshot.Wallet);
+        Assert.Empty(rig.Snapshot.Inventory);
+    }
+
+    [Fact]
+    public async Task ReservedInputFlag_RejectedWithCodecErrorAndNoStateChange()
+    {
+        var rig = await Rig.CreateAsync();
+        var outcome = await rig.Gate.HandleAsync(HandInputFrame(0f, 0x80), Fx.ProfileId);
+        Assert.False(outcome.Accepted);
+        Assert.Equal(ProtocolError.InvalidFlags, outcome.ProtocolError);
+        Assert.Equal(0, rig.Session.QueuedInputCount);
+    }
+
+    [Fact]
+    public async Task BuyWithTwoDockedStations_RejectedBeforeEconomy()
+    {
+        var rig = await Rig.CreateAsync(twoStations: true);
+        var outcome = await rig.Gate.HandleAsync(Tx(1, TransactionKind.Buy, Fx.OreA, 1), Fx.ProfileId);
+        Assert.False(outcome.Accepted);
+        Assert.Equal(Wallet, rig.Snapshot.Wallet);
+        Assert.Empty(rig.Snapshot.Inventory);
     }
 }
