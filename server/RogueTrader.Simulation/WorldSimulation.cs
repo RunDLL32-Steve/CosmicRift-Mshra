@@ -167,7 +167,7 @@ public sealed partial class WorldSimulation
                 if (Map is not null)
                     if (new WarpResolver(Map, random).Resolve(Map.RespawnWarpGroup, new WarpContext { Team = team, ArenaPlayerCount = _joinedShips.Count }) is { } result)
                         spawn = fallback with { X = result.Position.X, Y = result.Position.Y };
-                var killer = ship.DestroyedByShipId ?? ""; var weapon = ship.LastDamageWeaponId ?? ""; var dtype = ship.Weapon.DamageType;
+                var killer = ship.DestroyedByShipId ?? ""; var weapon = ship.LastDamageWeaponId ?? ""; var dtype = ship.LastDamageType;
                 ship.Revive(new Vector2(spawn.X, spawn.Y), spawn.Heading);
                 _combatEvents.Add(new CombatEvent(CombatEventKind.Respawn, ship.Id, killer, weapon, dtype, TickNumber, 0));
             }
@@ -467,7 +467,7 @@ public sealed partial class WorldSimulation
             }
             foreach (var joined in _joinedShips)
             {
-                if (projectile.IsArmed && !joined.IsDestroyed && projectile.OwnerShipId != joined.Id && !IsSafe(joined)
+                if (projectile.IsArmed && _joinedMeta.ContainsKey(projectile.OwnerShipId) && !joined.IsDestroyed && projectile.OwnerShipId != joined.Id && !IsSafe(joined)
                     && CircleCollision.Sweep(projectile.Position, end, joined.Position, projectile.Radius + joined.Radius, out var joinedFraction)
                     && joinedFraction < hitFraction)
                 {
@@ -590,6 +590,7 @@ public sealed partial class WorldSimulation
         }
         target.LastDamagedByShipId = ownerShipId;
         target.LastDamageWeaponId = weaponId;
+        target.LastDamageType = damageType;
         if (isJoined)
         {
             _combatEvents.Add(new CombatEvent(CombatEventKind.Hit, target.Id, ownerShipId, weaponId, damageType, TickNumber, damage));

@@ -32,6 +32,7 @@ public sealed class ShipState
     public string? LastDamagedByShipId { get; internal set; }
     public string? DestroyedByShipId { get; internal set; }
     public string? LastDamageWeaponId { get; internal set; }
+    public DamageType? LastDamageType { get; internal set; }
     internal long NextFireTick { get; set; }
     /// <summary>The bomb projector waits out its own delay, apart from the gun's.</summary>
     internal long NextBombTick { get; set; }
@@ -60,6 +61,7 @@ public sealed class ShipState
         Shield = Definition.Defense.MaximumShield;
         Energy = Definition.Reactor.MaximumEnergy;
         LastDamagedByShipId = DestroyedByShipId = LastDamageWeaponId = null;
+        LastDamageType = null;
         RechargeOffUntil = FireOffUntil = ThrustOffUntil = TurnOffUntil = 0;
     }
 

@@ -404,4 +404,36 @@ public sealed partial class CombatTests
         Assert.Equal(100f, joined.Hull);
         Assert.Empty(world.CombatEvents);
     }
+
+    [Fact]
+    public void PlayerShotPassesThroughJoinedShipWithoutBeingConsumed()
+    {
+        var world = new WorldSimulation(TestWorld.Catalog(sector: new SectorDefinition
+        {
+            PlayerSpawn = new SpawnDefinition { X = 0, Y = 0, Heading = 0 }
+        }));
+        var joined = world.AddJoinedShip("joined", new Vector2(60, 0), 0);
+        TestWorld.Tick(world, 10, new ShipInput(0, 0, true));
+        var projectile = Assert.Single(world.Projectiles);
+        Assert.True(projectile.Position.X > 60f, $"Projectile was absorbed at x={projectile.Position.X}.");
+        Assert.Equal(50f, joined.Shield);
+        Assert.Equal(100f, joined.Hull);
+        Assert.Empty(world.CombatEvents);
+    }
+
+    [Fact]
+    public void RespawnEventUsesKillingWeaponDamageType()
+    {
+        var world = JoinedWorld();
+        var shooter = world.AddJoinedShip("shooter", new Vector2(0, 0), 0);
+        var target = world.AddJoinedShip("target", new Vector2(60, 0), 0);
+        shooter.Weapon = new WeaponDefinition { Damage = 100, ShieldDrain = null, DamageType = DamageType.Kinetic };
+        target.Definition = target.Definition with { Defense = target.Definition.Defense with { MaximumShield = 0 } };
+        target.Shield = 0;
+        var killTick = FireFirstThenTickUntil(world, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.Kill));
+        while (world.TickNumber < killTick + 60) world.TickJoined([default, default]);
+        var respawn = Assert.Single(world.CombatEvents, e => e.Kind == CombatEventKind.Respawn);
+        Assert.Equal(DamageType.Kinetic, respawn.DamageType);
+        Assert.Equal(shooter.Id, respawn.ShooterShipId);
+    }
 }
