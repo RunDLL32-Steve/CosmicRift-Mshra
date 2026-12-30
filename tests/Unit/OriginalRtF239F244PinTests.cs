@@ -1,3 +1,4 @@
+using System.Reflection;
 using RogueTrader.OriginalData;
 
 namespace RogueTrader.UnitTests;
@@ -22,10 +23,10 @@ public sealed class OriginalRtF239F244PinTests
     [
         new("RT-F239", 171, 47, "GunSat", "Equipment", "", 7, 94, 500000, 0, 0, [], [], 410),
         new("RT-F240", 172, 48, "BeamSat", "Equipment", "", 7, 94, 500000, 0, 0, [], [], 411),
-        new("RT-F241", 173, 1078, "Computer Laser Cannon", "SpecialEffects", "", 6, 227, 0, 0, 0, [], [], null),
-        new("RT-F242", 174, 1083, "Computer Particle Beam", "SpecialEffects", "", 6, 227, 0, 0, 0, [], [], null),
-        new("RT-F243", 175, 1085, "Fusion Torch", "Cannon", "5|10|1|4|8|15", 6, 227, 0, 5500, 4000, [5, 10, 1, 4, 8, 15], [], null),
-        new("RT-F244", 176, 1086, "Bio Orbitor-child-LT", "ChildProjectiles", "(1|3|4|11)!%1", 6, 227, 0, 0, 0, [1, 3, 4, 11], [1], null),
+        new("RT-F241", 173, 1078, "Computer Laser Cannon", "SpecialEffects", "", 6, 227, 0, 0, 0, [], [], 10000),
+        new("RT-F242", 174, 1083, "Computer Particle Beam", "SpecialEffects", "", 6, 227, 0, 0, 0, [], [], 10000),
+        new("RT-F243", 175, 1085, "Fusion Torch", "Cannon", "5|10|1|4|8|15", 6, 227, 0, 5500, 4000, [5, 10, 1, 4, 8, 15], [], 10000),
+        new("RT-F244", 176, 1086, "Bio Orbitor-child-LT", "ChildProjectiles", "(1|3|4|11)!%1", 6, 227, 0, 0, 0, [1, 3, 4, 11], [1], 10000),
     ];
 
     private static readonly Lazy<OriginalItemReferenceResolver> Resolver =
@@ -39,6 +40,83 @@ public sealed class OriginalRtF239F244PinTests
 
     private static void SeqEq(int[] expected, IEnumerable<int> actual, string why) =>
         Assert.True(expected.SequenceEqual(actual), $"{why}: expected [{string.Join(", ", expected)}], got [{string.Join(", ", actual)}]");
+
+    private static void AssertPinMatches(Pin p, OriginalItemReferences r)
+    {
+        var why = $"{p.Feature} {p.Name}";
+        var record = r.Item.Record;
+        Eq("ITM/Rogue_mp.itm", r.SourceFile, why);
+        Eq(p.Row, r.RowNumber, why);
+        Eq("v57", r.VersionToken, why);
+        Eq(p.RecordType, r.RecordType, why);
+        Eq(p.FieldCount, r.FieldCount, why);
+        Eq(p.FieldCount, r.Fields.Count, why);
+        Eq(p.Id, r.Id, why);
+        Eq(p.Name, r.Name, why);
+        Eq(p.Category, r.Category, why);
+        Eq(p.Logic, r.LogicRaw, why);
+        Eq((7, p.Mass), (r.Mass.FieldIndex, r.Mass.Value), why);
+        Eq((8, p.Buy), (r.Buy.FieldIndex, r.Buy.Value), why);
+        Eq((15, p.Sell), (r.Sell.FieldIndex, r.Sell.Value), why);
+        Eq(p.Row, record.RowNumber, why);
+        Eq(p.FieldCount, record.FieldCount, why);
+        Eq(p.RecordType, record.Int(0).Value, why);
+        Eq(p.Id, record.Int(2).Value, why);
+        Eq(p.Name, record.Value(3), why);
+        Eq(p.Category, record.Value(4), why);
+        Eq(p.Logic, record.Value(5), why);
+        Eq(p.Mass, record.Int(7).Value, why);
+        Eq(p.Buy, record.Int(8).Value, why);
+        Eq(p.Sell, record.Int(15).Value, why);
+        Assert.True(Enumerable.Range(0, p.FieldCount).SequenceEqual(r.Fields.Select(f => f.Index)), why);
+        if (p.F93 is { } f93)
+        {
+            Eq(f93, record.Int(93).Value, why);
+            Eq(f93.ToString(), r.Fields[93].Value, why);
+        }
+        if (p.Logic.Length == 0)
+        {
+            Assert.IsType<SkillLogicEmpty>(r.Logic);
+        }
+        else
+        {
+            Assert.IsNotType<SkillLogicEmpty>(r.Logic);
+            Eq(p.Logic, r.Logic!.ToString(), why);
+        }
+        SeqEq(p.Skills, r.SkillReferences.Select(s => s.SkillId), $"{why} skills");
+        SeqEq(p.Percents, r.PercentReferences, $"{why} percents");
+        Assert.Empty(r.VehicleReferences);
+    }
+
+    private static void AssertSamePin(OriginalItemReferences a, OriginalItemReferences b)
+    {
+        Eq(a.SourceFile, b.SourceFile, "same pin source");
+        Eq(a.RowNumber, b.RowNumber, "same pin row");
+        Eq(a.VersionToken, b.VersionToken, "same pin version");
+        Eq(a.RecordType, b.RecordType, "same pin record type");
+        Eq(a.FieldCount, b.FieldCount, "same pin field count");
+        Eq(a.Fields.Count, b.Fields.Count, "same pin fields count");
+        Eq(a.Id, b.Id, "same pin id");
+        Eq(a.Name, b.Name, "same pin name");
+        Eq(a.Category, b.Category, "same pin category");
+        Eq(a.LogicRaw, b.LogicRaw, "same pin logic");
+        Eq((a.Mass.FieldIndex, a.Mass.Value), (b.Mass.FieldIndex, b.Mass.Value), "same pin mass");
+        Eq((a.Buy.FieldIndex, a.Buy.Value), (b.Buy.FieldIndex, b.Buy.Value), "same pin buy");
+        Eq((a.Sell.FieldIndex, a.Sell.Value), (b.Sell.FieldIndex, b.Sell.Value), "same pin sell");
+        Eq(a.Logic?.GetType(), b.Logic?.GetType(), "same pin logic type");
+        Eq(a.Logic?.ToString(), b.Logic?.ToString(), "same pin logic text");
+        SeqEq(a.SkillReferences.Select(s => s.SkillId).ToArray(), b.SkillReferences.Select(s => s.SkillId), "same pin skills");
+        SeqEq(a.PercentReferences.ToArray(), b.PercentReferences, "same pin percents");
+        Assert.Empty(b.VehicleReferences);
+        Assert.True(a.Fields.Select(f => f.Value).SequenceEqual(b.Fields.Select(f => f.Value)), "same pin raw field values");
+        Assert.True(a.Fields.Select(f => f.Index).SequenceEqual(b.Fields.Select(f => f.Index)), "same pin raw field indexes");
+        if (a.FieldCount > 93 && b.FieldCount > 93)
+        {
+            Eq(a.Item.Record.Int(93).FieldIndex, b.Item.Record.Int(93).FieldIndex, "same pin f[93] index");
+            Eq(a.Item.Record.Int(93).Value, b.Item.Record.Int(93).Value, "same pin f[93]");
+            Eq(a.Item.Record.Value(93), b.Item.Record.Value(93), "same pin f[93] raw");
+        }
+    }
 
     [RequiresOriginalAssetsFact]
     public void AllSixRowsPinIdentityCostsLogicAndRawFields()
@@ -138,10 +216,61 @@ public sealed class OriginalRtF239F244PinTests
     [RequiresOriginalAssetsFact]
     public void UnknownAndNegativeIdsAreRejected()
     {
+        var countBefore = Catalog.Value.Items.Count;
+        var idsBefore = Catalog.Value.Items.Select(i => i.Id).ToArray();
         Assert.Throws<KeyNotFoundException>(() => Catalog.Value.ById(999999));
         Assert.Throws<KeyNotFoundException>(() => Catalog.Value.ById(-1));
         Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
         Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(-1));
+        Eq(countBefore, Catalog.Value.Items.Count, "catalog count unchanged after rejected ids");
+        SeqEq(idsBefore, Catalog.Value.Items.Select(i => i.Id), "catalog id sequence unchanged after rejected ids");
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void MixedValidThenInvalidThenValidResolveKeepsValidPin()
+    {
+        var pin = Pins.Single(p => p.Id == 1085);
+        var first = Resolver.Value.Resolve(1085);
+        AssertPinMatches(pin, first);
+        Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
+        var third = Resolver.Value.Resolve(1085);
+        AssertSamePin(first, third);
+        AssertPinMatches(pin, third);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void ReloadResolvesIdenticalPinsForAllSixRows()
+    {
+        var firstLoad = OriginalItemReferenceResolver.Load(OriginalAssets.Root!);
+        var secondLoad = OriginalItemReferenceResolver.Load(OriginalAssets.Root!);
+        foreach (var p in Pins)
+        {
+            var first = firstLoad.Resolve(p.Id);
+            var second = secondLoad.Resolve(p.Id);
+            AssertSamePin(first, second);
+            AssertPinMatches(p, first);
+            AssertPinMatches(p, second);
+        }
+    }
+
+    [Fact]
+    public void PinMethodsAreGatedSoMissingAssetsSkipNotPass()
+    {
+        var methods = typeof(OriginalRtF239F244PinTests)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => m.ReturnType == typeof(void) && m.GetParameters().Length == 0)
+            .ToArray();
+        Assert.NotEmpty(methods);
+        var gate = Assert.Single(methods, m => m.Name == nameof(PinMethodsAreGatedSoMissingAssetsSkipNotPass));
+        Assert.True(gate.GetCustomAttributes(typeof(FactAttribute), inherit: false).Any(), "gating self-check must be a plain [Fact]");
+        Assert.False(gate.GetCustomAttributes(typeof(RequiresOriginalAssetsFactAttribute), inherit: false).Any(), "gating self-check must be ungated");
+        var others = methods.Where(m => m != gate).ToArray();
+        Assert.NotEmpty(others);
+        foreach (var m in others)
+        {
+            Assert.True(m.GetCustomAttributes(typeof(RequiresOriginalAssetsFactAttribute), inherit: false).Any(),
+                $"{m.Name} must carry [RequiresOriginalAssetsFact] so missing assets skip, never pass");
+        }
     }
 
     [RequiresOriginalAssetsFact]
