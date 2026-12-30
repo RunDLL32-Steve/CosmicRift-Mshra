@@ -27,6 +27,8 @@ public sealed record CollectibleSpawn(string Id, string ItemId, int Quantity, fl
 /// Data-driven cargo rules: one hard weight limit and per-item unit weights, plus the collectible piles of a sector.
 /// The native per-hull threshold/overload formula (RT-F030) is unresolved, so this models only the plan section 8.4 rule
 /// that a ship cannot hold more than its capacity. Capacity and weights are supplied by data (original values or NEW fixtures).
+/// Held-category caps are generic here: any category with an ExtendedLimit is capped. Which original categories get one
+/// (15, 16, 17 and 20) is decided by <c>OriginalStationBuilder</c>.
 /// </summary>
 public sealed class CargoCatalog
 {
@@ -148,7 +150,10 @@ public sealed class CargoCatalog
         return total;
     }
 
-    /// <summary>True when every item is known, no quantity is negative and the total weight is within capacity.</summary>
+    /// <summary>
+    /// True when every item is known, no quantity is negative, and the total weight, each item's carry limit and each held
+    /// category's total are within their caps.
+    /// </summary>
     public bool Fits(IReadOnlyDictionary<string, int> inventory)
     {
         ArgumentNullException.ThrowIfNull(inventory);
@@ -170,7 +175,8 @@ public sealed class CargoCatalog
     /// Whether a change from <paramref name="current"/> to <paramref name="proposed"/> is allowed: every proposed item is known with
     /// no negative quantity, and the proposed weight is within capacity or no heavier than the current hold. The second clause keeps a
     /// hold that is already over capacity (a save made under an older, larger cap) usable: it may refine to lighter goods or otherwise
-    /// shed weight, but nothing may make it heavier. A current inventory that cannot be weighed falls back to <see cref="Fits"/>.
+    /// shed weight, but nothing may make it heavier. Carry limits and held-category caps work the same way: a hold already over one
+    /// may only stay level or shrink there. A current inventory that cannot be weighed falls back to <see cref="Fits"/>.
     /// </summary>
     public bool AllowsChange(IEnumerable<KeyValuePair<string, int>> current, IReadOnlyDictionary<string, int> proposed)
     {

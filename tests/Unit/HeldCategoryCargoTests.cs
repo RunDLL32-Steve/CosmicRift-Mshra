@@ -48,6 +48,15 @@ public sealed class HeldCategoryCargoTests
     {
         var station = OriginalStationBuilder.Build(OriginalAssets.Root!, TestWorld.RogueMap, TestWorld.RogueCatalog().Sector.Teams);
         var expect = new Dictionary<string, (int, int)> { ["2003"] = (15, 50), ["2004"] = (15, 50), ["2008"] = (16, 25), ["2005"] = (17, 50), ["2006"] = (17, 50), ["2019"] = (20, 35), ["2020"] = (20, 35) };
-        foreach (var (id, (cat, cap)) in expect) { var g = station.Goods.Single(x => x.Id == id); Assert.Equal(cat, g.HeldCategory); Assert.Equal(cap, g.ExtendedLimit); }
+        // The caps must also survive into the hold the game uses, not only into the station's goods.
+        var cargo = station.CreateCargoCatalog(100_000);
+        foreach (var (id, (cat, cap)) in expect)
+        {
+            var g = station.Goods.Single(x => x.Id == id);
+            Assert.Equal(cat, g.HeldCategory);
+            Assert.Equal(cap, g.ExtendedLimit);
+            Assert.Equal(cat, cargo.HeldCategory(id));
+            Assert.Equal(cap, cargo.ExtendedLimit(cat));
+        }
     }
 }
