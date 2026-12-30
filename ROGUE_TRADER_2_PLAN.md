@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;24 scoped completions,373 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;28 scoped completions,369 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1446,10 +1446,10 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F290 - [Planets - Moon1](docs/original-research/FEATURE_CATALOG.md#rt-f290)
 -   [ ] RT-F291 - [Planets - Moon0](docs/original-research/FEATURE_CATALOG.md#rt-f291)
 -   [ ] RT-F292 - [Cold Harbor SpawnA](docs/original-research/FEATURE_CATALOG.md#rt-f292)
--   [ ] RT-F293 - [Northern CrossA](docs/original-research/FEATURE_CATALOG.md#rt-f293)
--   [ ] RT-F294 - [Northern CrossB](docs/original-research/FEATURE_CATALOG.md#rt-f294)
--   [ ] RT-F295 - [Northern CrossC](docs/original-research/FEATURE_CATALOG.md#rt-f295)
--   [ ] RT-F296 - [HyperBuoyWarp](docs/original-research/FEATURE_CATALOG.md#rt-f296)
+-   [x] RT-F293 - [Northern CrossA](docs/original-research/FEATURE_CATALOG.md#rt-f293)
+-   [x] RT-F294 - [Northern CrossB](docs/original-research/FEATURE_CATALOG.md#rt-f294)
+-   [x] RT-F295 - [Northern CrossC](docs/original-research/FEATURE_CATALOG.md#rt-f295)
+-   [x] RT-F296 - [HyperBuoyWarp](docs/original-research/FEATURE_CATALOG.md#rt-f296)
 -   [ ] RT-F297 - [ColdHarbor](docs/original-research/FEATURE_CATALOG.md#rt-f297)
 -   [ ] RT-F298 - [ColdHarborDock](docs/original-research/FEATURE_CATALOG.md#rt-f298)
 -   [ ] RT-F299 - [RefineryA](docs/original-research/FEATURE_CATALOG.md#rt-f299)

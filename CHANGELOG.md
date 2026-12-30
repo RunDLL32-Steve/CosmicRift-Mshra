@@ -1,5 +1,9 @@
 # Changelog
 
+## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
+
+-   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/28/369. RT-F054 Hyper Beacon lifecycle stays open.
+
 ## Original zone on this PC — December 30, 2026
 
 -   NEW: `scripts/compatibility/start-local-original.ps1` starts the original Rogue Trader zone, our own login server and a local-only copy of your installed FreeInfantry client. `stop-local-original.ps1` stops them, and `-Clean` removes the copy. No public server or Steam is used, and no game file is in the repository. No feature box is ticked.
