@@ -295,4 +295,61 @@ public sealed class OriginalScrapPowerHeavyDeathRayPinsTests
             (105, 1000), (106, 1000), (107, 0), (142, 0), (174, 2));
         AssertRaw(p, (147, ""));
     }
+
+    [RequiresOriginalAssetsFact]
+    public void UnknownIdThrowsAndPriorResolutionsUnchanged()
+    {
+        var before = Resolve(19);
+        Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
+        var after = Resolve(19);
+        Assert.Equal(before.Fields.Select(f => f.Value), after.Fields.Select(f => f.Value));
+        Assert.Equal(before.AssetPairs.Select(a => a.FirstFieldIndex), after.AssetPairs.Select(a => a.FirstFieldIndex));
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void RepeatedAndFreshLoadResolutionsAreIdentical()
+    {
+        var fresh = OriginalItemReferenceResolver.Load(OriginalAssets.Root!);
+        foreach (var id in new[] { 19, 20, 21, 22, 1035, 1037 })
+        {
+            var a = Resolve(id);
+            foreach (var other in new[] { Resolve(id), fresh.Resolve(id) })
+            {
+                Assert.Equal((a.Id, a.FieldCount), (other.Id, other.FieldCount));
+                Assert.Equal(a.Fields.Select(f => f.Value), other.Fields.Select(f => f.Value));
+                Assert.Equal(
+                    a.AssetPairs.Select(x => (x.FirstFieldIndex, x.Archive, x.Member, string.Join(",", x.TrailingInts.Select(i => i.Value)))),
+                    other.AssetPairs.Select(x => (x.FirstFieldIndex, x.Archive, x.Member, string.Join(",", x.TrailingInts.Select(i => i.Value)))));
+                Assert.Equal(a.SkillReferences.Select(s => s.SkillId), other.SkillReferences.Select(s => s.SkillId));
+                Assert.Equal(a.ReverseReferences.Select(r => r.Detail), other.ReverseReferences.Select(r => r.Detail));
+                Assert.Equal(a.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw)), other.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw)));
+            }
+        }
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void SellNegativeSentinelOnlyForIds19And1037()
+    {
+        Assert.True(Resolve(19).Sell.IsNegativeSentinel);
+        Assert.Equal(-1, Resolve(19).Sell.Value);
+        Assert.True(Resolve(1037).Sell.IsNegativeSentinel);
+        Assert.Equal(-1, Resolve(1037).Sell.Value);
+        Assert.False(Resolve(20).Sell.IsNegativeSentinel);
+        Assert.Equal(15000, Resolve(20).Sell.Value);
+        Assert.False(Resolve(21).Sell.IsNegativeSentinel);
+        Assert.False(Resolve(22).Sell.IsNegativeSentinel);
+        Assert.False(Resolve(1035).Sell.IsNegativeSentinel);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void NoEstablishedHeldCategoryOrSkillUnresolvedForAllSix()
+    {
+        foreach (var id in new[] { 19, 20, 21, 22, 1035, 1037 })
+        {
+            var p = Resolve(id);
+            Assert.DoesNotContain(p.Unresolved, u => u.Kind is "SkillLogic" or "SkillId");
+            Assert.All(p.Unresolved.Where(u => u.Kind == "HeldCategoryMapping"), u => Assert.Contains("not established", u.Reason));
+            Assert.Equal(p.AssetPairs.Count(a => !a.IsNone), p.Unresolved.Count(u => u.Kind == "BloMember"));
+        }
+    }
 }
