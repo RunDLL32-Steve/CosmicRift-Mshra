@@ -16,6 +16,8 @@ public partial class GameClient : Node2D
     private Camera2D _camera = null!;
     private OriginalContentInspector _inspector = null!;
     private MessagingHelpView _messagingHelp = null!;
+    private KeyListingHelpView _keyHelp = null!;
+    private bool _keyHelpVisible;
     private OriginalSpriteLibrary? _originals;
     private OriginalLevelArt? _levelArt;
     private FlightSounds? _sounds;
@@ -193,6 +195,7 @@ public partial class GameClient : Node2D
             _hud.ResetRequested += ResetSector;
             _hud.QuitRequested += () => GetTree().Quit();
             _hud.OriginalContentRequested += () => SetInspectionVisible(true);
+            _hud.KeyListingRequested += () => SetKeyHelpVisible(true);
             _hud.ReloadProfileRequested += () => ReloadProfile();
             _hud.FreeTradersTeam = FreeTradersTeam ?? -1;
             _hud.JoinTeamRequested += team => SwitchTeam(team < 0 ? null : team);
@@ -237,6 +240,9 @@ public partial class GameClient : Node2D
                 if (arg == "--messaging-help") { _messagingHelp.ShowNotSupplied(); _messagingHelp.Visible = true; }
                 else if (arg.StartsWith("--messaging-help=", StringComparison.Ordinal)) { _messagingHelp.ShowFromFile(arg[17..]); _messagingHelp.Visible = true; }
             }
+            _keyHelp = new KeyListingHelpView { Visible = false };
+            _keyHelp.CloseRequested += () => SetKeyHelpVisible(false);
+            AddChild(_keyHelp);
             _shipPicker = new ShipPicker { Visible = false };
             _shipPicker.ShipChosen += ChooseShip;
             AddChild(_shipPicker);
@@ -250,6 +256,7 @@ public partial class GameClient : Node2D
             for (var i = 0; i < args.Length; i++)
                 if (args[i] == "--capture" && i + 1 < args.Length) _capturePath = args[i + 1];
                 else if (args[i].StartsWith("--capture=", StringComparison.Ordinal)) _capturePath = args[i][10..];
+            if (args.Contains("--key-help")) SetKeyHelpVisible(true);
             if (args.Contains("--capture-controls")) TogglePause();
             if (args.Contains("--capture-station")) SetStationVisible(true);
             if (args.Contains("--capture-map")) SetSectorMapVisible(true);
@@ -281,7 +288,7 @@ public partial class GameClient : Node2D
             GD.Print($"CLIENT_TEAM: {(_team is null ? "no team (practice sector)" : $"joined {_team.Name} (team {_team.Index})")}");
             // The player picks a ship whenever the client and map load (Steve, Nov 3 2026). Acceptance, capture and inspection runs
             // drive their own fixtures and keep flying the active ship.
-            var fixtureRun = smokeRequested || hullSpriteCheck || originalInputRequested || _verifyOriginals || _capturePath is not null || _inspectionVisible || _stationVisible || _paused || _sectorMap.Visible;
+            var fixtureRun = smokeRequested || hullSpriteCheck || originalInputRequested || _verifyOriginals || _capturePath is not null || _inspectionVisible || _stationVisible || _paused || _sectorMap.Visible || _keyHelpVisible;
             if (!fixtureRun || args.Contains("--capture-ship-picker") || captureStartingShips) ShowShipPicker();
             if (hullSpriteCheck) RunHullSpriteCheck();
             else if (smokeRequested)
@@ -324,7 +331,7 @@ public partial class GameClient : Node2D
         if (!_initialized) return;
         try
         {
-            if (_inspectionVisible || _stationVisible || _shipPickerVisible || _messagingHelp.Visible)
+            if (_inspectionVisible || _stationVisible || _shipPickerVisible || _messagingHelp.Visible || _keyHelpVisible)
             {
                 _view.InputState = default;
                 _sounds?.StopEngine();
@@ -439,6 +446,15 @@ public partial class GameClient : Node2D
             if (key.PhysicalKeycode == Key.Escape || input.IsActionPressed("flight_pause") || input.IsActionPressed("station_dock"))
             {
                 SetStationVisible(false);
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+        if (_keyHelpVisible)
+        {
+            if (key.PhysicalKeycode == Key.Escape || input.IsActionPressed("flight_pause"))
+            {
+                SetKeyHelpVisible(false);
                 GetViewport().SetInputAsHandled();
             }
             return;
@@ -637,6 +653,18 @@ public partial class GameClient : Node2D
         _inspector.Visible = visible;
         _hud.Visible = !visible;
         if (visible) _inspectionStartTick = _world.TickNumber;
+    }
+
+    /// <summary>Opens the Keystroke Listing help from a caller-supplied keys.txt, or the not-supplied state.</summary>
+    private void SetKeyHelpVisible(bool visible)
+    {
+        _keyHelpVisible = visible;
+        if (!visible)
+        {
+            _keyHelp.Close();
+            return;
+        }
+        _keyHelp.Show(OS.GetEnvironment(KeyListingHelpView.PathEnvironmentVariable));
     }
 
     private void TogglePause()
