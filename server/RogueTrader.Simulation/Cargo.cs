@@ -117,7 +117,9 @@ public sealed class CargoCatalog
     private bool WithinLimits(IEnumerable<KeyValuePair<string, int>> inventory) =>
         inventory.All(p => !_limits.TryGetValue(p.Key, out var max) || p.Value <= max);
 
+    /// <summary>The capped held category of an item, or null if it has no category cap.</summary>
     public int? HeldCategory(string itemId) => _categories.TryGetValue(itemId, out var c) ? c : null;
+    /// <summary>The ExtendedLimit total for a held category, or null if the category is uncapped.</summary>
     public int? ExtendedLimit(int category) => _categoryLimits.TryGetValue(category, out var l) ? l : null;
     private long CategoryTotal(IEnumerable<KeyValuePair<string, int>> inventory, int category) =>
         inventory.Where(p => _categories.TryGetValue(p.Key, out var c) && c == category).Sum(p => (long)p.Value);
@@ -183,18 +185,20 @@ public sealed class CargoCatalog
         {
             return false;
         }
+        // Collapse duplicate keys (last wins): current is a hold, not a multiset, so duplicates must not inflate totals.
+        var currentById = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (id, quantity) in current) currentById[id] = quantity;
         // A carry limit works like the weight cap: a hold already over it (data changed since the save) may only shrink there.
         foreach (var (id, quantity) in proposed)
-            if (_limits.TryGetValue(id, out var max) && quantity > max && quantity > current.Where(p => p.Key == id).Sum(p => p.Value))
+            if (_limits.TryGetValue(id, out var max) && quantity > max && quantity > currentById.GetValueOrDefault(id))
                 return false;
-        var currentList = current as IReadOnlyCollection<KeyValuePair<string, int>> ?? current.ToArray();
         foreach (var (category, cap) in _categoryLimits)
-            if (CategoryTotal(proposed, category) > cap && CategoryTotal(currentList, category) < CategoryTotal(proposed, category))
+            if (CategoryTotal(proposed, category) > cap && CategoryTotal(currentById, category) < CategoryTotal(proposed, category))
                 return false;
         if (after <= Capacity) return true;
         try
         {
-            return after <= WeightOf(current);
+            return after <= WeightOf(currentById);
         }
         catch (Exception e) when (e is ArgumentException or OverflowException)
         {
