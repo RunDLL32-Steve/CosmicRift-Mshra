@@ -89,11 +89,10 @@ public sealed class OriginalClusterBurstChildPinTests
         for (var i = 0; i < 10; i++)
             for (var k = 0; k < 6; k++)
                 distinguished.Add(97 + 6 * i + k);
+        var assetPairText = new HashSet<int> { 23, 24, 71, 72, 79, 80, 93, 94 };
         foreach (var i in Enumerable.Range(7, 157 - 7))
         {
-            if (distinguished.Contains(i) || i == 142)
-                continue;
-            if (c.Fields[i].Value is "None")
+            if (distinguished.Contains(i) || i == 142 || assetPairText.Contains(i))
                 continue;
             Assert.Equal(0, Raw(c, i));
         }
@@ -114,6 +113,46 @@ public sealed class OriginalClusterBurstChildPinTests
             c.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member, string.Join(", ", a.TrailingInts.Select(t => t.Value)))));
         Assert.All(c.AssetPairs, a => Assert.True(a.IsNone));
         Assert.DoesNotContain(c.Unresolved, u => u.Kind == "BloMember");
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void MultiItemEntriesAreTenEntriesOf1060()
+    {
+        var c = Row();
+        Assert.Equal(10, c.MultiItemEntries.Count);
+        Assert.All(c.MultiItemEntries, e =>
+        {
+            Assert.Equal(1060, e.ItemId);
+            Assert.Equal(new[] { 1060, 0, 0, 0, 0, 0 }, e.RawFields);
+        });
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void ReResolveIsIdempotentAcrossFreshLoads()
+    {
+        var first = Row();
+        var second = Resolver.Value.Resolve(3009);
+        var reloaded = OriginalItemReferenceResolver.Load(OriginalAssets.Root!).Resolve(3009);
+        foreach (var other in new[] { second, reloaded })
+        {
+            Assert.Equal((first.SourceFile, first.RowNumber, first.VersionToken, first.RecordType,
+                first.FieldCount, first.Id, first.Name, first.Category, first.Description, first.LogicRaw),
+                (other.SourceFile, other.RowNumber, other.VersionToken, other.RecordType,
+                    other.FieldCount, other.Id, other.Name, other.Category, other.Description, other.LogicRaw));
+            Assert.Equal(first.Fields.Select(f => f.Value), other.Fields.Select(f => f.Value));
+            Assert.Equal(first.MultiItemEntries.Select(e => (e.ItemId, e.RawFields.ToArray())),
+                other.MultiItemEntries.Select(e => (e.ItemId, e.RawFields.ToArray())));
+            Assert.Equal(first.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member,
+                    string.Join(", ", a.TrailingInts.Select(t => t.Value)))),
+                other.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member,
+                    string.Join(", ", a.TrailingInts.Select(t => t.Value)))));
+            Assert.Equal(first.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw)),
+                other.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw)));
+            Assert.Equal(first.ReverseReferences.Select(x => (x.Kind, x.SourceFile, x.Row, x.FieldIndex,
+                    x.RecordId, x.RecordName, x.Detail)),
+                other.ReverseReferences.Select(x => (x.Kind, x.SourceFile, x.Row, x.FieldIndex,
+                    x.RecordId, x.RecordName, x.Detail)));
+        }
     }
 
     [RequiresOriginalAssetsFact]
