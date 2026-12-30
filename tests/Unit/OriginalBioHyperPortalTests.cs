@@ -142,4 +142,22 @@ public sealed class OriginalBioHyperPortalTests
         Assert.Equal([(23, "None", "None", "0, 0, 0, 0, 0, 0"), (71, "None", "None", "0, 0, 0, 0, 0, 0"), (79, "None", "None", "0, 0, 0, 0, 0, 1"), (101, "None", "None", "0, 0, 0, 0, 0, 0"), (109, "UtilitySounds", "teleport", "0, 0")], Pairs(m));
         Assert.Equal(2, m.Unresolved.Count); Assert.Equal(1, m.Unresolved.Count(u => u.Kind == "BloMember"));
     }
+
+    [RequiresOriginalAssetsFact]
+    public void UnknownIdThrowsAndResolverUnchanged()
+    {
+        var ex = Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
+        Assert.Equal("No original item with id 999999.", ex.Message);
+        Assert.Equal(108, Resolver.Value.Resolve(23).RowNumber);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void RepeatedResolveIsIdempotent()
+    {
+        string Snap(OriginalItemReferences m) => string.Join("|", new[] { m.FieldCount.ToString(), m.LogicRaw,
+            string.Join(",", m.Fields.Select(f => f.Value)), string.Join(",", m.AssetPairs.Select(a => $"{a.FirstFieldIndex}:{a.Archive}:{a.Member}:{string.Join(",", a.TrailingInts.Select(i => i.Value))}")),
+            m.Unresolved.Count.ToString() });
+        Assert.Equal(Snap(Resolver.Value.Resolve(25)), Snap(Resolver.Value.Resolve(25)));
+        Assert.Equal(Snap(Resolver.Value.Resolve(27)), Snap(Resolver.Value.Resolve(27)));
+    }
 }
