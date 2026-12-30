@@ -599,7 +599,9 @@ public sealed class StationProfileSession
         ArgumentException.ThrowIfNullOrEmpty(sectorInstanceId);
         ArgumentException.ThrowIfNullOrEmpty(npcShipId);
         ArgumentOutOfRangeException.ThrowIfNegative(sequence);
-        return StableId("npckill", $"{sectorInstanceId}-{sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)}-{npcShipId}");
+        // Length-prefix the string components: raw hyphen joining would let e.g. ("a-1", 2, "b") and
+        // ("a", 1, "2-b") produce the same identity and suppress a legitimate second grant.
+        return StableId("npckill", $"{sectorInstanceId.Length}:{sectorInstanceId}|{sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{npcShipId.Length}:{npcShipId}");
     }
 
     /// <summary>

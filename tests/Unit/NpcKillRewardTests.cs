@@ -90,7 +90,7 @@ public sealed class NpcKillRewardTests
     [Fact]
     public void NpcKillTransactionId_IsStableDistinctAndBounded()
     {
-        Assert.Equal("npckill-abc-0-npc-1", StationProfileSession.NpcKillTransactionId("abc", 0, "npc-1"));
+        Assert.Equal("npckill-3:abc|0|5:npc-1", StationProfileSession.NpcKillTransactionId("abc", 0, "npc-1"));
         Assert.NotEqual(StationProfileSession.NpcKillTransactionId("abc", 0, "npc-1"),
             StationProfileSession.KillTransactionId("abc", 0, "npc-1"));
         Assert.NotEqual(StationProfileSession.NpcKillTransactionId("abc", 0, "npc-1"),
@@ -99,6 +99,27 @@ public sealed class NpcKillRewardTests
         Assert.True(longId.Length <= ProfileInvariants.MaxTransactionIdLength);
         Assert.Equal(longId, StationProfileSession.NpcKillTransactionId(new string('s', 32), 0, new string('n', 200)));
         Assert.Throws<ArgumentOutOfRangeException>(() => StationProfileSession.NpcKillTransactionId("abc", -1, "npc-1"));
+    }
+
+    [Fact]
+    public void NpcKillTransactionId_DistinctForHyphenShiftedComponents()
+    {
+        Assert.NotEqual(StationProfileSession.NpcKillTransactionId("a-1", 2, "b"),
+            StationProfileSession.NpcKillTransactionId("a", 1, "2-b"));
+        Assert.NotEqual(StationProfileSession.NpcKillTransactionId("sector-1", 1, "npc-1"),
+            StationProfileSession.NpcKillTransactionId("sector", 1, "1-npc-1"));
+    }
+
+    [Fact]
+    public async Task HyphenShiftedSectorAndNpc_PaySeparately()
+    {
+        var session = await OpenAsync(new InMemoryProfileRepository());
+        var first = await session.GrantKillRewardAsync("sector-1", new NpcKill("npc-1", WorldSimulation.PlayerShipId, 42, 1));
+        var second = await session.GrantKillRewardAsync("sector", new NpcKill("1-npc-1", WorldSimulation.PlayerShipId, 42, 1));
+
+        Assert.False(first!.IsReplay);
+        Assert.False(second!.IsReplay);
+        Assert.Equal(150, session.Profile!.Wallet);
     }
 
     [Fact]
