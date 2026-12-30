@@ -468,6 +468,9 @@ public sealed class OriginalThrusterAmmoArmorReflexTests
         var fifth = Of(2014);
         var sixth = Of(36);
         Assert.Equal((138, 1067, "(10|11|2)!%1"), (first.RowNumber, first.Id, first.LogicRaw));
+        Assert.Equal("1000", first.Fields[103].Value);
+        Assert.Equal("4", first.Fields[104].Value);
+        Assert.Equal(11, first.AssetPairs.Count);
         Assert.Equal((137, 38, ""), (second.RowNumber, second.Id, second.LogicRaw));
         Assert.Equal((136, 37, ""), (third.RowNumber, third.Id, third.LogicRaw));
         Assert.Equal((135, 2015, "3"), (fourth.RowNumber, fourth.Id, fourth.Buy.Value.ToString()));
@@ -478,6 +481,12 @@ public sealed class OriginalThrusterAmmoArmorReflexTests
             var again = Of(id);
             Assert.Equal(row, again.RowNumber);
             Assert.Equal(id, again.Id);
+            if (id == 1067)
+            {
+                Assert.Equal("1000", again.Fields[103].Value);
+                Assert.Equal("4", again.Fields[104].Value);
+                Assert.Equal(11, again.AssetPairs.Count);
+            }
         }
     }
 
@@ -494,6 +503,8 @@ public sealed class OriginalThrusterAmmoArmorReflexTests
         Assert.Throws<KeyNotFoundException>(() => Of(999999));
         Assert.Throws<KeyNotFoundException>(() => Of(-1));
         Assert.Throws<KeyNotFoundException>(() => Of(int.MaxValue));
+        var afterThrows = Of(36);
+        Assert.Equal((133, 36, 137, 15000), (afterThrows.RowNumber, afterThrows.Id, afterThrows.FieldCount, afterThrows.Buy.Value));
         Assert.Equal(136, Of(37).RowNumber);
     }
 }
