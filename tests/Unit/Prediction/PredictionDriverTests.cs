@@ -169,6 +169,41 @@ public sealed class PredictionDriverTests
     }
 
     [Fact]
+    public void SectorMapIsForwardedSoAWallBounceConverges()
+    {
+        // 40 x 40 open tiles with a wall column at tile x = 30 (pixels 480 to 496); the ship flies straight at it.
+        var tiles = new byte[40 * 40];
+        for (var y = 0; y < 40; y++) tiles[y * 40 + 30] = SectorMap.BlockedBit;
+        var map = new SectorMap(40, 40, tiles, [720, .. Enumerable.Repeat(120, 15)]);
+        var catalog = TestWorld.Catalog(sector: new SectorDefinition
+        {
+            PlayerSpawn = new SpawnDefinition { X = 440, Y = 320, Heading = 0, VelocityX = 200 }
+        });
+        var authority = new AuthoritativeSession(new WorldSimulation(catalog, map: map));
+        var driver = new PredictionDriver(catalog, ControlledId, Snapshot(authority), 60, map);
+        var withoutMap = new PredictionDriver(catalog, ControlledId, Snapshot(authority), 60);
+        var bounced = false;
+        for (var round = 0; round < 15; round++)
+        {
+            var inputs = new[] { Issue(driver), Issue(driver), Issue(driver) };
+            foreach (var input in inputs)
+            {
+                Issue(withoutMap);
+                SubmitAndStep(authority, input);
+            }
+            // The three-tick prediction already matches before the snapshot arrives, so nothing had to be corrected.
+            Assert.Equal(Ship(authority), driver.Ship);
+            bounced |= driver.Ship.VelX < 0;
+            Assert.Equal(ReconciliationVerdict.Accepted, driver.OnSnapshot(Snapshot(authority)));
+            AssertConverged(driver, authority);
+        }
+        Assert.True(bounced, "the ship never bounced off the wall");
+        Assert.True(driver.Ship.X < 480, $"x {driver.Ship.X}");
+        // Without the map the same inputs fly through the wall: the agreement above really comes from the forwarded map.
+        Assert.True(withoutMap.Ship.X > 496, $"x without map {withoutMap.Ship.X}");
+    }
+
+    [Fact]
     public void DelegatesStateAndConstructorValidation()
     {
         var authority = new AuthoritativeSession(new WorldSimulation(Catalog()));
