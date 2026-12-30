@@ -219,9 +219,13 @@ public sealed class OriginalRtF239F244PinTests
         var countBefore = Catalog.Value.Items.Count;
         var idsBefore = Catalog.Value.Items.Select(i => i.Id).ToArray();
         Assert.Throws<KeyNotFoundException>(() => Catalog.Value.ById(999999));
+        Assert.Throws<KeyNotFoundException>(() => Catalog.Value.ById(0));
         Assert.Throws<KeyNotFoundException>(() => Catalog.Value.ById(-1));
+        Assert.Throws<KeyNotFoundException>(() => Catalog.Value.ById(-999));
         Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
+        Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(0));
         Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(-1));
+        Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(-999));
         Eq(countBefore, Catalog.Value.Items.Count, "catalog count unchanged after rejected ids");
         SeqEq(idsBefore, Catalog.Value.Items.Select(i => i.Id), "catalog id sequence unchanged after rejected ids");
     }
@@ -233,6 +237,7 @@ public sealed class OriginalRtF239F244PinTests
         var first = Resolver.Value.Resolve(1085);
         AssertPinMatches(pin, first);
         Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(999999));
+        Assert.Throws<KeyNotFoundException>(() => Resolver.Value.Resolve(0));
         var third = Resolver.Value.Resolve(1085);
         AssertSamePin(first, third);
         AssertPinMatches(pin, third);
@@ -283,6 +288,20 @@ public sealed class OriginalRtF239F244PinTests
         Assert.Throws<OriginalDataFormatException>(() => record.Int(94));
         // f[93] itself is the last valid field.
         Eq(410, record.Int(93).Value, "GunSat f[93]");
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void FieldAccessPastTheEndOfALongRowIsRejected()
+    {
+        // Boundary: row 175 has 227 fields (indexes 0-226); f[227] does not exist.
+        var record = Catalog.Value.ById(1085).Record;
+        Eq(227, record.FieldCount, "Fusion Torch field count");
+        Eq(226, record.Fields[^1].Index, "Fusion Torch last field index");
+        Assert.Throws<OriginalDataFormatException>(() => record.Field(227));
+        Assert.Throws<OriginalDataFormatException>(() => record.Int(227));
+        Assert.Throws<OriginalDataFormatException>(() => record.Field(-1));
+        // f[93] itself is a valid field on the long row.
+        Eq(10000, record.Int(93).Value, "Fusion Torch f[93]");
     }
 
     [RequiresOriginalAssetsFact]
