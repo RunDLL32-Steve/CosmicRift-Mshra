@@ -41,6 +41,8 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 
 ## Next
 
+The original zone can be entered locally with [start-local-original.ps1](scripts/compatibility/plan.d/local-original-zone.md), using the modern FreeInfantry 1.59 client with no public server. Use it to look up original behaviour as RECONSTRUCTED evidence. RT-F380/F384/F387/F393 stay open; desktop use still needs the owner present.
+
 Selected-hull sprite correction merged as [PR 123](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/123). All twelve canonical vehicle IDs now select their own atlas, and legacy/unmapped hulls retain the geometric fallback. Evidence: [dated evidence](docs/development-log/2026-11-04-selected-hull-sprite.md) and [client item plan](client/plan.d/selected-hull-sprite.md); do not count this binding fix as original hull/pose parity or change 397/22/375.
 
 C7 [PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117) is merged; scoped library acceptance is verified. Live integration and master M3 remain open. C1 is merged in [PR 116](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/116); do not reclaim its raw reader or close RT-F023/RT-F069 from raw byte access.
