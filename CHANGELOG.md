@@ -1,5 +1,9 @@
 # Changelog
 
+## RT-F292 Cold Harbor SpawnA closeout — December 30, 2026
+
+-   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/25/372.
+
 ## Original zone on this PC — December 30, 2026
 
 -   NEW: `scripts/compatibility/start-local-original.ps1` starts the original Rogue Trader zone, our own login server and a local-only copy of your installed FreeInfantry client. `stop-local-original.ps1` stops them, and `-Clean` removes the copy. No public server or Steam is used, and no game file is in the repository. No feature box is ticked.
