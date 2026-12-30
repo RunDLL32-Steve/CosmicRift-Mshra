@@ -241,4 +241,11 @@ public sealed class OriginalTachyonCreditsLmdEffectsPinsTests
             (93, "None", "None", new[] { 4, 0, 1002, 0, 0, 0 }));
         AssertReverse(p);
     }
+
+    [RequiresOriginalAssetsFact]
+    public void UnknownIdThrowsAndValidResolveStillWorks()
+    {
+        Assert.Throws<KeyNotFoundException>(() => Resolve(999999));
+        Assert.Equal(2007, Resolve(2007).Id);
+    }
 }
