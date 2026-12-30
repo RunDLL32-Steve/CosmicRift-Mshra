@@ -1,16 +1,67 @@
 # Changelog
 
+## Computer pilot groundwork — December 29, 2026
+
+-   NEW: an automatic pilot can fly the player's ship for one tick through the same input as a person (`WorldSimulationExtensions.Tick`). Nothing in the game uses it yet, and no feature box is ticked.
+
+## Computer-controlled ship groundwork — December 29, 2026
+
+-   NEW: the simulation can move extra ships flown by automatic pilots, with the same flight rules as the player's ship. They cannot fight or be hit yet, and the game creates none. No feature box is ticked.
+
+## Original colours on the map — December 26, 2026
+
+-   RT-F074 slice: stations, walls, gas clouds and safe-zone markings are drawn in the colours the original map gives them. Cold Harbor is green, Northern Cross red and Yankee Station purple, and most gas clouds are yellow-green or red. Cassandra and the Marianas keep the colours they had.
+-   RECONSTRUCTED: the colour change, read as for the weapon sprites (hue as a turn of the colour circle in percent). `stage_level_art.py` writes the coloured sprites (schema 5), and `run-client.ps1` prepares the map art again when it is older.
+
+## Original shots, trails and explosions — December 25, 2026
+
+-   RT-F024 and RT-F075 slice: weapons, mines, meteors and satellite shots are drawn with the sprites their item records name, in each weapon's own colours. Beams are drawn as the original beam trail, missiles point where they fly, and every shot and mine explodes with its original explosion.
+-   Your ship leaves its original engine trail while you thrust, from one or two engines as its record places them, and a destroyed ship shows its original death explosion.
+-   RECONSTRUCTED: the colour change (hue as a turn of the colour circle in percent) and the animation times. NEW: engine trails for your own ship only, and which row of a sprite with several plain rows is shown.
+-   The sprites are copied by `scripts/original-assets/stage_shot_art.py`, which `run-client.ps1` and `export-windows.ps1` call. Without them the plain shapes stay.
+-   `run-client.ps1` now also prepares the original ship sprites when they are missing. Before, a fresh checkout drew ships as plain arrows until they were prepared by hand.
+
+## Original sounds — December 25, 2026
+
+-   RT-F024, RT-F066 and RT-F069 slice: the game plays the original sounds. Every weapon, mine, meteor and defense satellite uses the firing and explosion sound its item record names, and a sound plays at most as many times at once as the record allows.
+-   Your ship's engine sounds while you thrust and while you turn, and ships explode with their original sound. The docks play the docking announcement when you fly in, and two places near Cassandra have their ambient sound.
+-   The pause menu has a volume slider. At 0 the sound is off. It is saved on this computer in `user://sound.cfg`.
+-   NEW: how sounds fade with distance and pan, the looping engine and the 48-sound ceiling. How the original mixed them is unknown.
+-   The sounds are copied from the original archives by `scripts/original-assets/stage_sounds.py`, which `run-client.ps1` and `export-windows.ps1` call. Without them the game is silent. `scripts/sync-reference-assets.ps1` already fetches the archives.
+
+## Two defensive weapons with a slot of their own — December 25, 2026
+
+-   RT-F234 and RT-F245: home stores sell the Wake Caster (2,000 credits, every ship) and the Bio Orbitor (5,000, the four Skithzar ships). They use energy only, and V fires them (NEW key, rebindable).
+-   The Wake Caster leaves two energy pellets behind your ship that last 5.5 seconds and hurt an enemy that touches them. NEW: a pellet keeps a quarter of your ship's speed.
+-   The Bio Orbitor fires two pulses that fly one circle and then go on ahead for a short way.
+-   The key list in the pause menu now scrolls. Before, the menu had grown past the bottom of a 720-pixel screen, and its lower buttons could not be reached.
+-   Replay recordings are at format version 7. Older ones still read.
+
+## Ten more original weapon groups — December 24, 2026
+
+-   **Dual guns:** the four dual guns fire two parallel shots per pull at their original prices, energy and ammunition. A dual gun with one round left gives way to a gun that can fire.
+-   **Volley launchers:** the Cluster Rocket Launcher fires four scattering rockets for one round, and every ship can carry it. The Bio Missile Launcher, for the four Skithzar ships, fires two missiles that each fly one full circle and then go on ahead.
+-   **Rocket Pods:** they fire three shots, then wait for a refill that comes 2 seconds after the first. The Heavy Mass Driver has a clip too. Changing weapons, resetting or relaunching never refills a clip early.
+-   **X-Laser:** a beam for the bomb slot that passes through walls and rocks and explodes on the first enemy ship or structure.
+-   **Bounces:** the Reflex Bomb bounces four times and explodes on the next hit; its blast can hurt your own ship. Other weapons bounce as often as their original rows say.
+-   **Disabling weapons:** the Disruptor Projector, BioPulse Bomb and Disabler switch off energy recharge or thrust on ships they catch, your own included. The flight display says which systems are off and for how long. A reset or relaunch does not switch them on early.
+-   **Shrapnel:** the Shrapnel Missile Launcher and BioShrapnel Bomb burst into ten bouncing pieces on impact or after 20 seconds.
+-   **Splitting missiles:** the MIRV and BioMissile Storm launchers fire a carrier that splits into six turning missiles.
+-   **Moltor Shower Launcher:** its stone bursts into five pieces, and each of those into five more.
+-   **Mines:** stores sell the Disruptor Mine, which shuts down enemy ships for 1.5 seconds, and the Terran Shard Mine, which bursts into ten bouncing shards. A disrupted ship cannot lay mines.
+-   Shots that fly into terrain that deletes weapons now disappear without exploding. A shot whose muzzle lies in or behind a wall, at the nose or at the ship's side, starts in front of the wall.
+-   The Missile Manufactory offers all nine of its original products.
+
 ## Pilots build a Missile Manufactory — December 24, 2026
 
 -   RT-F264: home stores sell the Missile Manufactory kit for its original 1,200 credits. Like the Defense Manufactory it needs a Nanobot Control System in your hold, and a team may have one.
--   It turns one Refined Tellerium into one Moltor Crystal or one Tachyon Rocket in 1.5 seconds, for no credits, up to the original carry limits of 7 and 12. Its seven other products are missiles no launcher in the game fires yet, so they are not shown.
+-   It turns one Refined Tellerium into one Moltor Crystal or one Tachyon Rocket in 1.5 seconds, for no credits, up to the original carry limits of 7 and 12. Its seven other products came with their launchers (see above).
 
 ## Two missile launchers and the missile slot — December 24, 2026
 
 -   Home stores sell the Tachyon Rocket Launcher (7,000 credits) and the Moltor Crystal Launcher (12,000) with their missiles at 65 credits each. A launcher fits a slot of its own beside the gun and the bombs, and N fires it (NEW key, rebindable). Four ships can carry the Tachyon launcher and only the Rip'Pir the Moltor Crystal one, as in the original.
 -   A missile costs no energy, only a round. It explodes on contact with a wide blast: 15 hull damage for a Tachyon Rocket and 25 for a Moltor Crystal. The Moltor Crystal's blast also hurts your own ship.
 -   NEW: missiles keep 55% of your ship's speed, like the beams, and last 20 seconds.
--   Not sold: launchers whose missiles split in flight, the double launchers and the Rocket Pod, whose rules are not known.
 
 ## Start over with another ship — December 24, 2026
 
@@ -24,7 +75,7 @@
 -   The Weapons page has three more original guns: Laser Cannon 2,000, HEL Cannon 3,000 and Particle Beam 5,000 credits. Every ship can carry them and they use no ammunition. Their shots fly almost twice as fast as a cannon's (400 against 220 pixels per second) but cost more energy.
 -   NEW: a beam keeps 55% of your ship's speed, where a cannon shot keeps all of it. The original value is -550 and its sign is unexplained.
 -   NEW: a gun you bought is now used ahead of the one your ship came with, even when it costs the same or less. That holds for every ship you own that can carry it: a Laser Cannon bought for the Asp also takes the place of the D-Cannon on your Grazi ships. Selling it puts the ships' own guns back. This also lets Grazi pilots buy the Moltor Cannon.
--   Still open: beams bouncing off walls, the original beam trails, the X-Laser and the Dual Laser Cannon. The original news file asks for an Advanced Fire Control that the original item file does not contain, so nothing extra is needed.
+-   Still open: the original beam trails. The original news file asks for an Advanced Fire Control that the original item file does not contain, so nothing extra is needed.
 
 ## Pilots build a Defense Manufactory — December 22, 2026
 

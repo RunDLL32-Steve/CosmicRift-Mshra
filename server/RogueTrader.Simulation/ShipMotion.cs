@@ -74,10 +74,10 @@ public sealed class ShipMotion
         return (asteroidHits, hitWall, engagedHyper);
     }
 
-    /// <summary>Applies reactor recharge and the energy rate of the terrain at the end of movement.</summary>
-    internal static void Recharge(ShipState ship, SectorMap? map, ShipHyper? engagedHyper)
+    /// <summary>Applies reactor recharge (unless a disabling hit has <paramref name="stopped"/> it) and the energy rate of the terrain at the end of movement.</summary>
+    internal static void Recharge(ShipState ship, SectorMap? map, ShipHyper? engagedHyper, bool stopped = false)
     {
-        var recharge = engagedHyper is { RechargeWhileEngaged: false } ? 0 : ship.Definition.Reactor.EnergyRegenerationPerSecond;
+        var recharge = stopped || engagedHyper is { RechargeWhileEngaged: false } ? 0 : ship.Definition.Reactor.EnergyRegenerationPerSecond;
         var terrainRate = map?.RuleAt(ship.Position).EnergyPerSecond ?? 0;
         ship.Energy = Math.Clamp(ship.Energy + (recharge + terrainRate) * WorldSimulation.TickDuration, 0, ship.Definition.Reactor.MaximumEnergy);
     }

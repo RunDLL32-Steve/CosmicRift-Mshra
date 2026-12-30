@@ -11,12 +11,15 @@ public sealed partial class WorldSimulation
     /// <summary>Ship id of the local player.</summary>
     public const string PlayerShipId = "player";
     private readonly List<ProjectileState> _projectiles = [];
+    private readonly List<ShipState> _joinedShips = [];
     private readonly List<CollectibleState> _collectibles;
     private readonly List<TargetKill> _kills = [];
     private long _nextProjectileId;
 
     public GameCatalog Catalog { get; }
     public ShipState Player { get; }
+    /// <summary>Ships joined through <see cref="AddJoinedShip"/> (multi-ship sessions), in join order. Separate from <see cref="Player"/>.</summary>
+    public IReadOnlyList<ShipState> JoinedShips => _joinedShips.AsReadOnly();
     public IReadOnlyList<ShipState> Targets { get; }
     public IReadOnlyList<AsteroidState> Asteroids { get; }
     public IReadOnlyList<ProjectileState> Projectiles { get; }
@@ -55,9 +58,11 @@ public sealed partial class WorldSimulation
         IEnumerable<KeyValuePair<string, int>>? initialCargo = null, MiningCatalog? mining = null, MineralFieldCatalog? minerals = null,
         SectorMap? map = null, MeteorShowerCatalog? meteors = null,
         DefenseSatelliteCatalog? satellites = null, IReadOnlyList<MineDefinition>? playerMines = null,
-        IReadOnlyList<MineDefinition>? mineKinds = null, IReadOnlyList<PlayerStructureDefinition>? structures = null)
+        IReadOnlyList<MineDefinition>? mineKinds = null, IReadOnlyList<PlayerStructureDefinition>? structures = null,
+        IReadOnlyList<NpcShipSlot>? npcShips = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
+        SetNpcShips(npcShips, catalog.Sector);
         Catalog = catalog;
         Map = map;
         cargo ??= new CargoCatalog(0, []);
@@ -103,6 +108,7 @@ public sealed partial class WorldSimulation
     public void Tick(ShipInput input)
     {
         TickNumber++;
+        _shotEvents.Clear();
         if (TargetRespawnTick is { } respawnAt && TickNumber >= respawnAt) RespawnTargets();
         StepMineralSpawns();
         StepMeteorShowers();
@@ -112,17 +118,49 @@ public sealed partial class WorldSimulation
             var previous = Player.Position;
             var shotsBefore = ShotsFired;
             var minesBefore = MinesLaid;
-            var engagedHyper = MovePlayer(input);
+            var engagedHyper = MovePlayer(Allowed(input));
             CollectPickups(previous);
             // Existing swept pickups precede extraction; new drops use only the current position.
             if (input.Mine && TryMine()) CollectPickups(Player.Position);
-            ShipMotion.Recharge(Player, Map, engagedHyper);
-            if (input.Fire && TryFire(Player.Weapon, Player.NextFireTick) is { } nextShot) Player.NextFireTick = nextShot;
-            if (input.Bomb && Player.Bomb is { } bomb && TryFire(bomb, Player.NextBombTick) is { } nextBomb) Player.NextBombTick = nextBomb;
-            if (input.Missile && Player.Missile is { } missile && TryFire(missile, Player.NextMissileTick) is { } nextMissile) Player.NextMissileTick = nextMissile;
+            ShipMotion.Recharge(Player, Map, engagedHyper, stopped: TickNumber < Player.RechargeOffUntil);
+            if (input.Fire && TryFire(Player, Player.Weapon, Player.NextFireTick, Player.GunClip, consumePlayerAmmo: true) is { } nextShot) Player.NextFireTick = nextShot;
+            if (input.Bomb && Player.Bomb is { } bomb && TryFire(Player, bomb, Player.NextBombTick, Player.BombClip, consumePlayerAmmo: true) is { } nextBomb) Player.NextBombTick = nextBomb;
+            if (input.Missile && Player.Missile is { } missile && TryFire(Player, missile, Player.NextMissileTick, Player.MissileClip, consumePlayerAmmo: true) is { } nextMissile) Player.NextMissileTick = nextMissile;
+            if (input.Defense && Player.Defense is { } defense && TryFire(Player, defense, Player.NextDefenseTick, Player.DefenseClip, consumePlayerAmmo: true) is { } nextDefense) Player.NextDefenseTick = nextDefense;
             if (input.LayMine) TryLayMine();
             // Laying a mine is an item use, which the emulator counts as activity like a shot.
             TrackPlayerStillness(fired: ShotsFired != shotsBefore || MinesLaid != minesBefore);
+        }
+        if (_npcShips.Count > 0) StepNpcShips();
+        MoveProjectiles();
+        StepMines();
+        if (_ammoUsed.Count > 0 && TickNumber >= _ammoRecordTick) RecordAmmoUse();
+    }
+
+    /// <summary>Creates a joined ship at rest at full hull/shield/energy using the catalog ship and weapon (NEW/provisional, M3-04).</summary>
+    public ShipState AddJoinedShip(string id, Vector2 position, float heading)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        var ship = new ShipState(id, Catalog.Ship, Catalog.Weapon, position, heading);
+        _joinedShips.Add(ship);
+        return ship;
+    }
+
+    /// <summary>Advances one tick for joined ships only (inputs aligned with <see cref="JoinedShips"/>); shared projectile stepping included. Does not move <see cref="Player"/>.</summary>
+    public void TickJoined(IReadOnlyList<ShipInput> inputs)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (inputs.Count != _joinedShips.Count) throw new ArgumentException("One input per joined ship, in join order.", nameof(inputs));
+        TickNumber++;
+        _shotEvents.Clear();
+        for (var i = 0; i < _joinedShips.Count; i++)
+        {
+            var ship = _joinedShips[i];
+            if (ship.IsDestroyed) continue;
+            var (_, _, engagedHyper) = ShipMotion.Step(ship, Asteroids, Map, inputs[i]);
+            ShipMotion.Recharge(ship, Map, engagedHyper, stopped: TickNumber < ship.RechargeOffUntil);
+            if (inputs[i].Fire && TryFire(ship, ship.Weapon, ship.NextFireTick, ship.GunClip, consumePlayerAmmo: false) is { } next)
+                ship.NextFireTick = next;
         }
         MoveProjectiles();
         StepMines();
@@ -196,7 +234,8 @@ public sealed partial class WorldSimulation
 
     /// <summary>
     /// Fits another gun to the player's ship in place (after a purchase or a profile reload). Shots already in flight keep the
-    /// weapon they were fired from, and the delay after the last shot still has to run out.
+    /// weapon they were fired from, and the delay after the last shot still has to run out. The slot's clip stays as far spent as it was,
+    /// so changing the weapon never refills it early (NEW).
     /// </summary>
     public void ApplyPlayerWeapon(WeaponDefinition weapon)
     {
@@ -205,10 +244,22 @@ public sealed partial class WorldSimulation
     }
 
     /// <summary>Fits a bomb projector to the player's ship in place, or takes it off (null).</summary>
-    public void ApplyPlayerBomb(WeaponDefinition? bomb) => Player.Bomb = bomb;
+    public void ApplyPlayerBomb(WeaponDefinition? bomb)
+    {
+        Player.Bomb = bomb;
+    }
 
     /// <summary>Fits a missile launcher to the player's ship in place, or takes it off (null).</summary>
-    public void ApplyPlayerMissile(WeaponDefinition? launcher) => Player.Missile = launcher;
+    public void ApplyPlayerMissile(WeaponDefinition? launcher)
+    {
+        Player.Missile = launcher;
+    }
+
+    /// <summary>Fits a defensive weapon to the player's ship in place, or takes it off (null).</summary>
+    public void ApplyPlayerDefense(WeaponDefinition? weapon)
+    {
+        Player.Defense = weapon;
+    }
 
     // NEW practice-range rule: the whole group comes back together, at its configured positions, as the next wave.
     private void RespawnTargets()
@@ -302,25 +353,31 @@ public sealed partial class WorldSimulation
         }
     }
 
-    /// <summary>Fires <paramref name="weapon"/> and returns the first tick it may fire again; null when it does not fire.</summary>
-    private long? TryFire(WeaponDefinition weapon, long readyTick)
+    /// <summary>
+    /// Fires <paramref name="weapon"/> from <paramref name="ship"/> and returns the first tick it may fire again; null when it does
+    /// not fire. <paramref name="consumePlayerAmmo"/> draws an ammo weapon's rounds from the player's hold; NPC ships have no hold
+    /// in this slice, so their shots use energy only (NEW/provisional).
+    /// </summary>
+    private long? TryFire(ShipState ship, WeaponDefinition weapon, long readyTick, ClipState clip, bool consumePlayerAmmo)
     {
-        if (TickNumber < readyTick || Player.Energy < weapon.EnergyCost)
+        if (TickNumber < readyTick || ship.Energy < weapon.EnergyCost || TickNumber < ship.FireOffUntil || !clip.HasShot(weapon.Clip, TickNumber))
             return null;
-        if (IsSafe(Player))
+        if (IsSafe(ship))
         {
-            ShotsRefusedInSafeZone++;
+            if (ReferenceEquals(ship, Player)) ShotsRefusedInSafeZone++;
             return null;
         }
-        if (weapon.Ammo is { } ammo && !TryUseAmmo(ammo)) return null;
-        Player.Energy -= weapon.EnergyCost;
-        var direction = Direction(Player.Heading);
-        var position = Player.Position + direction * (Player.Radius + weapon.ProjectileRadius + 1);
-        var velocity = direction * weapon.MuzzleVelocity;
-        if (weapon.InheritsShipVelocity)
-            velocity += Player.Velocity * (weapon.InheritedVelocityShare ?? 1);
-        _projectiles.Add(new ProjectileState(++_nextProjectileId, Player.Id, weapon, position, velocity));
+        if (weapon.Ammo is { } ammo && consumePlayerAmmo && !TryUseAmmo(ammo)) return null;
+        ship.Energy -= weapon.EnergyCost;
+        clip.Spend(weapon.Clip, TickNumber);
+        // With the nose at a wall the muzzle lies inside it: the shot starts in front of the wall, so it bounces or bursts on the near side.
+        var position = InFrontOfWall(ship.Position, Direction(ship.Heading) * (ship.Radius + weapon.ProjectileRadius + 1));
+        if (weapon.Shots is { } shots)
+            Launch(_projectiles, shots, ship.Id, position, ship.Heading, ship.Velocity, ship.Position);
+        else
+            Launch(_projectiles, weapon, ship.Id, position, ship.Heading, ship.Velocity);
         ShotsFired++;
+        Report(ShotEventKind.Fired, weapon.Id, position);
         return TickNumber + Math.Max(1, (int)MathF.Ceiling(weapon.CooldownSeconds * TickRate));
     }
 
@@ -329,23 +386,33 @@ public sealed partial class WorldSimulation
         for (var index = 0; index < _projectiles.Count;)
         {
             var projectile = _projectiles[index];
+            projectile.Steer();
             var end = projectile.Position + projectile.Velocity * TickDuration;
             var hitFraction = float.PositiveInfinity;
             ShipState? hitShip = null;
             DefenseSatelliteState? hitSatellite = null;
-            if (Map is not null && MapCollision.SweepProjectile(Map, projectile.Position, end, out var terrainHit))
+            AsteroidState? hitAsteroid = null;
+            var passes = projectile.Weapon.PassesThrough == true;
+            var deleted = false; // by a terrain with DeleteLiveWeapons, which it reaches before any wall
+            if (Map is not null && MapCollision.SweepProjectile(Map, projectile.Position, end, passes, out var terrainHit))
+            {
                 hitFraction = terrainHit;
+                deleted = passes || !MapCollision.Sweep(Map, projectile.Position, end, out var wallHit) || wallHit > terrainHit;
+            }
             foreach (var asteroid in Asteroids)
             {
-                if (CircleCollision.Sweep(projectile.Position, end, asteroid.Position,
+                if (!passes && CircleCollision.Sweep(projectile.Position, end, asteroid.Position,
                         projectile.Radius + asteroid.Radius, out var fraction) && fraction < hitFraction)
+                {
                     hitFraction = fraction;
+                    hitAsteroid = asteroid;
+                }
             }
             // A ship in a safe zone cannot be hit: the shot flies on through it (RT-F065).
             foreach (var target in Targets)
             {
                 // Practice targets are hit by the player's shots only, so a meteor never takes a kill from the player.
-                if (!target.IsDestroyed && projectile.OwnerShipId == Player.Id && !IsSafe(target)
+                if (projectile.IsArmed && !target.IsDestroyed && projectile.OwnerShipId == Player.Id && !IsSafe(target)
                     && CircleCollision.Sweep(projectile.Position, end, target.Position,
                         projectile.Radius + target.Radius, out var fraction) && fraction < hitFraction)
                 {
@@ -354,13 +421,24 @@ public sealed partial class WorldSimulation
                 }
             }
             // The player's shots hit enemy defense satellites.
-            if (SweepSatellites(projectile, end, ref hitFraction) is { } satellite)
+            if (projectile.IsArmed && SweepSatellites(projectile, end, ref hitFraction) is { } satellite)
             {
                 hitSatellite = satellite;
                 hitShip = null;
             }
+            foreach (var slot in _npcShips)
+            {
+                var npc = slot.Ship;
+                if (projectile.IsArmed && !npc.IsDestroyed && projectile.OwnerShipId != npc.Id && !IsSafe(npc)
+                    && CircleCollision.Sweep(projectile.Position, end, npc.Position,
+                        projectile.Radius + npc.Radius, out var npcFraction) && npcFraction < hitFraction)
+                {
+                    hitFraction = npcFraction;
+                    hitShip = npc;
+                }
+            }
             // Meteors, satellite shots (and any shot the player did not fire) hit the player's ship.
-            if (!PlayerOutOfGame && projectile.OwnerShipId != Player.Id && !IsSafe(Player)
+            if (projectile.IsArmed && !PlayerOutOfGame && projectile.OwnerShipId != Player.Id && !IsSafe(Player)
                 && CircleCollision.Sweep(projectile.Position, end, Player.Position, projectile.Radius + Player.Radius, out var playerHit)
                 && playerHit < hitFraction)
             {
@@ -371,33 +449,57 @@ public sealed partial class WorldSimulation
             projectile.AgeTicks++;
             if (float.IsFinite(hitFraction))
             {
-                projectile.Position = Vector2.Lerp(projectile.Position, end, hitFraction);
+                var start = projectile.Position;
+                projectile.Position = Vector2.Lerp(start, end, hitFraction);
+                if (deleted && hitShip is null && hitSatellite is null && hitAsteroid is null)
+                {
+                    _projectiles.RemoveAt(index); // it disappears: no blast, no pieces
+                    continue;
+                }
+                if (hitShip is null && hitSatellite is null && TryBounce(projectile, start, end, hitAsteroid))
+                {
+                    Report(ShotEventKind.Bounced, projectile.WeaponId, projectile.Position);
+                    if (projectile.AgeTicks >= projectile.LifetimeTicks) // its time ran out on the bounce
+                    {
+                        if (projectile.Weapon.ExplodesAtEnd == true) Explode(projectile, null, null);
+                        _projectiles.RemoveAt(index);
+                        continue;
+                    }
+                    index++;
+                    continue;
+                }
                 if (hitShip is not null)
                     ApplyDamage(hitShip, projectile.OwnerShipId, projectile.WeaponId, projectile.ShieldDrain, projectile.Damage, projectile.DamageType);
                 else if (hitSatellite is not null)
                     DamageSatellite(hitSatellite, projectile.OwnerShipId, projectile.Damage);
-                if (projectile.Blast is { } blast)
-                    ApplyBlast(projectile, blast, hitShip, hitSatellite);
+                Explode(projectile, hitShip, hitSatellite);
                 _projectiles.RemoveAt(index);
             }
             else if (projectile.AgeTicks >= projectile.LifetimeTicks)
+            {
+                projectile.Position = end;
+                if (projectile.Weapon.ExplodesAtEnd == true) Explode(projectile, null, null);
                 _projectiles.RemoveAt(index);
+            }
             else
             {
                 projectile.Position = end;
                 index++;
             }
         }
+        // What burst this tick starts flying on the next one.
+        _projectiles.AddRange(_fragments);
+        _fragments.Clear();
     }
 
     /// <summary>
-    /// The blast of a shot that hit something, on every ship it did not strike. The falloff is the emulator's; like it, walls do
+    /// The blast of a shot that explodes, on every ship it did not strike. The falloff is the emulator's; like it, walls do
     /// not shield a ship, and a weapon with no target filter hurts the ship that fired it too. A ship in a safe zone is never hurt. A shot whose lifetime runs out
-    /// vanishes without a blast (NWS row 421: the Fusion Torch "no longer explodes at the end of it's lifetime").
+    /// has a blast only when it is one that explodes at its end (<see cref="WeaponDefinition.ExplodesAtEnd"/>).
     /// </summary>
     private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck, DefenseSatelliteState? struckSatellite)
     {
-        foreach (var target in Targets.Append(Player))
+        foreach (var target in Targets.Concat(_npcShips.Select(slot => slot.Ship)).Append(Player))
         {
             if (ReferenceEquals(target, struck) || target.IsDestroyed || IsSafe(target)) continue;
             if (ReferenceEquals(target, Player) && PlayerOutOfGame) continue; // a spectator has no ship to hurt
@@ -425,6 +527,8 @@ public sealed partial class WorldSimulation
     /// </summary>
     private void ApplyDamage(ShipState target, string ownerShipId, string weaponId, float? shieldDrain, float damage, DamageType? damageType)
     {
+        if (IsNpcShip(target) && target.IsDestroyed) return; // a destroyed NPC takes no further damage or new killer
+        var wasDestroyed = target.IsDestroyed;
         // Armour stops part of the hull damage by type (RT-F041); the shield drain is untouched (every armour's energy-drain
         // protection, ITM f[62..63], is 0).
         var hullDamage = ShipArmor.HullDamage(damage, damageType, target.Definition.Defense.Armor);
@@ -449,6 +553,15 @@ public sealed partial class WorldSimulation
             // The client records the player's destruction (CommitDestruction); it is not a target kill.
             if (ownerShipId.StartsWith(DefenseSatellitePrefix, StringComparison.Ordinal)) SatelliteHits++;
             else if (ownerShipId.StartsWith(MeteorShowerPrefix, StringComparison.Ordinal)) MeteorHits++;
+            return;
+        }
+        if (IsNpcShip(target))
+        {
+            if (!wasDestroyed && target.IsDestroyed)
+            {
+                target.DestroyedByShipId = ownerShipId;
+                _npcKills.Add(new NpcKill(target.Id, ownerShipId, TickNumber, _nextNpcKillSequence++));
+            }
             return;
         }
         if (target.IsDestroyed)

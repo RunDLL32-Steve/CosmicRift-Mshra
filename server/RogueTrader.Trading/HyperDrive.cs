@@ -17,9 +17,15 @@ public sealed record WarpAbility(string UpgradeId, string Kind, string Name, int
     public const string CoreKind = "HyperCore";
     public const string JumpKind = "HyperJump";
     public const string RecallKind = "HyperRecall";
+    public const string BeaconKind = "HyperBeacon";
+    public const string ControlledKind = "HyperControlled";
+    public const string GateKind = "HyperGate";
     public const string CoreId = "2011";
     public const string JumpId = "25";
     public const string RecallId = "31";
+    public const string BeaconId = "29";
+    public const string ControlledId = "30";
+    public const string GateId = "33";
 }
 
 public enum HyperDriveRefusal
@@ -64,8 +70,11 @@ public sealed record HyperDriveResult(HyperDriveRefusal Refusal, WarpAbility? Ab
 }
 
 /// <summary>
-/// Server-side use of the Hyper Jump and Hyper Recall warp items (RT-F054). The client only asks; the destination, the energy charge
-/// and every rule here are the server's. The record fields are the emulator's; what the emulator leaves to the client is marked.
+/// Server-side use of the Hyper Jump and Hyper Recall warp items (RT-F054). Hyper Beacon, Controlled Hyper Jump and Hyper Gate are
+/// pinned abilities too, but their records carry warp group f[94] = 0, which determines no destination, so <see cref="Use"/> refuses
+/// them with <see cref="HyperDriveRefusal.NoDestination"/> after the ownership, core, delay and energy checks instead of inventing
+/// one. The client only asks; the destination, the energy charge and every rule here are the server's. The record fields are the
+/// emulator's; what the emulator leaves to the client is marked.
 /// <list type="bullet">
 /// <item>Ownership: the system and its f[34] required item (HyperCore, amount f[35]) are owned upgrades of the profile (ORIGINAL rows; the
 /// emulator does no server check, the client does).</item>
@@ -128,6 +137,12 @@ public static class HyperDrive
         var needsFull = terrain >= 0 && terrain < ability.EnergyCostTerrain.Count && ability.EnergyCostTerrain[terrain] == -2;
         if (needsFull ? world.Player.Energy < maximum - FullEnergySlack : world.Player.Energy < cost.Value)
             return Refuse(HyperDriveRefusal.NotEnoughEnergy, ability);
+
+        // Beacon (mode 5), Controlled (mode 1) and Gate (mode 3) all carry f[94] = 0: no buoy, team or gate destination is
+        // determined by the pinned record (group 10 is Hyper Recall's own), so refuse without a state change rather than
+        // routing them through the Jump resolver.
+        if (ability.Kind is WarpAbility.BeaconKind or WarpAbility.ControlledKind or WarpAbility.GateKind)
+            return Refuse(HyperDriveRefusal.NoDestination, ability);
 
         Vector2 destination;
         var usedBuoy = false;

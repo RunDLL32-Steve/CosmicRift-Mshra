@@ -158,6 +158,8 @@ internal static class ProfileAssert
         Assert.Equal(expected.Inventory.ToArray(), actual.Inventory.ToArray());
         Assert.Equal(expected.Upgrades.ToArray(), actual.Upgrades.ToArray());
         Assert.Equal(expected.Bounty, actual.Bounty);
+        Assert.Equal(expected.Points, actual.Points);
+        Assert.Equal(expected.Experience, actual.Experience);
         Assert.Equal(expected.Reputation.ToArray(), actual.Reputation.ToArray());
         Assert.Equal(expected.Ledger.ToArray(), actual.Ledger.ToArray());
         Assert.Equal(expected.AppliedTransactions.Count, actual.AppliedTransactions.Count);

@@ -96,7 +96,7 @@ public static class OriginalStructureBuilder
                     throw new OriginalDataException($"VEH {record.Id} '{name}' differs from the refineries' '{recipe.Name}'.");
                 refines++;
             }
-            else if (F(VehComputerFields.ProductPlayerItemNeededQuantity) == -1)
+            else if (F(VehComputerFields.ProductPlayerItemNeededQuantity) == -1 && !firedAmmunition.Contains(output))
             {
                 // The same recipe as a Trading Post's, with this structure's own time.
                 var post = postTrades.SingleOrDefault(t => t.InputItemId == input && t.CreditItemId == output)
@@ -106,7 +106,8 @@ public static class OriginalStructureBuilder
                 trades.Add(post with { Time = F(VehComputerFields.ProductTime) });
             }
             else if (KitIds.Contains(int.Parse(output, CultureInfo.InvariantCulture)) || firedAmmunition.Contains(output))
-                products.Add(new StationProduct(OriginalStationBuilder.Slug(name), name, input, F(VehComputerFields.ProductPlayerItemNeededQuantity),
+                // NEW: the BioStorm Missile's -1 (all the ore held, at the same "1:1" as the rest) is made one at a time like the others.
+                products.Add(new StationProduct(OriginalStationBuilder.Slug(name), name, input, Math.Max(1, F(VehComputerFields.ProductPlayerItemNeededQuantity)),
                     F(VehComputerFields.ProductCost), output, F(VehComputerFields.ProductQuantity), F(VehComputerFields.ProductTime)));
         }
 

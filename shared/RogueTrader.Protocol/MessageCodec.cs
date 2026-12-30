@@ -50,6 +50,8 @@ public static class MessageCodec
             MessageType.WorldSnapshot => ReadSnapshot(ref r),
             MessageType.TransactionRequest => ReadRequest(ref r),
             MessageType.TransactionResponse => ReadResponse(ref r),
+            MessageType.Hello => ReadHello(ref r),
+            MessageType.HelloAccepted => ReadHelloAccepted(ref r),
             _ => null,
         };
         if (!r.Ok) return r.Error;
@@ -116,6 +118,21 @@ public static class MessageCodec
         return new TransactionResponse(id, (TransactionStatus)status, reason, balance);
     }
 
+    private static Message? ReadHello(ref WireReader r)
+    {
+        var version = r.U8();
+        var profileId = r.String(ProtocolLimits.MaxProfileIdBytes);
+        if (!r.Ok) return null;
+        return new Hello(version, profileId);
+    }
+
+    private static Message? ReadHelloAccepted(ref WireReader r)
+    {
+        var version = r.U8();
+        if (!r.Ok) return null;
+        return new HelloAccepted(version);
+    }
+
     // ---------------------------------------------------------------- encode
 
     /// <summary>Encode into <paramref name="destination"/>. Returns false with a defined error for invalid messages or a too-small buffer.</summary>
@@ -156,6 +173,13 @@ public static class MessageCodec
                 if (!Enum.IsDefined(m.Status)) { w.Fail(ProtocolError.InvalidEnumValue); break; }
                 w.U64(m.RequestId); w.U8((byte)m.Status); w.U16(m.ReasonCode); w.I64(m.Balance);
                 break;
+            case Hello m:
+                w.U8(m.ProtocolVersion);
+                w.String(m.ProfileId, ProtocolLimits.MaxProfileIdBytes);
+                break;
+            case HelloAccepted m:
+                w.U8(m.ProtocolVersion);
+                break;
             default:
                 w.Fail(ProtocolError.UnknownMessageType);
                 break;
@@ -185,6 +209,8 @@ public static class MessageCodec
         WorldSnapshot s => 10 + ProtocolLimits.EntityBytes * Math.Min(s.Entities?.Length ?? 0, ProtocolLimits.MaxSnapshotEntities),
         TransactionRequest => 8 + 1 + 1 + ProtocolLimits.MaxItemIdBytes + 4,
         TransactionResponse => 19,
+        Hello => 1 + 1 + ProtocolLimits.MaxProfileIdBytes,
+        HelloAccepted => 1,
         _ => 0,
     };
 }

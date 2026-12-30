@@ -12,6 +12,9 @@ namespace RogueTrader.Client;
 /// </summary>
 public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Func<WorldSimulation> readWorld, Action resetSector, Func<Task> nextPhysicsFrame)
 {
+    /// <summary>The Weapons page of the home store.</summary>
+    private const int WeaponsTab = 6;
+
     public async Task<bool> RunAsync()
     {
         try
@@ -302,11 +305,23 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Require(FindAction($"upgrade:{upgrade.Id}").Text == "ACTIVE", "An owned upgrade must be shown as active.");
             Require(ReferenceEquals(worldBeforeUpgrade, readWorld()) && readWorld().Collectibles.Select(p => p.Id).SequenceEqual(pilesBeforeUpgrade),
                 "Installing an upgrade must change the ship in place, not rebuild the world or respawn piles.");
-            var noEffect = station.Upgrades.First(u => u.Effect == RogueTrader.Trading.UpgradeEffect.None);
-            Require(FindAction($"upgrade:{noEffect.Id}").Disabled, "An upgrade with no effect must not be offered.");
-            beforeRefusal = session.Profile;
-            Press($"upgrade:{noEffect.Id}");
-            Require(ReferenceEquals(beforeRefusal, session.Profile), "An upgrade with no effect must not be charged.");
+            // Key-action upgrades have no numeric stat bonus, but must remain available in the real store.
+            foreach (var (id, kind) in new[] { (WarpAbility.BeaconId, WarpAbility.BeaconKind),
+                         (WarpAbility.ControlledId, WarpAbility.ControlledKind), (WarpAbility.GateId, WarpAbility.GateKind) })
+            {
+                var keyAction = station.Upgrades.Single(u => u.Id == id);
+                Require(keyAction.Effect.WarpAbility == kind && keyAction.Effect != UpgradeEffect.None,
+                    $"{keyAction.Name} must grant its key action.");
+                Require(session.UpgradeRefusal(id) == RejectionReason.None && !FindAction($"upgrade:{id}").Disabled,
+                    $"{keyAction.Name} must be offered in the store.");
+            }
+            foreach (var noEffect in station.Upgrades.Where(u => u.Effect == UpgradeEffect.None))
+            {
+                Require(FindAction($"upgrade:{noEffect.Id}").Disabled, "An upgrade with no effect must not be offered.");
+                beforeRefusal = session.Profile;
+                Press($"upgrade:{noEffect.Id}");
+                Require(ReferenceEquals(beforeRefusal, session.Profile), "An upgrade with no effect must not be charged.");
+            }
             var unaffordable = station.Upgrades.First(u => u.Price > session.Profile.Wallet && session.UpgradeRefusal(u.Id) == RejectionReason.None);
             beforeRefusal = session.Profile;
             Press($"upgrade:{unaffordable.Id}");
@@ -694,6 +709,14 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             var loaded = gunner.Profile!.Inventory.GetValueOrDefault(rockets.Id);
             Require(loaded > 1 && readWorld().Player.Missile?.Id == launcher.Id && FindAction($"weapon:{launcher.Id}").Text == "FITTED",
                 $"Buying {rockets.Name} must fit the {launcher.Name} to the ship being flown, got {loaded} aboard and '{readWorld().Player.Missile?.Name}'.");
+            client.Station.ShowTab(WeaponsTab);
+            for (var frame = 0; frame < 3; frame++) await nextPhysicsFrame();
+            foreach (var column in new[] { "weapon:", "sellupgrade:" })
+            {
+                var edges = station.Weapons.Select(w => (w.Name, Left: FindAction(column + w.Id).GlobalPosition.X)).ToArray();
+                Require(edges.All(e => Math.Abs(e.Left - edges[0].Left) < 0.5f && e.Left > 0),
+                    $"Every '{column}' button must start at the same place, got {string.Join(", ", edges.Select(e => $"{e.Name} {e.Left:0}"))}.");
+            }
             await Undock();
             Teleport(open);
             await FireMissile(loaded - 1);
@@ -704,6 +727,79 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
             Teleport(open);
             await FireMissile(loaded - 2);
             GD.Print($"STATION SMOKE PASS: the {launcher.Name} bought at the store was fitted, fired with N, used one of its {rockets.Name} a shot, saved once, and stayed fitted after a relaunch");
+
+            // A disabling blast that catches the pilot's own ship shows on the flight display, and goes when the time is up.
+            const string skithist = "2001", bioPulse = "1053";
+            client.ReopenProfileFromDisk(Path.Combine(secondRoot, "bomb-pilot"));
+            client.ShowShipPicker();
+            await nextPhysicsFrame();
+            Require(client.Picker.Press(skithist) && client.ActiveHullId == skithist, $"Choosing the Skithist must start the pilot in it: {client.Picker.StatusText}");
+            var bomber = client.Session!;
+            var projector = station.Weapons.Single(w => w.Id == bioPulse);
+            for (var wave = 0; bomber.Profile!.Wallet < projector.Price; wave++)
+                Require((await bomber.GrantKillRewardAsync("smoke-bomb", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                    "The smoke credits must be saved before the bomb projector is bought.");
+            await DockAt(station.SitesOffering(SiteServices.Store)[0]);
+            Press($"weapon:{projector.Id}");
+            Require(readWorld().Player.Bomb?.Id == projector.Id, $"The {projector.Name} must be fitted once bought, got '{readWorld().Player.Bomb?.Name}'.");
+            await Undock();
+            // Ten open tiles in a row that end at a wall on the right, clear for a ship on both sides.
+            var walls = readWorld().Map!;
+            var (tileX, tileY) = SectorMap.TileOf(open);
+            var (wallX, wallY) = Enumerable.Range(1, walls.Height / 2).SelectMany(row => new[] { tileY - row, tileY + row })
+                .SelectMany(y => Enumerable.Range(10, walls.Width - 20).Select(x => (X: x, Y: y)))
+                .First(t => walls.IsBlockedTile(t.X, t.Y) && Enumerable.Range(1, 9).All(back => Enumerable.Range(-2, 5).All(side =>
+                    walls.InBounds(t.X - back, t.Y + side) && !walls.IsBlockedTile(t.X - back, t.Y + side)
+                    && !walls.IsSafeAt(new System.Numerics.Vector2(t.X - back + 0.5f, t.Y + side + 0.5f) * SectorMap.TileSize))));
+            readWorld().RestorePlayer(new System.Numerics.Vector2(wallX - 5, wallY + 0.5f) * SectorMap.TileSize, 0, readWorld().Player.Definition.Defense.MaximumHull);
+            await nextPhysicsFrame();
+            Require(hud.SystemsOffWarning == "", $"No system may read as off before the hit, got '{hud.SystemsOffWarning}'.");
+            SendKey(Key.B, true);
+            for (var frame = 0; frame < 60 && hud.SystemsOffWarning == ""; frame++) await nextPhysicsFrame();
+            SendKey(Key.B, false);
+            Require(hud.SystemsOffWarning == "THRUST OFF 1 s  /  ENERGY RECHARGE OFF 1 s", $"The {projector.Name}'s own blast must show both systems off, got '{hud.SystemsOffWarning}'.");
+            for (var frame = 0; frame < 60 && hud.SystemsOffWarning != ""; frame++) await nextPhysicsFrame();
+            Require(hud.SystemsOffWarning == "", $"The warning must go when the systems work again, got '{hud.SystemsOffWarning}'.");
+            GD.Print($"STATION SMOKE PASS: the {projector.Name}'s blast off a wall caught its own ship, and the flight display showed the systems off until they worked again");
+
+            // A defensive weapon fits a slot of its own, fires with V and lies behind the ship.
+            const string wakeCaster = "3018", bioOrbitor = "3019";
+            foreach (var id in new[] { wakeCaster, bioOrbitor })
+            {
+                var defense = station.Weapons.Single(w => w.Id == id);
+                for (var wave = 0; bomber.Profile!.Wallet < defense.Price; wave++)
+                    Require((await bomber.GrantKillRewardAsync($"smoke-defense-{id}", new TargetKill("smoke", WorldSimulation.PlayerShipId, 0, wave)))?.Status == TransactionStatus.Applied,
+                        "The smoke credits must be saved before the defensive weapon is bought.");
+                await DockAt(station.SitesOffering(SiteServices.Store)[0]);
+                Press($"weapon:{id}");
+                Require(readWorld().Player.Defense?.Id == id && readWorld().Player.Bomb?.Id == projector.Id && FindAction($"weapon:{id}").Text == "FITTED",
+                    $"The {defense.Name} must be fitted once bought, beside the {projector.Name}, got '{readWorld().Player.Defense?.Name}'.");
+                await Undock();
+                Teleport(open);
+                await FireDefense(id);
+            }
+            client.ReopenProfileFromDisk();
+            Teleport(open);
+            Require(readWorld().Player.Defense?.Id == bioOrbitor, $"After a relaunch the Bio Orbitor must still be fitted, got '{readWorld().Player.Defense?.Name}'.");
+            await FireDefense(bioOrbitor);
+            GD.Print("STATION SMOKE PASS: the Wake Caster and the Bio Orbitor bought at the store were fitted, fired with V, and the dearer one stayed fitted after a relaunch");
+
+            async Task FireDefense(string id)
+            {
+                var shots = readWorld().Player.Defense!.Shots!.Select(s => s.Projectile.Id).ToHashSet();
+                await nextPhysicsFrame();
+                Require(hud.TelemetryText.Contains($"{readWorld().Player.Defense!.Name}  (V)", StringComparison.Ordinal), $"The flight display must name the defensive weapon and its key, got '{hud.TelemetryText}'.");
+                var before = readWorld().ShotsFired;
+                SendKey(Key.V, true);
+                for (var frame = 0; frame < 60 && readWorld().ShotsFired == before; frame++) await nextPhysicsFrame();
+                SendKey(Key.V, false);
+                var fired = readWorld().Projectiles.Where(p => shots.Contains(p.WeaponId)).ToArray();
+                Require(readWorld().ShotsFired == before + 1 && fired.Length >= 2, $"V must fire both shots of weapon {id}, got {readWorld().ShotsFired - before} and {fired.Length} in flight.");
+                if (id != wakeCaster) return;
+                var ship = readWorld().Player;
+                var ahead = new System.Numerics.Vector2(MathF.Cos(ship.Heading), MathF.Sin(ship.Heading));
+                Require(fired.All(p => System.Numerics.Vector2.Dot(p.Position - ship.Position, ahead) < -ship.Radius), $"The Wake Caster's pellets must lie behind the ship, got {string.Join(", ", fired.Select(p => p.Position - ship.Position))} at heading {ship.Heading}, speed {ship.Velocity}.");
+            }
 
             async Task FireMissile(int left)
             {
@@ -726,7 +822,7 @@ public sealed class ClientStationSmokeTest(GameClient client, FlightHud hud, Fun
         }
         finally
         {
-            foreach (var key in new[] { Key.W, Key.F, Key.Escape, Key.Space, Key.N }) SendKey(key, false);
+            foreach (var key in new[] { Key.W, Key.F, Key.Escape, Key.Space, Key.N, Key.B, Key.V }) SendKey(key, false);
             client.ClearPickupSaveFailure();
             resetSector();
         }

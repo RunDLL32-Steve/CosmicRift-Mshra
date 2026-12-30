@@ -1,0 +1,115 @@
+{
+  "id": "3018",
+  "name": "Wake Caster",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 0,
+  "projectileRadius": 3,
+  "damage": 5,
+  "shieldDrain": 266,
+  "damageType": "Energy",
+  "cooldownSeconds": 0.3,
+  "energyCost": 60,
+  "lifetimeSeconds": 5.5,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.25,
+  "blast": {
+    "hullRadius": 10,
+    "hullOuter": 2,
+    "drainRadius": 10,
+    "drainOuter": 266,
+    "hurtsOwner": false
+  },
+  "shots": [
+    {
+      "projectile": {
+        "id": "1082",
+        "name": "Wake Caster-Child",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 0,
+        "projectileRadius": 3,
+        "damage": 5,
+        "shieldDrain": 266,
+        "damageType": "Energy",
+        "cooldownSeconds": 0.25,
+        "energyCost": 0,
+        "lifetimeSeconds": 5.5,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.25,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 2,
+          "drainRadius": 10,
+          "drainOuter": 266,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": -10,
+          "toDegrees": 10
+        },
+        "bounces": 1,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 165 (id 1082, 'ChildProjectiles'): f[36] energy cost 55000, f[54] fireDelay 25 (10 ms units), f[172] drain 266000, f[160] Energy hull damage 5000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 0 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 550 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits 25% of the ship's velocity (f[94]=-250; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "Bounces f[104]=1 times off walls and rocks with all its speed (f[103]=1000), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED).",
+          "Scatter f[97..98] -10 to 10 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 5,
+      "forward": -25,
+      "angleDegrees": 135,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1082",
+        "name": "Wake Caster-Child",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 0,
+        "projectileRadius": 3,
+        "damage": 5,
+        "shieldDrain": 266,
+        "damageType": "Energy",
+        "cooldownSeconds": 0.25,
+        "energyCost": 0,
+        "lifetimeSeconds": 5.5,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 0.25,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 2,
+          "drainRadius": 10,
+          "drainOuter": 266,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": -10,
+          "toDegrees": 10
+        },
+        "bounces": 1,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 165 (id 1082, 'ChildProjectiles'): f[36] energy cost 55000, f[54] fireDelay 25 (10 ms units), f[172] drain 266000, f[160] Energy hull damage 5000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 0 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 550 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits 25% of the ship's velocity (f[94]=-250; read as per mille, the sign unexplained; read like the beams, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "Bounces f[104]=1 times off walls and rocks with all its speed (f[103]=1000), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED).",
+          "Scatter f[97..98] -10 to 10 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": -5,
+      "forward": -25,
+      "angleDegrees": 225,
+      "count": 1
+    }
+  ],
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 164 (id 3018, 'Defensive Weapons', type 8): f[36] energy cost 60000, f[54] fireDelay 30 (10 ms units); shots from f[97] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
+  "newValues": [
+    "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
+    "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides).",
+    "A negative deltaY is pixels behind the ship's centre, not behind the nose, so the shots leave behind the ship (NEW).",
+    "The shots have no speed of their own, so their angle and scatter change nothing; they drift on with their share of the ship's velocity and the ship flies away from them."
+  ]
+}

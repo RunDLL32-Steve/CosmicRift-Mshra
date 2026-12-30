@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using RogueTrader.GameData;
 
@@ -38,34 +39,48 @@ public sealed partial class WorldSimulation
         }
     }
 
+    /// <summary>Server-side extraction from the one authoritative deposit copy. No cycle gate; uses constructor-stored equipment only.</summary>
+    public bool TryExtractFromDeposit(string asteroidId, Vector2 fromPosition, float shipRadius)
+    {
+        if (string.IsNullOrEmpty(asteroidId) || _miningEquipment is not { } equipment
+            || !float.IsFinite(fromPosition.X) || !float.IsFinite(fromPosition.Y)
+            || !float.IsFinite(shipRadius) || shipRadius < 0)
+            return false;
+        var asteroid = Asteroids.FirstOrDefault(a => string.Equals(a.Id, asteroidId, StringComparison.Ordinal));
+        if (asteroid is null || asteroid.ResourceQuantity <= 0 || asteroid.ResourceItemId is null
+            || !equipment.CompatibleItemIds.Contains(asteroid.ResourceItemId, StringComparer.Ordinal))
+            return false;
+        var dx = (double)fromPosition.X - asteroid.Position.X;
+        var dy = (double)fromPosition.Y - asteroid.Position.Y;
+        var distance = Math.Sqrt(dx * dx + dy * dy);
+        if (distance > (double)shipRadius + asteroid.Radius + equipment.Range)
+            return false;
+        // NEW/provisional: drop just outside the asteroid surface toward the caller (+X if coincident).
+        var offset = (double)asteroid.Radius + equipment.DropRadius;
+        var position = distance == 0 ? asteroid.Position + new Vector2((float)offset, 0)
+            : new Vector2((float)(asteroid.Position.X + dx / distance * offset),
+                (float)(asteroid.Position.Y + dy / distance * offset));
+        string id;
+        do { id = $"mining:{++NextMiningPileId}"; } while (!_collectibleIds.Add(id));
+        var quantity = Math.Min(asteroid.ResourceQuantity, equipment.UnitsPerCycle);
+        _collectibles.Add(new CollectibleState(new CollectibleSpawn(id, asteroid.ResourceItemId, quantity,
+            position.X, position.Y, equipment.DropRadius)));
+        asteroid.ResourceQuantity -= quantity;
+        return true;
+    }
+
     private bool TryMine()
     {
-        if (_miningEquipment is not { } equipment || TickNumber < NextMineTick)
+        if (_miningEquipment is null || TickNumber < NextMineTick)
             return false;
-        // NEW/provisional: first compatible, reachable, nonempty asteroid in sector catalog order wins.
+        // NEW/provisional: first successful extraction in sector catalog order wins.
         foreach (var asteroid in Asteroids)
         {
-            if (asteroid.ResourceQuantity == 0 || !equipment.CompatibleItemIds.Contains(asteroid.ResourceItemId, StringComparer.Ordinal))
-                continue;
-            var dx = (double)Player.Position.X - asteroid.Position.X;
-            var dy = (double)Player.Position.Y - asteroid.Position.Y;
-            var distance = Math.Sqrt(dx * dx + dy * dy);
-            var reach = (double)Player.Radius + asteroid.Radius + equipment.Range;
-            if (distance > reach)
-                continue;
-            // NEW/provisional: drop just outside the asteroid surface toward the ship (+X if coincident).
-            var offset = (double)asteroid.Radius + equipment.DropRadius;
-            var position = distance == 0 ? asteroid.Position + new Vector2((float)offset, 0)
-                : new Vector2((float)(asteroid.Position.X + dx / distance * offset),
-                    (float)(asteroid.Position.Y + dy / distance * offset));
-            string id;
-            do { id = $"mining:{++NextMiningPileId}"; } while (!_collectibleIds.Add(id));
-            var quantity = Math.Min(asteroid.ResourceQuantity, equipment.UnitsPerCycle);
-            _collectibles.Add(new CollectibleState(new CollectibleSpawn(id, asteroid.ResourceItemId!, quantity,
-                position.X, position.Y, equipment.DropRadius)));
-            asteroid.ResourceQuantity -= quantity;
-            NextMineTick = checked(TickNumber + equipment.CycleTicks);
-            return true;
+            if (TryExtractFromDeposit(asteroid.Id, Player.Position, Player.Radius))
+            {
+                NextMineTick = checked(TickNumber + _miningEquipment.CycleTicks);
+                return true;
+            }
         }
         return false;
     }

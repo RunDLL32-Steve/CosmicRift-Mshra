@@ -5,7 +5,7 @@ namespace RogueTrader.Persistence;
 /// <summary>Immutable persisted player state. Ids are opaque strings compared ordinally; currency is <c>long</c>.</summary>
 public sealed record PlayerProfile
 {
-    public const int CurrentSchemaVersion = 9;
+    public const int CurrentSchemaVersion = 10;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public required string ProfileId { get; init; }
@@ -30,6 +30,10 @@ public sealed record PlayerProfile
     public int? ChosenTeam { get; init; }
     /// <summary>Schema 5 (queue C9): the bounty on this player; 0 when none.</summary>
     public long Bounty { get; init; }
+    /// <summary>Schema 10 (RT-F051): accumulated pilot-kill points; 0 when none. Accumulates without a cap.</summary>
+    public long Points { get; init; }
+    /// <summary>Schema 10 (RT-F051): accumulated pilot-kill experience; 0 when none. Accumulates without a cap.</summary>
+    public long Experience { get; init; }
     /// <summary>Schema 5 (queue C9): non-neutral standing per reputation category; a category at 0 is absent.</summary>
     public ImmutableSortedDictionary<string, long> Reputation { get; init; } = ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal);
     public ImmutableList<AppliedTransaction> AppliedTransactions { get; init; } = ImmutableList<AppliedTransaction>.Empty;

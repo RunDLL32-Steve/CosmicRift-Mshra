@@ -144,12 +144,13 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         // Snapshot the caller's dictionary once: shape check, fingerprint and application then see the same items
         // even if the caller mutates its collection while the request waits for the profile lock.
         var items = SnapshotItems(r.Items);
-        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.SourceId) && r.Currency >= 0 && r.BountyDelta >= 0 && items is not null
-            && (r.Currency > 0 || items.Count > 0 || r.BountyDelta > 0);
+        var shapeOk = IdsOk(r.TransactionId, r.ProfileId, r.SourceId) && r.Currency >= 0 && r.BountyDelta >= 0 && r.PointsDelta >= 0
+            && r.ExperienceDelta >= 0 && items is not null
+            && (r.Currency > 0 || items.Count > 0 || r.BountyDelta > 0 || r.PointsDelta > 0 || r.ExperienceDelta > 0);
         if (shapeOk)
             foreach (var (item, qty) in items!)
                 if (!IdOk(item) || qty <= 0) { shapeOk = false; break; }
-        return ExecuteAsync(ctx, new Req(TransactionKind.GrantReward, r.TransactionId, r.ProfileId, r.SourceId, null, null, 0, r.Currency, items, shapeOk, r.BountyDelta), ct);
+        return ExecuteAsync(ctx, new Req(TransactionKind.GrantReward, r.TransactionId, r.ProfileId, r.SourceId, null, null, 0, r.Currency, items, shapeOk, r.BountyDelta, r.PointsDelta, r.ExperienceDelta), ct);
     }
 
     public Task<TransactionResult> UseItemsAsync(TransactionContext ctx, UseItemsRequest r, CancellationToken ct = default)
@@ -310,7 +311,7 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
     // ---- Pipeline ------------------------------------------------------------------------------------------
 
     private sealed record Req(TransactionKind Kind, string? TransactionId, string? ProfileId, string? Place, string? ItemId,
-        string? UpgradeId, int Quantity, long Currency, IReadOnlyDictionary<string, int>? Items, bool ShapeOk, long BountyDelta = 0)
+        string? UpgradeId, int Quantity, long Currency, IReadOnlyDictionary<string, int>? Items, bool ShapeOk, long BountyDelta = 0, long PointsDelta = 0, long ExperienceDelta = 0)
     {
         public bool NeedsStation => Kind is not (TransactionKind.GrantReward or TransactionKind.RecordConduct or TransactionKind.ShipDestroyed or TransactionKind.UseItems);
     }
@@ -318,7 +319,8 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
     private sealed record Plan(long CurrencyDelta, long WalletAfter, ImmutableSortedDictionary<string, int> NewInventory,
         ImmutableSortedDictionary<string, int> ItemDeltas, ImmutableSortedSet<string> NewUpgrades, string? UpgradeId, bool QuantityIncreases,
         long Bounty, ImmutableSortedDictionary<string, long> Reputation, string? RepairId = null, ConductDelta? Conduct = null,
-        string? ShipHullId = null, ShipCondition? Ship = null, ImmutableSortedDictionary<string, ShipCondition?>? OwnedShips = null);
+        string? ShipHullId = null, ShipCondition? Ship = null, ImmutableSortedDictionary<string, ShipCondition?>? OwnedShips = null,
+        long Points = 0, long Experience = 0);
 
     private async Task<TransactionResult> ExecuteAsync(TransactionContext ctx, Req q, CancellationToken ct)
     {
@@ -375,6 +377,8 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                 Inventory = plan.NewInventory,
                 Upgrades = plan.NewUpgrades,
                 Bounty = plan.Bounty,
+                Points = plan.Points,
+                Experience = plan.Experience,
                 Reputation = plan.Reputation,
                 ShipHullId = plan.ShipHullId,
                 Ship = plan.Ship,
@@ -418,6 +422,8 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         string? upgradeId = null;
         string? repairId = null;
         var bounty = c.Bounty;
+        var points = c.Points;
+        var experience = c.Experience;
         var reputation = c.Reputation;
         ConductDelta? conduct = null;
         var shipHullId = c.ShipHullId;
@@ -555,6 +561,9 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
                     if (q.BountyDelta > 0)
                         bounty = Math.Min(_options.MaximumPilotBounty,
                             checked(Math.Max(c.Bounty, _options.PilotBountyStart ?? 0) + q.BountyDelta));
+                    // Points and experience accumulate without a cap (RT-F051); shape already refused negative deltas.
+                    points = checked(points + q.PointsDelta);
+                    experience = checked(experience + q.ExperienceDelta);
                     break;
                 }
                 case TransactionKind.UseItems:
@@ -635,7 +644,7 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         if (increases && !_cargo.Fits(c, newInventory)) return RejectionReason.CargoCapacityExceeded;
 
         plan = new Plan(currencyDelta, walletAfter, newInventory, deltas.ToImmutable(), upgrades, upgradeId, increases, bounty, reputation,
-            repairId, conduct, shipHullId, ship, owned);
+            repairId, conduct, shipHullId, ship, owned, points, experience);
         return RejectionReason.None;
     }
 
@@ -666,6 +675,9 @@ public sealed class TransactionProcessor(IProfileRepository repository, IPriceSo
         }
         // Appended only when set, so every fingerprint recorded before the pilot bounty existed still matches its replay.
         if (q.BountyDelta != 0) sb.Append("|bounty=").Append(q.BountyDelta.ToString(CultureInfo.InvariantCulture));
+        // Same rule for points/experience: a retry with different points or experience is not a replay of the original.
+        if (q.PointsDelta != 0) sb.Append("|points=").Append(q.PointsDelta.ToString(CultureInfo.InvariantCulture));
+        if (q.ExperienceDelta != 0) sb.Append("|experience=").Append(q.ExperienceDelta.ToString(CultureInfo.InvariantCulture));
         return ProfileSerializer.Sha256Hex(sb.ToString());
     }
 }

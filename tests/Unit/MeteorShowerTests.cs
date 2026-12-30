@@ -159,6 +159,7 @@ public sealed class MeteorShowerTests
         var meteor = Assert.Single(world.Projectiles);
         Assert.Equal("meteor-shower:46:1", meteor.OwnerShipId);
         Assert.Equal("1007", meteor.WeaponId);
+        Assert.Equal(new ShotEvent(ShotEventKind.Fired, "1007", new Vector2(0, -400)), Assert.Single(world.ShotEvents));
         // Fired from the shower and moved one tick (600 units/s) towards the player.
         Assert.Equal(new Vector2(0, -390), meteor.Position);
 

@@ -1,0 +1,5 @@
+-   NPC ship slots (NEW engineering groundwork, December 29, 2026; [master §12.1](../../../ROGUE_TRADER_2_PLAN.md#121-initial-npc-pirate)). `WorldSimulation` takes an optional list of `NpcShipSlot` (team, ship, controller). Each tick, after the player has moved, every controller sees the same moment once and its ship then turns, thrusts, bounces off rocks and walls and recharges through the same `ShipMotion` code as the player's.
+
+    `IShipController`, the view records and `SimulationAiViews` moved from `RogueTrader.AI` to `RogueTrader.Simulation`, so there is one view builder. A destroyed ship stays where it is and its controller is not asked. An id used by the player, a practice target or another slot is refused. The state digest covers the ships.
+
+    **Not done:** they fire nothing and have no Shift boost; shots, blasts and mines do not hit them; they do not collide with other ships, and safe zones do not affect them; practice targets are not in their view; they are not in sector saves or replay recordings; and the game creates none. No original controller behaviour is claimed and no feature box is ticked.

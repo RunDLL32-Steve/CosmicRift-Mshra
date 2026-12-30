@@ -15,4 +15,8 @@ Verified in the cloud container (SDK 8.0.134 instead of the pinned 8.0.419; NuGe
 
 Not verified here: the client build and the Godot smoke test, which has a new start-over step, run only in Windows CI. The new button and screen were not seen in a rendered capture. No comparison with the native client.
 
-Resume point: independent review.
+## December 30, 2026
+
+Review round 1 approved `c835709ef` and asked for main to be merged before retargeting. Merged main `4cddb20` (#159 is part of it). The one conflict was the key handling in `GameClient.cs`: main's messaging help, key listing and the picker each keep their own Escape. START OVER also stays shut while a help page is open.
+
+Resume point: independent re-review of the new head.

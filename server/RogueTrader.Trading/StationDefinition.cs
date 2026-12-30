@@ -17,6 +17,10 @@ public sealed record StationGood(string Id, string Name, long UnitWeight, long? 
     public bool Droppable { get; init; }
     /// <summary>ITM f[13] raw: a negative value caps the held quantity at its absolute value, 0 is unlimited (RT-F049).</summary>
     public int MaxAllowed { get; init; }
+    /// <summary>Raw ITM f[8] exactly as parsed, before the effective <see cref="Buy"/> null mapping (RT-F013–RT-F019).</summary>
+    public long RawBuy { get; init; }
+    /// <summary>Raw ITM f[15] exactly as parsed, before the effective <see cref="Sell"/> null mapping; -1 is preserved, not interpreted (RT-F013–RT-F019).</summary>
+    public long RawSell { get; init; }
 }
 
 /// <summary>
@@ -146,7 +150,8 @@ public sealed record UpgradeEffect
 
     /// <summary>
     /// The hyperdrive ability an owned upgrade of this kind grants (RT-F054): <see cref="WarpAbility.CoreKind"/> for the HyperCore,
-    /// <see cref="WarpAbility.JumpKind"/> or <see cref="WarpAbility.RecallKind"/> for the system. Null for every other upgrade.
+    /// <see cref="WarpAbility.JumpKind"/>, <see cref="WarpAbility.RecallKind"/>, <see cref="WarpAbility.BeaconKind"/>,
+    /// <see cref="WarpAbility.ControlledKind"/> or <see cref="WarpAbility.GateKind"/> for the system. Null for every other upgrade.
     /// Abilities are keys, not numbers: they do not touch the ship's statistics and each one holds its own slot.
     /// </summary>
     public string? WarpAbility { get; init; }
@@ -179,12 +184,12 @@ public sealed record StationUpgrade(string Id, string Name, long Price)
 }
 
 /// <summary>
-/// A gun, bomb projector or missile launcher a home store sells for the ship's one slot of its kind (RT-F033). Name, price, held category and hull rules are original. An owned
+/// A gun, bomb projector, missile launcher or defensive weapon a home store sells for the ship's one slot of its kind (RT-F033). Name, price, held category and hull rules are original. An owned
 /// weapon is kept in the profile's upgrade set, like every other fitted item; <see cref="WeaponFitting"/> says which one a hull flies.
 /// </summary>
 public sealed record StationWeapon(string Id, string Name, long Price)
 {
-    /// <summary>Raw ITM f[20]; 5 is the gun slot, 6 the bomb slot and 9 the missile slot; each holds one weapon.</summary>
+    /// <summary>Raw ITM f[20]; 5 is the gun slot, 6 the bomb slot, 9 the missile slot and 4 the defensive slot; each holds one weapon.</summary>
     public int HeldCategory { get; init; }
     /// <summary>The hulls that can carry it (ITM f[5] skill logic).</summary>
     public IReadOnlyList<string> Hulls { get; init; } = [];
@@ -192,6 +197,8 @@ public sealed record StationWeapon(string Id, string Name, long Price)
     public IReadOnlyList<string> StartsOn { get; init; } = [];
     /// <summary>The item in <see cref="StationDefinition.Ammunition"/> it uses up; null for a weapon that needs none.</summary>
     public string? AmmoItemId { get; init; }
+    /// <summary>How many of them one shot uses (ITM f[32]); null for one. With fewer aboard the weapon cannot fire.</summary>
+    public int? AmmoPerShot { get; init; }
     /// <summary>ITM f[15] resale price; null when the raw value is -1 (cannot be sold back).</summary>
     public long? Sell { get; init; }
     public string Source { get; init; } = "";
@@ -261,7 +268,7 @@ public sealed class StationDefinition
     public IReadOnlyList<StationTrade> Trades { get; init; } = [];
     public IReadOnlyList<StationRepair> Repairs { get; init; } = [];
     public IReadOnlyList<StationUpgrade> Upgrades { get; init; } = [];
-    /// <summary>Guns, bomb projectors and missile launchers sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
+    /// <summary>Guns, bomb projectors, missile launchers and defensive weapons sold here (the weapon definitions are in data/weapons, listed by the ship roster).</summary>
     public IReadOnlyList<StationWeapon> Weapons { get; init; } = [];
     /// <summary>Ammunition for <see cref="Weapons"/>.</summary>
     public IReadOnlyList<StationAmmo> Ammunition { get; init; } = [];
@@ -536,6 +543,9 @@ public sealed class StationDefinition
         foreach (var weapon in Weapons)
             if (weapon.AmmoItemId is { } needed && Ammunition.All(a => a.Id != needed))
                 throw new InvalidDataException($"Weapon '{weapon.Id}' uses ammunition '{needed}', which the stores do not sell.");
+        foreach (var weapon in Weapons)
+            if (weapon.AmmoPerShot is { } rounds && (rounds < 1 || weapon.AmmoItemId is null))
+                throw new InvalidDataException($"Weapon '{weapon.Id}' has a round count without ammunition, or one below 1.");
         foreach (var weapon in Weapons)
             if (weapon.Hulls is not { Count: > 0 } || weapon.StartsOn is null || !weapon.StartsOn.All(weapon.Hulls.Contains))
                 throw new InvalidDataException($"Weapon '{weapon.Id}' must name the hulls that can carry it, including the ones that start with it.");

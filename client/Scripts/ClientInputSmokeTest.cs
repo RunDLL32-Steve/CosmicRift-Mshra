@@ -32,6 +32,10 @@ public sealed class ClientInputSmokeTest(
             await nextPhysicsFrame();
             RequireInput(readWorld().TickNumber == pausedTick, "The world must stop advancing while paused.");
 
+            var quitButton = hud.FindChildren("Quit", "Button", true, false).Cast<Button>().Single();
+            var menuEnd = quitButton.GlobalPosition.Y + quitButton.Size.Y;
+            RequireInput(menuEnd > 0 && menuEnd <= quitButton.GetViewportRect().Size.Y, $"The last button of the pause menu must stay on the screen, got its end at {menuEnd:0} of {quitButton.GetViewportRect().Size.Y:0}.");
+
             var bindingButton = hud.FindChildren("*", "Button", true, false).Cast<Button>()
                 .Single(button => button.HasMeta("binding_action") && button.GetMeta("binding_action").AsString() == "flight_forward");
             bindingButton.EmitSignal(Button.SignalName.Pressed);

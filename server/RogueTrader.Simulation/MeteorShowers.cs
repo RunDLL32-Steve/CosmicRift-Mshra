@@ -276,6 +276,7 @@ public sealed partial class WorldSimulation
         shower.NextFireAt = MeteorClock + _shower.FireIntervalTicks;
         var direction = LeadDirection(offset, Player.Velocity, meteor.MuzzleVelocity);
         _projectiles.Add(new ProjectileState(++_nextProjectileId, shower.Id, meteor, shower.Position, direction * meteor.MuzzleVelocity));
+        Report(ShotEventKind.Fired, meteor.Id, shower.Position);
     }
 
     /// <summary>

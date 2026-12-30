@@ -1,0 +1,26 @@
+-   Shrapnel launchers: the Shrapnel Missile Launcher (id 1050) and the BioShrapnel Bomb (id 1052), playable slices (December 24, 2026; review pending, no parity box ticked).
+    -   **ORIGINAL (`ITM/Rogue_mp.itm`):**
+        -   Row 102 (id 1050): missile slot f[20]=9, buy f[8]=7000, sell f[15]=2250, no licence rule in f[5], one round f[32]=1 of item 2009 (f[31]), no energy f[36]=0, fire delay f[54]=150 (1.5 s), muzzle velocity f[101]=3500 (350 px/s), alive time f[110]=-2000 (20 s), inactive time f[115]=50 (0.5 s), damage mode f[116]=0, explosive damage f[155..157]=100 px, 10 inner and 3 outer, energy drain f[171..173]=100 px, 550 inner and 0 outer, explode item f[142]=3011.
+        -   Row 52 (id 1052): bomb slot f[20]=6, buy f[8]=8500, sell f[15]=6000, licences f[5]=`(1|3|4|11)&!%1`, no ammunition, energy f[36]=450000 (450), fire delay f[54]=150 (1.5 s), muzzle velocity f[101]=2000 (200 px/s), alive time f[110]=-2000 (20 s), no inactive time, damage mode f[116]=0, explosive damage f[155..157]=100 px, 5 and 3, energy drain f[171..173]=100 px, 750 and 0, explode item f[142]=3009.
+        -   Ammunition id 2009 (Shrapnel Missiles): buy f[8]=65, sell f[15]=50, at most 12 carried (f[13]=-12).
+        -   Child rows 3011 (Shards) and 3009 (Skithzar ClusterBurst-Child) are type 8. From f[97] in sixes each lists ten entries, of id 1057 and id 1060; every deltaX, deltaY, deltaZ, deltaAngle and link mode is 0.
+        -   Row 57 (id 1057, Shard Piece): f[101]=2000 (200 px/s), f[110]=700 (7 s), f[115]=20 (0.2 s), 20 bounces f[104], bounce speed f[103]=1000, angles f[97]=0 to f[98]=359, damage mode f[116]=2, explosive damage f[155..157]=10 px, 5 and 2, energy drain f[171..173]=10 px, 320 and 320, no inherited speed f[94]=0, no explode item f[142]=0.
+        -   Row 59 (id 1060, Skithzar ClusterSchrap): as row 57, but f[101]=2500 (250 px/s), f[110]=550 (5.5 s), f[104]=10 bounces, energy hull damage f[159..161]=10 px, 3 and 1, energy drain f[171..173]=10 px, 250 and 250.
+        -   `CFG/rogue.cfg` DeleteLiveWeapons=1 on terrains 10 and 15 deletes a shot.
+    -   **RECONSTRUCTED:**
+        -   The carrier releases f[142] where it hits a ship, a structure, a rock or a wall. Where f[110] is negative it also does so when its lifetime ends: `NWS/Rogue.nws` 421 says the Fusion Torch, whose value is positive, "no longer explodes at the end of it's lifetime". The pieces' f[110] is positive, so they vanish without a blast.
+        -   f[97] and f[98] are the ends of a scatter in degrees. Zero to 359 sends the pieces all round.
+        -   f[116]=0 has no target filter, so the carrier's blast also hurts the ship that fired it. f[116]=2 spares that ship, so its own pieces never hurt it. The blast's falloff is that of the emulator's `Vehicle.applyExplosionDamage`.
+        -   Until f[115] has passed a shot flies through ships and structures. A piece that is still inside the struck ship when it arms hits it.
+        -   A piece bounces f[104] times at full speed and goes off on the next wall or rock.
+    -   **NEW:**
+        -   The pieces belong to the pilot who fired the carrier, so their kills are that pilot's. They cost no energy or ammunition.
+        -   A piece that inherits speed takes it from the shot that burst, not from the ship. Neither piece here inherits any.
+        -   The scatter depends only on the shot's id, so a replay repeats it.
+        -   The pieces start just in front of the wall or rock that the carrier hit, also after a grazing hit, and bounce off it like off any other. They start to move on the next tick. A ship with its nose at a wall fires from in front of the wall, so its shot bursts on the near side; this holds for every weapon.
+        -   A carrier that stands still bursts too.
+        -   A shot that a DeleteLiveWeapons terrain deletes disappears without a blast and without pieces; this holds for every weapon.
+        -   f[94]=-550 of id 1050 is read as 55% of the ship's velocity and f[94]=1000 of id 1052 as all of it. Walls and rocks stop a shot that is not armed yet.
+        -   Chains end by themselves: a piece bursts only if its own row names an explode item, and neither does.
+    -   **Open:** proximity radius f[108] (32, 56 and 4), recoil f[66]=400, explosion recoil f[120..128], the sign of f[94], and whether a wall shields a ship from the blast. Trails, sounds and explosion graphics are not part of this slice.
+    -   Evidence: `tests/Unit/Trading/ShrapnelTests.cs`.
