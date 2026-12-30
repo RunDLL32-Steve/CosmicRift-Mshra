@@ -89,18 +89,20 @@ public sealed class OriginalReactionThrustersTests
     public void SuperSkillLogicIdsMapToHullsInRawOrder()
     {
         // Pin only: f[5] is not interpreted as enforced eligibility anywhere.
-        var hullBySkillId = new Dictionary<int, string>
-        {
-            [2] = "Asp",
-            [4] = "Mastakith",
-            [5] = "Rak'Kir",
-            [6] = "Rip'Pir",
-            [8] = "Hornet",
-            [11] = "Tarthist",
-        };
         var ids = Row(35).Record.Value(5).Split('|').Select(int.Parse).ToArray();
         Assert.Equal([5, 6, 4, 11, 2, 8], ids);
-        Assert.Equal(["Rak'Kir", "Rip'Pir", "Mastakith", "Tarthist", "Asp", "Hornet"], ids.Select(id => hullBySkillId[id]));
+        var hulls = OriginalHullCatalog.Load(OriginalAssets.Root!);
+        Assert.Equal(["Rak'Kir", "Rip'Pir", "Mastakith", "Tarthist", "Asp", "Hornet"],
+            ids.Select(id => hulls.BySkillId(id).Name));
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void TryOfRejectsNonUtilityRow()
+    {
+        var item = Row(1004);
+        Assert.Equal(6, item.RecordType);
+        Assert.False(OriginalUtilityItem.TryOf(item, out var view));
+        Assert.Null(view);
     }
 
     [RequiresOriginalAssetsFact]
@@ -108,35 +110,47 @@ public sealed class OriginalReactionThrustersTests
     {
         Assert.True(OriginalUtilityItem.TryOf(Row(34), out var turbo));
         Assert.True(OriginalUtilityItem.TryOf(Row(35), out var super));
-        var all = OriginalUtilityItem.All(Items.Value);
-        Assert.Contains(all, u => u.Item.Id == 34);
-        Assert.Contains(all, u => u.Item.Id == 35);
+        var all = OriginalUtilityItem.All(Items.Value).ToList();
+        Assert.Single(all, u => u.Item.Id == 34);
+        Assert.Single(all, u => u.Item.Id == 35);
+        Assert.True(all.FindIndex(u => u.Item.Id == 34) < all.FindIndex(u => u.Item.Id == 35));
 
         Assert.Equal((0, 0, 50, 0, 0, -10), (turbo!.VehicleTopSpeed.Value, turbo.VehicleHyperTopSpeed.Value,
             turbo.VehicleThrust.Value, turbo.VehicleRotate.Value, turbo.ExtraCapacity.Value, turbo.RechargeRate.Value));
+        Assert.All(turbo.WeightAndThrust, v => Assert.Equal(0, v.Value));
         Assert.Equal((0, 0, 100, 0, 0, -10), (super!.VehicleTopSpeed.Value, super.VehicleHyperTopSpeed.Value,
             super.VehicleThrust.Value, super.VehicleRotate.Value, super.ExtraCapacity.Value, super.RechargeRate.Value));
+        Assert.All(super.WeightAndThrust, v => Assert.Equal(0, v.Value));
+    }
+
+    private static void AssertDerived(StationUpgrade upgrade, string name, long price, long sell, int rawThrust,
+        float forwardThrust, string basisFragment)
+    {
+        Assert.Equal(name, upgrade.Name);
+        Assert.Equal(price, upgrade.Price);
+        Assert.Equal(sell, upgrade.Sell);
+        Assert.Equal("Thruster Mods", upgrade.Family);
+        Assert.Equal(13, upgrade.HeldCategory);
+        Assert.Equal(new[] { 0, 0, rawThrust }, upgrade.RawModifiers);
+        Assert.False(upgrade.Droppable);
+        Assert.Equal(-1, upgrade.MaxAllowed);
+        Assert.Equal((forwardThrust, 0f, 0f, 0f, 0f, 0f, 0f, -1f, 0f), (upgrade.Effect.ForwardThrust,
+            upgrade.Effect.MaximumSpeed, upgrade.Effect.HyperMaximumSpeed, upgrade.Effect.RotationSpeed,
+            upgrade.Effect.MaximumEnergy, upgrade.Effect.EnergyRegeneration, upgrade.Effect.ExtraEnergy,
+            upgrade.Effect.ExtraEnergyPerSecond, upgrade.Effect.MaximumHull));
+        Assert.Null(upgrade.Effect.WarpAbility);
+        Assert.Contains(basisFragment, upgrade.EffectBasis);
     }
 
     [Fact]
-    public void DerivedStationEntriesMatchRawRows()
-    {
-        var station = Station();
-        var turbo = station.Upgrades.Single(u => u.Id == "34");
-        var super = station.Upgrades.Single(u => u.Id == "35");
+    public void DerivedTurboEntryMatchesRawRow() =>
+        AssertDerived(Station().Upgrades.Single(u => u.Id == "34"), "Turbo Reaction Thrusters", 5000, 3000,
+            50, 0.05f, "f[44] Vehicle Thrust 50");
 
-        Assert.Equal(("Turbo Reaction Thrusters", 5000L, 3000L, "Thruster Mods", 13),
-            (turbo.Name, turbo.Price, turbo.Sell, turbo.Family, turbo.HeldCategory));
-        Assert.Equal(new[] { 0, 0, 50 }, turbo.RawModifiers);
-        Assert.Equal((0.05f, 0f, 0f, 0f, 0f, -1f), (turbo.Effect.ForwardThrust, turbo.Effect.MaximumSpeed,
-            turbo.Effect.HyperMaximumSpeed, turbo.Effect.RotationSpeed, turbo.Effect.ExtraEnergy, turbo.Effect.ExtraEnergyPerSecond));
-
-        Assert.Equal(("Super Reaction Thrusters", 10000L, 7500L, "Thruster Mods", 13),
-            (super.Name, super.Price, super.Sell, super.Family, super.HeldCategory));
-        Assert.Equal(new[] { 0, 0, 100 }, super.RawModifiers);
-        Assert.Equal((0.1f, 0f, 0f, 0f, 0f, -1f), (super.Effect.ForwardThrust, super.Effect.MaximumSpeed,
-            super.Effect.HyperMaximumSpeed, super.Effect.RotationSpeed, super.Effect.ExtraEnergy, super.Effect.ExtraEnergyPerSecond));
-    }
+    [Fact]
+    public void DerivedSuperEntryMatchesRawRow() =>
+        AssertDerived(Station().Upgrades.Single(u => u.Id == "35"), "Super Reaction Thrusters", 10000, 7500,
+            100, 0.1f, "f[44] Vehicle Thrust 100");
 
     [Fact]
     public void TurboRaisesThrustOnly()
@@ -167,11 +181,87 @@ public sealed class OriginalReactionThrustersTests
     {
         var station = Station();
         var ship = new ShipDefinition();
-        Assert.Equal(["35"], UpgradeEffects.Active(station, ["34", "35"]).Select(u => u.Id));
-        var upgraded = UpgradeEffects.Apply(ship, station, ["34", "35"]);
+        foreach (var owned in new[] { new[] { "34", "35" }, new[] { "35", "34" } })
+        {
+            Assert.Equal(["35"], UpgradeEffects.Active(station, owned).Select(u => u.Id));
+            var upgraded = UpgradeEffects.Apply(ship, station, owned);
+            Assert.Equal(ship.Physics.ForwardThrust * 1.10f, upgraded.Physics.ForwardThrust, 3);
+            Assert.Equal(ship.Physics.ReverseThrust * 1.10f, upgraded.Physics.ReverseThrust, 3);
+            Assert.Equal(ship.Physics.MaximumSpeed, upgraded.Physics.MaximumSpeed, 3);
+            Assert.Equal(ship.Physics.RotationSpeed, upgraded.Physics.RotationSpeed, 3);
+        }
+    }
+
+    [Fact]
+    public void NoOrUnknownOwnedReturnsSameShipReference()
+    {
+        var station = Station();
+        var ship = new ShipDefinition();
+        Assert.Same(ship, UpgradeEffects.Apply(ship, station, []));
+        Assert.Same(ship, UpgradeEffects.Apply(ship, station, ["9999"]));
+    }
+
+    [Fact]
+    public void MixedValidAndUnknownAppliesOnlyValid()
+    {
+        var station = Station();
+        var ship = new ShipDefinition();
+        Assert.Equal(ship.Physics.ForwardThrust * 1.10f,
+            UpgradeEffects.Apply(ship, station, ["35", "9999"]).Physics.ForwardThrust, 3);
+        Assert.Equal(ship.Physics.ForwardThrust * 1.05f,
+            UpgradeEffects.Apply(ship, station, ["9999", "34"]).Physics.ForwardThrust, 3);
+    }
+
+    [Fact]
+    public void DuplicateOwnedDoesNotStack()
+    {
+        var station = Station();
+        var ship = new ShipDefinition();
+        Assert.Equal(["35"], UpgradeEffects.Active(station, ["35", "35"]).Select(u => u.Id));
+        var upgraded = UpgradeEffects.Apply(ship, station, ["35", "35"]);
         Assert.Equal(ship.Physics.ForwardThrust * 1.10f, upgraded.Physics.ForwardThrust, 3);
         Assert.Equal(ship.Physics.ReverseThrust * 1.10f, upgraded.Physics.ReverseThrust, 3);
-        Assert.Equal(ship.Physics.MaximumSpeed, upgraded.Physics.MaximumSpeed, 3);
-        Assert.Equal(ship.Physics.RotationSpeed, upgraded.Physics.RotationSpeed, 3);
+    }
+
+    [Fact]
+    public void ThrusterCostReducesRechargeOnly()
+    {
+        var station = Station();
+        foreach (var id in new[] { "34", "35" })
+        {
+            var upgraded = UpgradeEffects.Apply(new ShipDefinition(), station, [id]);
+            Assert.Equal(100, upgraded.Reactor.MaximumEnergy, 3);
+            Assert.Equal(19, upgraded.Reactor.EnergyRegenerationPerSecond, 3);
+            Assert.Equal(100, upgraded.Defense.MaximumHull, 3);
+        }
+    }
+
+    [Fact]
+    public void HyperThrustFollowsForwardButHyperTopSpeedAndEnergyUnchanged()
+    {
+        var ship = new ShipDefinition
+        {
+            Hyper = new ShipHyper { ForwardThrust = 18750, ReverseThrust = 18750, MaximumSpeed = 350, EnergyPerSecond = 110 },
+        };
+        var upgraded = UpgradeEffects.Apply(ship, Station(), ["35"]);
+        Assert.Equal(ship.Hyper!.ForwardThrust * 1.10f, upgraded.Hyper!.ForwardThrust, 3);
+        Assert.Equal(ship.Hyper.ReverseThrust * 1.10f, upgraded.Hyper.ReverseThrust, 3);
+        Assert.Equal(ship.Hyper.MaximumSpeed, upgraded.Hyper.MaximumSpeed, 3);
+        Assert.Equal(ship.Hyper.EnergyPerSecond, upgraded.Hyper.EnergyPerSecond, 3);
+        Assert.Equal(ship.Physics.ForwardThrust * 1.10f, upgraded.Physics.ForwardThrust, 3);
+    }
+
+    [Fact]
+    public void ApplyDoesNotMutateInputShip()
+    {
+        var ship = new ShipDefinition();
+        var upgraded = UpgradeEffects.Apply(ship, Station(), ["35"]);
+        Assert.NotSame(ship, upgraded);
+        Assert.Equal(12000, ship.Physics.ForwardThrust, 3);
+        Assert.Equal(12000, ship.Physics.ReverseThrust, 3);
+        Assert.Equal(360, ship.Physics.MaximumSpeed, 3);
+        Assert.Equal(3.3f, ship.Physics.RotationSpeed, 3);
+        Assert.Equal(20, ship.Reactor.EnergyRegenerationPerSecond, 3);
+        Assert.Equal(12000f * 1.10f, upgraded.Physics.ForwardThrust, 3);
     }
 }
