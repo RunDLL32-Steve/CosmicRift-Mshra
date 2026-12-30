@@ -220,8 +220,8 @@ public sealed class OriginalScrapPowerHeavyDeathRayPinsTests
         Assert.Equal(0, p.ExplodeItemRaw!.Value.Value);
         Assert.Equal(142, p.ExplodeItemRaw.Value.FieldIndex);
         var chain = Assert.IsType<OriginalWeaponChain>(p.Chain);
-        Assert.Equal(1035, chain.Launcher.Id);
-        Assert.Equal(2015, chain.Ammo!.Id);
+        Assert.Equal((94, 1035, "Heavy Mass Driver"), (chain.Launcher.RowNumber, chain.Launcher.Id, chain.Launcher.Name));
+        Assert.Equal((135, 2015, "Heavy Mass Driver Pellets"), (chain.Ammo!.RowNumber, chain.Ammo.Id, chain.Ammo.Name));
         Assert.False(chain.AmmoIsSelf);
         Assert.Empty(chain.Children);
         Assert.Empty(chain.ChildEntries);
@@ -255,7 +255,7 @@ public sealed class OriginalScrapPowerHeavyDeathRayPinsTests
         AssertType6Shared(p);
         AssertRawInts(p,
             (31, 0), (32, 0), (33, 0), (36, 0), (37, 0), (38, 0), (39, 0), (40, 0), (41, 0), (42, 0),
-            (43, 0), (44, 0), (45, 0), (48, 0), (49, 0), (50, 0), (51, 0), (54, 150), (55, 150),
+            (43, 0), (44, 0), (45, 0), (46, 0), (47, 0), (48, 0), (49, 0), (50, 0), (51, 0), (54, 150), (55, 150),
             (56, -1), (58, 0), (59, 0), (60, 0), (61, 0), (66, 400), (94, 0), (101, 4000), (108, 16),
             (110, 2000), (116, 0), (119, 4), (120, 72), (121, 400), (123, 30), (125, 50), (129, 250),
             (130, 10), (138, 50), (141, -1), (146, 150), (148, 1), (159, 150), (160, 20000),
