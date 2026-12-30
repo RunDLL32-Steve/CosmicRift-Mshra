@@ -1,3 +1,4 @@
+using System.Reflection;
 using RogueTrader.OriginalData;
 
 namespace RogueTrader.UnitTests;
@@ -93,7 +94,7 @@ public sealed class OriginalMoltorShowerRepairPinsTests
         Assert.Equal(Enumerable.Repeat("BloMember", bloRaws.Length), m.Unresolved.Skip(1).Select(u => u.Kind));
     }
 
-    private static void AssertMultiItemEntries(IReadOnlyList<OriginalMultiItemEntry> entries, int expectedItemId, int expectedChildRow, int expectedChildId)
+    private static void AssertMultiItemEntries(IReadOnlyList<OriginalMultiItemEntry> entries, int expectedItemId, int expectedChildRow, int expectedChildId, string expectedChildName)
     {
         Assert.Equal(5, entries.Count);
         for (var k = 0; k < entries.Count; k++)
@@ -104,14 +105,18 @@ public sealed class OriginalMoltorShowerRepairPinsTests
             Assert.NotNull(entry.Item);
             Assert.Equal(expectedChildRow, entry.Item!.RowNumber);
             Assert.Equal(expectedChildId, entry.Item.Id);
+            Assert.Equal(expectedChildName, entry.Item.Name);
         }
     }
 
-    private static void AssertEntryFieldsOnOwner(OriginalItemReferences owner, IReadOnlyList<OriginalMultiItemEntry> entries)
+    private static void AssertEntryFieldsOnOwner(OriginalItemReferences owner, IReadOnlyList<OriginalMultiItemEntry> entries) =>
+        AssertEntryFieldsOnRecordFields(owner.Fields, entries);
+
+    private static void AssertEntryFieldsOnRecordFields(IReadOnlyList<RawField> fields, IReadOnlyList<OriginalMultiItemEntry> entries)
     {
         for (var k = 0; k < entries.Count; k++)
             for (var t = 0; t < 6; t++)
-                Assert.Equal(entries[k].RawFields[t].ToString(), owner.Fields[97 + 6 * k + t].Value);
+                Assert.Equal(entries[k].RawFields[t].ToString(), fields[97 + 6 * k + t].Value);
     }
 
     private static void AssertSingleReverse(OriginalItemReferences m, string kind, int row, int fieldIndex, int recordId, string recordName)
@@ -149,7 +154,7 @@ public sealed class OriginalMoltorShowerRepairPinsTests
         AssertEmptyLogic(m);
         AssertHeldCategoryZero(m);
         AssertNoProjectileLayout(m);
-        AssertMultiItemEntries(m.MultiItemEntries, 1070, 143, 1070);
+        AssertMultiItemEntries(m.MultiItemEntries, 1070, 143, 1070, "MoltorShowerSm-Child");
         AssertEntryFieldsOnOwner(m, m.MultiItemEntries);
         AssertAssetPairs(m, [
             (23, "None", "None", [0, 0, 0, 0, 0, 0], 30),
@@ -170,7 +175,7 @@ public sealed class OriginalMoltorShowerRepairPinsTests
         AssertEmptyLogic(m);
         AssertHeldCategoryZero(m);
         AssertNoProjectileLayout(m);
-        AssertMultiItemEntries(m.MultiItemEntries, 1071, 144, 1071);
+        AssertMultiItemEntries(m.MultiItemEntries, 1071, 144, 1071, "MoltorShowerMd-Child");
         AssertEntryFieldsOnOwner(m, m.MultiItemEntries);
         AssertAssetPairs(m, [
             (23, "None", "None", [0, 0, 0, 0, 0, 0], 30),
@@ -214,7 +219,11 @@ public sealed class OriginalMoltorShowerRepairPinsTests
         Assert.Equal((148, 4, 2017, "Moltor Stones"), (m.Chain!.Ammo!.RowNumber, m.Chain.Ammo.RecordType, m.Chain.Ammo.Id, m.Chain.Ammo.Name));
         Assert.Single(m.Chain.Children);
         Assert.Equal((146, 8, 3015, "MoltorClusterMd"), (m.Chain.Children[0].RowNumber, m.Chain.Children[0].RecordType, m.Chain.Children[0].Id, m.Chain.Children[0].Name));
-        AssertMultiItemEntries(m.Chain.ChildEntries, 1071, 144, 1071);
+        AssertMultiItemEntries(m.Chain.ChildEntries, 1071, 144, 1071, "MoltorShowerMd-Child");
+        // ChildEntries come from the child record (row 146), not the launcher row: pin their
+        // positions 97, 103, 109, 115, 121 against that record, and cross-check a fresh resolve.
+        AssertEntryFieldsOnRecordFields(m.Chain.Children[0].Record.Fields, m.Chain.ChildEntries);
+        AssertEntryFieldsOnRecordFields(Of(3015).Fields, m.Chain.ChildEntries);
         AssertAssetPairs(m, [
             (23, "None", "None", [0, 0, 85, 0, 0, 300], 30),
             (71, "None", "None", [0, 0, 0, 0, 0, 0], 78),
@@ -294,14 +303,33 @@ public sealed class OriginalMoltorShowerRepairPinsTests
     [RequiresOriginalAssetsFact]
     public void RepeatedResolveReturnsStableValues()
     {
-        var first = Of(3014);
-        var second = Of(3014);
+        var first = Of(1072);
+        var second = Of(1072);
         Assert.NotSame(first, second);
+        Assert.NotSame(first.AssetPairs, second.AssetPairs);
+        Assert.NotSame(first.Unresolved, second.Unresolved);
+        Assert.NotSame(first.ReverseReferences, second.ReverseReferences);
+        Assert.NotSame(first.Chain, second.Chain);
+        Assert.NotSame(first.Chain!.ChildEntries, second.Chain!.ChildEntries);
         Assert.Equal(first.RowNumber, second.RowNumber);
-        Assert.Equal(first.AssetPairs.Count, second.AssetPairs.Count);
-        Assert.Equal(first.MultiItemEntries.Count, second.MultiItemEntries.Count);
-        Assert.Equal(first.ReverseReferences.Count, second.ReverseReferences.Count);
-        Assert.Equal(Of(40).Fields[33].Value, Of(40).Fields[33].Value);
+        Assert.Equal(first.FieldCount, second.FieldCount);
+        Assert.Equal(first.Fields.Select(f => f.Value), second.Fields.Select(f => f.Value));
+        Assert.Equal(
+            first.AssetPairs.Select(p => (p.FirstFieldIndex, p.Archive, p.Member, p.TrailingInts.Select(t => t.Value).ToArray(), p.LastFieldIndex)),
+            second.AssetPairs.Select(p => (p.FirstFieldIndex, p.Archive, p.Member, p.TrailingInts.Select(t => t.Value).ToArray(), p.LastFieldIndex)));
+        Assert.Equal(
+            first.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw, u.Reason)),
+            second.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw, u.Reason)));
+        Assert.Equal(
+            first.ReverseReferences.Select(v => (v.Kind, v.SourceFile, v.Row, v.FieldIndex, v.RecordId, v.RecordName)),
+            second.ReverseReferences.Select(v => (v.Kind, v.SourceFile, v.Row, v.FieldIndex, v.RecordId, v.RecordName)));
+        Assert.Equal(
+            first.Chain!.ChildEntries.Select(e => (e.ItemId, e.RawFields.ToArray(), e.Item!.RowNumber, e.Item.Id, e.Item.Name)),
+            second.Chain!.ChildEntries.Select(e => (e.ItemId, e.RawFields.ToArray(), e.Item!.RowNumber, e.Item.Id, e.Item.Name)));
+        // First result is unchanged after the second resolve (no accumulation).
+        Assert.Equal(11, first.AssetPairs.Count);
+        Assert.Equal(6, first.Unresolved.Count);
+        Assert.Equal("10", Of(40).Fields[33].Value);
     }
 
     [RequiresOriginalAssetsFact]
@@ -321,5 +349,36 @@ public sealed class OriginalMoltorShowerRepairPinsTests
         Assert.Throws<KeyNotFoundException>(() => Of(0));
         Assert.Equal(39, Of(39).Id);
         Assert.Equal(3014, Of(3014).Id);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void AllMethodsRequireOriginalAssets()
+    {
+        var methods = typeof(OriginalMoltorShowerRepairPinsTests)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName)
+            .ToList();
+        Assert.Equal(13, methods.Count);
+        foreach (var m in methods)
+            Assert.Single(m.GetCustomAttributes(typeof(RequiresOriginalAssetsFactAttribute), inherit: false));
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void PlanDEntryRecordsDataReferenceClauseOnly()
+    {
+        var root = OriginalAssets.RepoRoot();
+        Assert.NotNull(root);
+        var path = Path.Combine(root, "shared", "RogueTrader.OriginalData", "plan.d", "rt-f215-f220.md");
+        Assert.True(File.Exists(path), path);
+        var content = File.ReadAllText(path);
+        Assert.Contains("OriginalMoltorShowerRepairPinsTests", content);
+        Assert.Contains("RT-F215\u2013RT-F220", content);
+        Assert.Contains("data/reference", content);
+        Assert.Contains("13 passed", content);
+        Assert.Contains("Still open", content);
+        Assert.Contains("OPEN", content);
+        Assert.Contains("unticked", content);
+        Assert.DoesNotContain("- [x]", content);
+        Assert.DoesNotContain("- [X]", content);
     }
 }
