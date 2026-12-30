@@ -261,10 +261,10 @@ public sealed class OriginalScrapPowerHeavyDeathRayPinsTests
             (130, 10), (138, 50), (141, -1), (146, 150), (148, 1), (151, 0), (152, 0), (153, 0),
             (159, 150), (160, 20000),
             (171, 150), (172, 750000), (173, 0), (187, 50), (188, 5));
-        Assert.Equal(0, p.AmmoItemRaw!.Value.Value);
-        Assert.Equal(0, p.ExplodeItemRaw!.Value.Value);
+        Assert.Equal((31, 0), (p.AmmoItemRaw!.Value.FieldIndex, p.AmmoItemRaw.Value.Value));
+        Assert.Equal((142, 0), (p.ExplodeItemRaw!.Value.FieldIndex, p.ExplodeItemRaw.Value.Value));
         var chain = Assert.IsType<OriginalWeaponChain>(p.Chain);
-        Assert.Equal(1037, chain.Launcher.Id);
+        Assert.Equal((95, 1037, "DeathRay"), (chain.Launcher.RowNumber, chain.Launcher.Id, chain.Launcher.Name));
         Assert.Null(chain.Ammo);
         Assert.False(chain.AmmoIsSelf);
         Assert.Empty(chain.Children);
@@ -323,7 +323,10 @@ public sealed class OriginalScrapPowerHeavyDeathRayPinsTests
                     other.AssetPairs.Select(x => (x.FirstFieldIndex, x.Archive, x.Member, string.Join(",", x.TrailingInts.Select(i => i.Value)))));
                 Assert.Equal(a.SkillReferences.Select(s => s.SkillId), other.SkillReferences.Select(s => s.SkillId));
                 Assert.Equal(a.ReverseReferences.Select(r => r.Detail), other.ReverseReferences.Select(r => r.Detail));
-                Assert.Equal(a.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw)), other.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw)));
+                Assert.Equal(a.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw, u.Reason)), other.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw, u.Reason)));
+                Assert.Equal(
+                    (a.HeldCategory!.CategoryConstant.Value, a.HeldCategory.Limit?.CategoryId, a.HeldCategory.Limit?.Limit, a.HeldCategory.Limit?.ExtendedLimit, a.HeldCategory.Limit?.LimitLine),
+                    (other.HeldCategory!.CategoryConstant.Value, other.HeldCategory.Limit?.CategoryId, other.HeldCategory.Limit?.Limit, other.HeldCategory.Limit?.ExtendedLimit, other.HeldCategory.Limit?.LimitLine));
             }
         }
     }
