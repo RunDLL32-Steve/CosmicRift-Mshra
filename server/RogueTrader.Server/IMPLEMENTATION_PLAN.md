@@ -16,6 +16,7 @@ Reviewed October 13, 2026 against the current source tree and saved compatibilit
 These do not satisfy native entry, gameplay, authority, persistence or final engine selection. The native client reached Welcome FreeInfantry; Start gave no confirmed entry. Owned processes/private test namespace were cleaned: [cleanup](../../.tools/native-client-inspection/native-test-cleanup.json).
 
 -   **Done (in-process, NEW/provisional) — M3-04/M3-05:** `MultiShipSession` (`plan.d/m3-04-m3-05.md`): per-profile queues/allowances/acks, warp-group or saved-position spawn, `MaxPlayers`, per-recipient snapshots. Not transport/auth/combat acceptance.
+-   **Done (in-process, NEW/provisional) — M3-07:** joined-ship PvP damage, `CombatEvents` and 60-tick warp respawn (`plan.d/m3-07.md`). Not transport/auth acceptance.
 
 ## Active outstanding work
 

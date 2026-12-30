@@ -32,6 +32,7 @@ public sealed class ShipState
     public string? LastDamagedByShipId { get; internal set; }
     public string? DestroyedByShipId { get; internal set; }
     public string? LastDamageWeaponId { get; internal set; }
+    public DamageType? LastDamageType { get; internal set; }
     internal long NextFireTick { get; set; }
     /// <summary>The bomb projector waits out its own delay, apart from the gun's.</summary>
     internal long NextBombTick { get; set; }
@@ -60,6 +61,7 @@ public sealed class ShipState
         Shield = Definition.Defense.MaximumShield;
         Energy = Definition.Reactor.MaximumEnergy;
         LastDamagedByShipId = DestroyedByShipId = LastDamageWeaponId = null;
+        LastDamageType = null;
         RechargeOffUntil = FireOffUntil = ThrustOffUntil = TurnOffUntil = 0;
     }
 
@@ -105,6 +107,15 @@ internal sealed class ClipState
 /// <summary>One target destruction: which target, which ship fired the destroying projectile, and the tick it happened on.</summary>
 /// <param name="Wave">Which respawn of the target group the target belonged to (0 for the first group).</param>
 public sealed record TargetKill(string TargetId, string KillerShipId, long Tick, int Wave = 0);
+
+public enum CombatEventKind { Hit, Kill, Respawn }
+
+/// <param name="TargetShipId">Ship hit, killed or respawned.</param>
+/// <param name="ShooterShipId">Ship whose weapon caused it (killer on Respawn; empty if unknown).</param>
+/// <param name="WeaponId">Weapon id.</param>
+/// <param name="DamageType">Weapon damage type; null for untyped.</param>
+/// <param name="Damage">Weapon damage on Hit/Kill; 0 on Respawn.</param>
+public sealed record CombatEvent(CombatEventKind Kind, string TargetShipId, string ShooterShipId, string WeaponId, DamageType? DamageType, long Tick, float Damage);
 
 public sealed class AsteroidState
 {
