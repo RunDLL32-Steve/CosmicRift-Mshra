@@ -338,7 +338,15 @@ public sealed class OriginalMoltorXLaserPinsTests
     [RequiresOriginalAssetsFact]
     public void RepeatedResolveInDifferentOrderReturnsSamePins()
     {
+        static (int First, string Archive, string Member, int Last, string Trailing)[] Pairs(OriginalItemReferences m) =>
+            m.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member, a.LastFieldIndex,
+                string.Join(", ", a.TrailingInts.Select(i => i.Value.ToString())))).ToArray();
+        static (string Kind, int? FieldIndex, string Raw, string Reason)[] Unresolved(OriginalItemReferences m) =>
+            m.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw, u.Reason)).ToArray();
+
         var first = Resolve(1071);
+        var firstPairs = Pairs(first);
+        var firstUnresolved = Unresolved(first);
         var cannon = Resolve(1068);
         var second = Resolve(1071);
         Assert.Equal((144, 6, 1071, "MoltorShowerMd-Child", 227, 6, 3014),
@@ -347,8 +355,12 @@ public sealed class OriginalMoltorXLaserPinsTests
             (second.RowNumber, second.RecordType, second.Id, second.Name, second.FieldCount, second.Unresolved.Count, second.ExplodeItemRaw!.Value.Value));
         Assert.Equal(1, first.Unresolved.Count(u => u.Kind == "HeldCategoryMapping"));
         Assert.Equal(5, first.Unresolved.Count(u => u.Kind == "BloMember"));
-        Assert.Equal(first.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member)),
-            second.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member)));
+        // Full AssetPairs (incl. LastFieldIndex and trailing ints) and full Unresolved must match,
+        // and the second resolve must not mutate the first result.
+        Assert.Equal(firstPairs, Pairs(second));
+        Assert.Equal(firstUnresolved, Unresolved(second));
+        Assert.Equal(firstPairs, Pairs(first));
+        Assert.Equal(firstUnresolved, Unresolved(first));
         Assert.Equal((139, 1068, "(5|6|9|10)!%1"), (cannon.RowNumber, cannon.Id, cannon.LogicRaw));
         Assert.Equal(Resolve(1068).LogicRaw, cannon.LogicRaw);
     }
@@ -356,9 +368,20 @@ public sealed class OriginalMoltorXLaserPinsTests
     [RequiresOriginalAssetsFact]
     public void InvalidIdsThrowAndNoInventedUnresolvedKinds()
     {
+        var prior = Resolve(1068);
+        var priorPairs = prior.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member, a.LastFieldIndex,
+            string.Join(", ", a.TrailingInts.Select(i => i.Value.ToString())))).ToArray();
+        var priorUnresolved = prior.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw, u.Reason)).ToArray();
+        var priorHead = (prior.RowNumber, prior.RecordType, prior.Id, prior.Name, prior.FieldCount, prior.LogicRaw);
         Assert.Throws<KeyNotFoundException>(() => Resolve(0));
         Assert.Throws<KeyNotFoundException>(() => Resolve(-1));
         Assert.Throws<KeyNotFoundException>(() => Resolve(999999));
+        Assert.Throws<KeyNotFoundException>(() => Resolve(int.MaxValue));
+        // The prior result held before the throws must be unchanged.
+        Assert.Equal(priorHead, (prior.RowNumber, prior.RecordType, prior.Id, prior.Name, prior.FieldCount, prior.LogicRaw));
+        Assert.Equal(priorPairs, prior.AssetPairs.Select(a => (a.FirstFieldIndex, a.Archive, a.Member, a.LastFieldIndex,
+            string.Join(", ", a.TrailingInts.Select(i => i.Value.ToString())))).ToArray());
+        Assert.Equal(priorUnresolved, prior.Unresolved.Select(u => (u.Kind, u.FieldIndex, u.Raw, u.Reason)).ToArray());
         foreach (var id in new[] { 1068, 2016, 1069, 3013, 1070, 1071 })
         {
             var m = Resolve(id);
