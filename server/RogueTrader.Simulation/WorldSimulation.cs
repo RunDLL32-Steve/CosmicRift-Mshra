@@ -426,6 +426,17 @@ public sealed partial class WorldSimulation
                 hitSatellite = satellite;
                 hitShip = null;
             }
+            foreach (var slot in _npcShips)
+            {
+                var npc = slot.Ship;
+                if (projectile.IsArmed && !npc.IsDestroyed && projectile.OwnerShipId != npc.Id && !IsSafe(npc)
+                    && CircleCollision.Sweep(projectile.Position, end, npc.Position,
+                        projectile.Radius + npc.Radius, out var npcFraction) && npcFraction < hitFraction)
+                {
+                    hitFraction = npcFraction;
+                    hitShip = npc;
+                }
+            }
             // Meteors, satellite shots (and any shot the player did not fire) hit the player's ship.
             if (projectile.IsArmed && !PlayerOutOfGame && projectile.OwnerShipId != Player.Id && !IsSafe(Player)
                 && CircleCollision.Sweep(projectile.Position, end, Player.Position, projectile.Radius + Player.Radius, out var playerHit)
@@ -488,7 +499,7 @@ public sealed partial class WorldSimulation
     /// </summary>
     private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck, DefenseSatelliteState? struckSatellite)
     {
-        foreach (var target in Targets.Append(Player))
+        foreach (var target in Targets.Concat(_npcShips.Select(slot => slot.Ship)).Append(Player))
         {
             if (ReferenceEquals(target, struck) || target.IsDestroyed || IsSafe(target)) continue;
             if (ReferenceEquals(target, Player) && PlayerOutOfGame) continue; // a spectator has no ship to hurt
@@ -516,6 +527,8 @@ public sealed partial class WorldSimulation
     /// </summary>
     private void ApplyDamage(ShipState target, string ownerShipId, string weaponId, float? shieldDrain, float damage, DamageType? damageType)
     {
+        if (IsNpcShip(target) && target.IsDestroyed) return; // a destroyed NPC takes no further damage or new killer
+        var wasDestroyed = target.IsDestroyed;
         // Armour stops part of the hull damage by type (RT-F041); the shield drain is untouched (every armour's energy-drain
         // protection, ITM f[62..63], is 0).
         var hullDamage = ShipArmor.HullDamage(damage, damageType, target.Definition.Defense.Armor);
@@ -540,6 +553,15 @@ public sealed partial class WorldSimulation
             // The client records the player's destruction (CommitDestruction); it is not a target kill.
             if (ownerShipId.StartsWith(DefenseSatellitePrefix, StringComparison.Ordinal)) SatelliteHits++;
             else if (ownerShipId.StartsWith(MeteorShowerPrefix, StringComparison.Ordinal)) MeteorHits++;
+            return;
+        }
+        if (IsNpcShip(target))
+        {
+            if (!wasDestroyed && target.IsDestroyed)
+            {
+                target.DestroyedByShipId = ownerShipId;
+                _npcKills.Add(new NpcKill(target.Id, ownerShipId, TickNumber, _nextNpcKillSequence++));
+            }
             return;
         }
         if (target.IsDestroyed)
