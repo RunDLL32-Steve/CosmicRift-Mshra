@@ -155,7 +155,7 @@ public sealed class OriginalBioMissilePinsTests
     }
 
     [RequiresOriginalAssetsFact]
-    public void BioMissilesReverseReferenceIsOnlyLauncher3010RawLink()
+    public void BioMissilesHaveNoReverseReferenceBecauseThe3010LinkIsRawOnly()
     {
         // As returned: AmmoOf is defined for type-6 rows only (OriginalItemReverseKinds), so the
         // type-8 3010 f[31]=2012 link is raw-only and no AmmoOf entry is returned for 2012.
@@ -257,11 +257,12 @@ public sealed class OriginalBioMissilePinsTests
         AssertInt(r.Mass, 7, 0, "2013 mass");
         AssertInt(r.Buy, 8, 90, "2013 buy");
         AssertInt(r.Sell, 15, 65, "2013 sell");
-        Assert.Contains(r.ReverseReferences, x =>
-            x.Kind == OriginalItemReverseKinds.AmmoOf && x.SourceFile == "ITM/Rogue_mp.itm" &&
-            x.Row == 126 && x.FieldIndex == 31 && x.RecordId == 1063 &&
-            x.RecordName == "BioMissile Storm Launcher" && x.Detail == "f[31]=2013");
-        Assert.All(r.ReverseReferences, x => Assert.Equal(OriginalItemReverseKinds.AmmoOf, x.Kind));
+        var reverse = Assert.Single(r.ReverseReferences);
+        Assert.Equal((OriginalItemReverseKinds.AmmoOf, "ITM/Rogue_mp.itm", 126, 31, 1063, "BioMissile Storm Launcher", "f[31]=2013"),
+            (reverse.Kind, reverse.SourceFile, reverse.Row, reverse.FieldIndex, reverse.RecordId, reverse.RecordName, reverse.Detail));
+        // The two launchers themselves are named by no other record.
+        Assert.Empty(Resolve(3010).ReverseReferences);
+        Assert.Empty(Resolve(1063).ReverseReferences);
     }
 
     [RequiresOriginalAssetsFact]
@@ -319,6 +320,8 @@ public sealed class OriginalBioMissilePinsTests
         var text = File.ReadAllText(path);
         Assert.Contains("RT-F191", text);
         Assert.Contains("RT-F196", text);
+        foreach (var record in new[] { "121/1059", "122/2012", "123/3010", "124/1061", "125/1062", "126/1063" })
+            Assert.Contains(record, text);
         Assert.Contains("sell -1", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("unresolved", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("f[142]", text);
