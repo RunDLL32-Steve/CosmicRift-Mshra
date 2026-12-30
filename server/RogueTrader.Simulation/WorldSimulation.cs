@@ -147,6 +147,7 @@ public sealed partial class WorldSimulation
     public ShipState AddJoinedShip(string id, Vector2 position, float heading, int team = 0, IWarpRandom? warpRandom = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        if (id == PlayerShipId) throw new ArgumentException($"Joined ship id '{id}' is reserved for the player.", nameof(id));
         if (_joinedMeta.ContainsKey(id)) throw new ArgumentException($"Joined ship id '{id}' is already in use.", nameof(id));
         var ship = new ShipState(id, Catalog.Ship, Catalog.Weapon, position, heading);
         _joinedShips.Add(ship);

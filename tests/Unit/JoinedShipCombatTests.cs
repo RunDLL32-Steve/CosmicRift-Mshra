@@ -449,6 +449,22 @@ public sealed partial class CombatTests
     }
 
     [Fact]
+    public void ReservedPlayerShipIdIsRejectedAsJoinedShip()
+    {
+        var world = new WorldSimulation(TestWorld.Catalog(sector: new SectorDefinition
+        {
+            PlayerSpawn = new SpawnDefinition { X = 0, Y = 0, Heading = 0 }
+        }));
+        Assert.Throws<ArgumentException>(() => world.AddJoinedShip(WorldSimulation.PlayerShipId, new Vector2(200, 0), 0));
+        Assert.Empty(world.JoinedShips);
+        var victim = world.AddJoinedShip("victim", new Vector2(60, 0), 0);
+        TestWorld.Tick(world, 10, new ShipInput(0, 0, true));
+        Assert.Equal(50f, victim.Shield);
+        Assert.Equal(100f, victim.Hull);
+        Assert.Empty(world.CombatEvents);
+    }
+
+    [Fact]
     public void CombatEventsReturnsSnapshotNotLiveList()
     {
         var world = JoinedWorld();
