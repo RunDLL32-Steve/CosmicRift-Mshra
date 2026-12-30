@@ -14,7 +14,12 @@ public sealed partial class WorldSimulation
     private readonly List<ShipState> _joinedShips = [];
     private readonly List<CollectibleState> _collectibles;
     private readonly List<TargetKill> _kills = [];
+    private readonly List<CombatEvent> _combatEvents = [];
+    private readonly Dictionary<string, (int Team, IWarpRandom Random)> _joinedMeta = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _joinedRespawnAt = new(StringComparer.Ordinal);
     private long _nextProjectileId;
+    /// <summary>NEW/provisional: ticks after a joined ship is destroyed before it respawns.</summary>
+    public const long JoinedRespawnDelayTicks = 60;
 
     public GameCatalog Catalog { get; }
     public ShipState Player { get; }
@@ -30,6 +35,7 @@ public sealed partial class WorldSimulation
     public int DestroyedTargets { get; private set; }
     /// <summary>Every target destruction in the order it happened; a target appears at most once per world instance.</summary>
     public IReadOnlyList<TargetKill> Kills => _kills;
+    public IReadOnlyList<CombatEvent> CombatEvents => _combatEvents;
     /// <summary>How many times the target group has respawned in this world (0 for the first group).</summary>
     public int TargetWave { get; private set; }
     /// <summary>Tick at which the destroyed target group respawns; null while any target is alive or respawn is off.</summary>
@@ -138,12 +144,33 @@ public sealed partial class WorldSimulation
     }
 
     /// <summary>Creates a joined ship at rest at full hull/shield/energy using the catalog ship and weapon (NEW/provisional, M3-04).</summary>
-    public ShipState AddJoinedShip(string id, Vector2 position, float heading)
+    public ShipState AddJoinedShip(string id, Vector2 position, float heading, int team = 0, IWarpRandom? warpRandom = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         var ship = new ShipState(id, Catalog.Ship, Catalog.Weapon, position, heading);
         _joinedShips.Add(ship);
+        _joinedMeta[id] = (team, warpRandom ?? new SeededWarpRandom(0));
         return ship;
+    }
+
+    private void RespawnJoinedShips()
+    {
+        foreach (var id in _joinedRespawnAt.Keys.ToArray())
+            if (TickNumber >= _joinedRespawnAt[id])
+            {
+                _joinedRespawnAt.Remove(id);
+                var ship = _joinedShips.FirstOrDefault(s => s.Id == id);
+                if (ship is null || !ship.IsDestroyed) continue;
+                var (team, random) = _joinedMeta.GetValueOrDefault(id, (0, new SeededWarpRandom(0)));
+                var fallback = Catalog.Sector.SpawnOf(team);
+                var spawn = fallback;
+                if (Map is not null)
+                    if (new WarpResolver(Map, random).Resolve(Map.RespawnWarpGroup, new WarpContext { Team = team, ArenaPlayerCount = _joinedShips.Count }) is { } result)
+                        spawn = fallback with { X = result.Position.X, Y = result.Position.Y };
+                var killer = ship.DestroyedByShipId ?? ""; var weapon = ship.LastDamageWeaponId ?? ""; var dtype = ship.Weapon.DamageType;
+                ship.Revive(new Vector2(spawn.X, spawn.Y), spawn.Heading);
+                _combatEvents.Add(new CombatEvent(CombatEventKind.Respawn, ship.Id, killer, weapon, dtype, TickNumber, 0));
+            }
     }
 
     /// <summary>Advances one tick for joined ships only (inputs aligned with <see cref="JoinedShips"/>); shared projectile stepping included. Does not move <see cref="Player"/>.</summary>
@@ -153,6 +180,7 @@ public sealed partial class WorldSimulation
         if (inputs.Count != _joinedShips.Count) throw new ArgumentException("One input per joined ship, in join order.", nameof(inputs));
         TickNumber++;
         _shotEvents.Clear();
+        RespawnJoinedShips();
         for (var i = 0; i < _joinedShips.Count; i++)
         {
             var ship = _joinedShips[i];
@@ -437,6 +465,17 @@ public sealed partial class WorldSimulation
                     hitShip = npc;
                 }
             }
+            foreach (var joined in _joinedShips)
+            {
+                if (projectile.IsArmed && !joined.IsDestroyed && projectile.OwnerShipId != joined.Id && !IsSafe(joined)
+                    && CircleCollision.Sweep(projectile.Position, end, joined.Position, projectile.Radius + joined.Radius, out var joinedFraction)
+                    && joinedFraction < hitFraction)
+                {
+                    hitFraction = joinedFraction;
+                    hitShip = joined;
+                    hitSatellite = null;
+                }
+            }
             // Meteors, satellite shots (and any shot the player did not fire) hit the player's ship.
             if (projectile.IsArmed && !PlayerOutOfGame && projectile.OwnerShipId != Player.Id && !IsSafe(Player)
                 && CircleCollision.Sweep(projectile.Position, end, Player.Position, projectile.Radius + Player.Radius, out var playerHit)
@@ -499,7 +538,7 @@ public sealed partial class WorldSimulation
     /// </summary>
     private void ApplyBlast(ProjectileState projectile, WeaponBlast blast, ShipState? struck, DefenseSatelliteState? struckSatellite)
     {
-        foreach (var target in Targets.Concat(_npcShips.Select(slot => slot.Ship)).Append(Player))
+        foreach (var target in Targets.Concat(_npcShips.Select(slot => slot.Ship)).Concat(_joinedShips).Append(Player))
         {
             if (ReferenceEquals(target, struck) || target.IsDestroyed || IsSafe(target)) continue;
             if (ReferenceEquals(target, Player) && PlayerOutOfGame) continue; // a spectator has no ship to hurt
@@ -528,6 +567,8 @@ public sealed partial class WorldSimulation
     private void ApplyDamage(ShipState target, string ownerShipId, string weaponId, float? shieldDrain, float damage, DamageType? damageType)
     {
         if (IsNpcShip(target) && target.IsDestroyed) return; // a destroyed NPC takes no further damage or new killer
+        var isJoined = _joinedMeta.ContainsKey(target.Id);
+        if (isJoined && target.IsDestroyed) return;
         var wasDestroyed = target.IsDestroyed;
         // Armour stops part of the hull damage by type (RT-F041); the shield drain is untouched (every armour's energy-drain
         // protection, ITM f[62..63], is 0).
@@ -548,6 +589,17 @@ public sealed partial class WorldSimulation
         }
         target.LastDamagedByShipId = ownerShipId;
         target.LastDamageWeaponId = weaponId;
+        if (isJoined)
+        {
+            _combatEvents.Add(new CombatEvent(CombatEventKind.Hit, target.Id, ownerShipId, weaponId, damageType, TickNumber, damage));
+            if (!wasDestroyed && target.IsDestroyed)
+            {
+                target.DestroyedByShipId = ownerShipId;
+                _joinedRespawnAt[target.Id] = TickNumber + JoinedRespawnDelayTicks;
+                _combatEvents.Add(new CombatEvent(CombatEventKind.Kill, target.Id, ownerShipId, weaponId, damageType, TickNumber, damage));
+            }
+            return;
+        }
         if (ReferenceEquals(target, Player))
         {
             // The client records the player's destruction (CommitDestruction); it is not a target kill.

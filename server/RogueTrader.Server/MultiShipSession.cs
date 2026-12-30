@@ -16,6 +16,7 @@ public sealed class MultiShipSession
     {
         public required uint EntityId;
         public required ShipState Ship;
+        public required int Team;
         public SortedDictionary<(long Tick, uint Sequence), PlayerInput> Queue = new();
         public HashSet<uint> QueuedSequences = [];
         public HashSet<uint> RecentSequences = [];
@@ -56,8 +57,8 @@ public sealed class MultiShipSession
 
         var spawn = savedPosition ?? EnterSpawn(team, _order.Count);
         var id = _nextEntityId++;
-        var ship = World.AddJoinedShip("multi-" + id, new Vector2(spawn.X, spawn.Y), spawn.Heading);
-        var state = new ProfileState { EntityId = id, Ship = ship, RecentCapacity = _options.InputQueueCapacity * 2, Allowance = _options.InputBurst, AllowanceTick = World.TickNumber };
+        var ship = World.AddJoinedShip("multi-" + id, new Vector2(spawn.X, spawn.Y), spawn.Heading, team, _warpRandom);
+        var state = new ProfileState { EntityId = id, Ship = ship, Team = team, RecentCapacity = _options.InputQueueCapacity * 2, Allowance = _options.InputBurst, AllowanceTick = World.TickNumber };
         _profiles.Add(profileId, state);
         _order.Add(state);
         return new SpawnResult(true, JoinRejection.None, id, spawn.X, spawn.Y, spawn.Heading);

@@ -106,6 +106,15 @@ internal sealed class ClipState
 /// <param name="Wave">Which respawn of the target group the target belonged to (0 for the first group).</param>
 public sealed record TargetKill(string TargetId, string KillerShipId, long Tick, int Wave = 0);
 
+public enum CombatEventKind { Hit, Kill, Respawn }
+
+/// <param name="TargetShipId">Ship hit, killed or respawned.</param>
+/// <param name="ShooterShipId">Ship whose weapon caused it (killer on Respawn; empty if unknown).</param>
+/// <param name="WeaponId">Weapon id.</param>
+/// <param name="DamageType">Weapon damage type; null for untyped.</param>
+/// <param name="Damage">Weapon damage on Hit/Kill; 0 on Respawn.</param>
+public sealed record CombatEvent(CombatEventKind Kind, string TargetShipId, string ShooterShipId, string WeaponId, DamageType? DamageType, long Tick, float Damage);
+
 public sealed class AsteroidState
 {
     public string Id { get; }
