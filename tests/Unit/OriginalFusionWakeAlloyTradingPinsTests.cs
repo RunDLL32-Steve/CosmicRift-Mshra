@@ -86,6 +86,7 @@ public sealed class OriginalFusionWakeAlloyTradingPinsTests
         AssertRawInt(r, 13, -1);
         // Kept raw: buy 0 with sell 500 is not interpreted as a shop rule.
         Assert.Equal((0, 500), (r.Buy.Value, r.Sell.Value));
+        Assert.False(r.Sell.IsNegativeSentinel);
         AssertRawInt(r, 94, -250);
         AssertRawInt(r, 110, 550);
         Assert.Empty(r.MultiItemEntries);
@@ -177,7 +178,40 @@ public sealed class OriginalFusionWakeAlloyTradingPinsTests
         Assert.Throws<KeyNotFoundException>(() => Resolve(0));
         Assert.Throws<KeyNotFoundException>(() => Resolve(-1));
         var fusion = Resolve(1081);
+        Assert.Equal((163, 1081, 6500), (fusion.RowNumber, fusion.Id, fusion.Buy.Value));
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = fusion.Fields[227]);
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = fusion.Fields[-1]);
+    }
+
+    [Fact]
+    public void AssetsAbsentGateSkipsRatherThanPasses()
+    {
+        var attribute = new RequiresOriginalAssetsFactAttribute();
+        Assert.Equal(OriginalAssets.Root == null, attribute.Skip != null);
+        if (OriginalAssets.Root == null)
+            Assert.NotNull(attribute.Skip);
+        else
+            Assert.Null(attribute.Skip);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void FreshLoadReplayIsStable()
+    {
+        var first = Resolve(3018);
+        var firstFields = first.Fields.Select(f => (f.Index, f.Value)).ToArray();
+        var firstEntries = first.MultiItemEntries.Select(e => e.RawFields.ToArray()).ToArray();
+
+        var fresh = OriginalItemReferenceResolver.Load(OriginalAssets.Root!).Resolve(3018);
+        Assert.Equal((164, 3018, 2000, 109), (fresh.RowNumber, fresh.Id, fresh.Buy.Value, fresh.FieldCount));
+        Assert.Equal([1082, 5, -25, 0, 135, 0], fresh.MultiItemEntries[0].RawFields);
+        Assert.Equal([1082, -5, -25, 0, 225, 0], fresh.MultiItemEntries[1].RawFields);
+        Assert.Equal(firstFields, fresh.Fields.Select(f => (f.Index, f.Value)));
+        Assert.Equal(firstEntries.Select(e => string.Join(",", e)), fresh.MultiItemEntries.Select(e => string.Join(",", e.RawFields)));
+
+        // The first resolver is unchanged by the fresh load.
+        Assert.Equal(109, first.FieldCount);
+        Assert.Equal(2, first.MultiItemEntries.Count);
+        Assert.Equal(firstFields, first.Fields.Select(f => (f.Index, f.Value)));
+        Assert.Equal(firstEntries.Select(e => string.Join(",", e)), first.MultiItemEntries.Select(e => string.Join(",", e.RawFields)));
     }
 }
