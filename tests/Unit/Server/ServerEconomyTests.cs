@@ -216,6 +216,17 @@ public sealed class ServerEconomyTests
         Assert.Throws<ArgumentNullException>(() => new ServerEconomy(proc, stations, null!));
     }
 
+    [Fact]
+    public async Task Operations_RejectNullAuthenticatedProfileId()
+    {
+        var rig = await Rig.CreateAsync();
+
+        var ex = Assert.Throws<ArgumentNullException>(() => { _ = rig.Economy.BuyAsync(null!, new BuyRequest(Fx.NewId(), Fx.ProfileId, Fx.Station, Fx.OreA, 1)); });
+        Assert.Equal("authenticatedProfileId", ex.ParamName);
+        var ex2 = Assert.Throws<ArgumentNullException>(() => { _ = rig.Economy.SellAsync(null!, new SellRequest(Fx.NewId(), Fx.ProfileId, Fx.Station, Fx.OreA, 1)); });
+        Assert.Equal("authenticatedProfileId", ex2.ParamName);
+    }
+
     // ---- The facade never mutates the simulation -----------------------------------------------------------------
 
     [Fact]

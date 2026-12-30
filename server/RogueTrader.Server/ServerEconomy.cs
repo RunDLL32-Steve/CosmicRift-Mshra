@@ -25,6 +25,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> BuyAsync(string authenticatedProfileId, BuyRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.BuyAsync(authenticatedProfileId, position.X, position.Y, request, ct);
@@ -32,6 +33,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> SellAsync(string authenticatedProfileId, SellRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.SellAsync(authenticatedProfileId, position.X, position.Y, request, ct);
@@ -39,6 +41,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> RepairAsync(string authenticatedProfileId, RepairRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.RepairAsync(authenticatedProfileId, position.X, position.Y, request, ct);
@@ -46,6 +49,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> RefineAsync(string authenticatedProfileId, RefineRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.RefineAsync(authenticatedProfileId, position.X, position.Y, request, ct);
@@ -53,6 +57,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> ProduceAsync(string authenticatedProfileId, ProduceRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.ProduceAsync(authenticatedProfileId, position.X, position.Y, request, ct);
@@ -60,6 +65,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> BuyUpgradeAsync(string authenticatedProfileId, BuyUpgradeRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.BuyUpgradeAsync(authenticatedProfileId, position.X, position.Y, request, ct);
@@ -67,6 +73,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> SellUpgradeAsync(string authenticatedProfileId, SellUpgradeRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.SellUpgradeAsync(authenticatedProfileId, position.X, position.Y, request, ct);
@@ -74,6 +81,7 @@ public sealed class ServerEconomy
 
     public Task<TransactionResult> BuyShipAsync(string authenticatedProfileId, BuyShipRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(authenticatedProfileId);
         ArgumentNullException.ThrowIfNull(request);
         var position = _session.World.Player.Position;
         return _trading.BuyShipAsync(authenticatedProfileId, position.X, position.Y, request, ct);
