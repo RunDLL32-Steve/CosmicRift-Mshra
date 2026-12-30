@@ -140,6 +140,34 @@ public sealed class MultiplayerCombatTests
     }
 
     [Fact]
+    public void SessionExposesCombatEventsThroughWorld()
+    {
+        var world = new WorldSimulation(TestWorld.Catalog(ship: new ShipDefinition
+        {
+            Reactor = new ShipReactor { EnergyRegenerationPerSecond = 0 }
+        }));
+        var session = new MultiShipSession(world);
+        var hull = world.Catalog.Ship.Id;
+        var a = session.Join("a", hull, 0, new SpawnDefinition { X = 0, Y = 0, Heading = 0 });
+        var b = session.Join("b", hull, 0, new SpawnDefinition { X = 60, Y = 0, Heading = 0 });
+        Assert.True(a.Accepted);
+        Assert.True(b.Accepted);
+        Assert.Equal(InputVerdict.Accepted, session.SubmitInput("a", new PlayerInput(1, 1, 0, 0, 0, InputFlags.Fire)));
+        for (var i = 0; i < 10 && session.World.CombatEvents.Count == 0; i++) session.Step();
+        var ev = Assert.Single(session.World.CombatEvents);
+        Assert.Equal(CombatEventKind.Hit, ev.Kind);
+        Assert.Equal(world.JoinedShips[0].Id, ev.ShooterShipId);
+        Assert.Equal(world.JoinedShips[1].Id, ev.TargetShipId);
+        Assert.Equal(world.Catalog.Weapon.Id, ev.WeaponId);
+        Assert.Null(ev.DamageType);
+        var snapshot = session.SnapshotFor("a");
+        var bEntity = Assert.Single(snapshot.Entities, e => e.EntityId == b.EntityId);
+        Assert.Equal(EntityKind.Ship, bEntity.Kind);
+        Assert.Equal(22f, bEntity.Shield);
+        Assert.Equal(100f, bEntity.Hull);
+    }
+
+    [Fact]
     public void SessionExposesCombatEventsViaWorld()
     {
         var s = new MultiShipSession(new WorldSimulation(TestWorld.ExternalCatalog()));

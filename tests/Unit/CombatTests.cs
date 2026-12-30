@@ -4,7 +4,7 @@ using RogueTrader.Simulation;
 
 namespace RogueTrader.UnitTests;
 
-public sealed class CombatTests
+public sealed partial class CombatTests
 {
     [Theory]
     [InlineData(true)]
