@@ -1,6 +1,6 @@
 # Original feature master checklist projection
 
-397 entries;22 scoped completions,375 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
+397 entries;23 scoped completions,374 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
 
 -   [ ] RT-F001 - [Asp](FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](FEATURE_CATALOG.md#rt-f002)
@@ -371,7 +371,7 @@
 -   [ ] RT-F367 - [MoldSporeSpawn](FEATURE_CATALOG.md#rt-f367)
 -   [ ] RT-F368 - [Original Keystroke Listing](FEATURE_CATALOG.md#rt-f368)
 -   [ ] RT-F369 - [Original Command Listing](FEATURE_CATALOG.md#rt-f369)
--   [ ] RT-F370 - [Original Messaging System](FEATURE_CATALOG.md#rt-f370)
+-   [x] RT-F370 - [Original Messaging System](FEATURE_CATALOG.md#rt-f370)
 -   [ ] RT-F371 - [Original Rules menu](FEATURE_CATALOG.md#rt-f371)
 -   [ ] RT-F372 - [Original Moderators menu](FEATURE_CATALOG.md#rt-f372)
 -   [x] RT-F373 - [Original-content standalone Windows package](FEATURE_CATALOG.md#rt-f373)

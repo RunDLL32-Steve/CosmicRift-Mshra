@@ -15,6 +15,7 @@ public partial class GameClient : Node2D
     private FlightHud _hud = null!;
     private Camera2D _camera = null!;
     private OriginalContentInspector _inspector = null!;
+    private MessagingHelpView _messagingHelp = null!;
     private KeyListingHelpView _keyHelp = null!;
     private bool _keyHelpVisible;
     private OriginalSpriteLibrary? _originals;
@@ -230,6 +231,15 @@ public partial class GameClient : Node2D
             _inspector = new OriginalContentInspector(_originals) { Visible = false };
             _inspector.CloseRequested += () => SetInspectionVisible(false);
             AddChild(_inspector);
+            _messagingHelp = new MessagingHelpView { Visible = false };
+            _messagingHelp.CloseRequested += () => _messagingHelp.Visible = false;
+            AddChild(_messagingHelp);
+            // --messaging-help=<caller-supplied comms.txt> shows the hash-verified help; --messaging-help alone shows the not-supplied state.
+            foreach (var arg in userArgs)
+            {
+                if (arg == "--messaging-help") { _messagingHelp.ShowNotSupplied(); _messagingHelp.Visible = true; }
+                else if (arg.StartsWith("--messaging-help=", StringComparison.Ordinal)) { _messagingHelp.ShowFromFile(arg[17..]); _messagingHelp.Visible = true; }
+            }
             _keyHelp = new KeyListingHelpView { Visible = false };
             _keyHelp.CloseRequested += () => SetKeyHelpVisible(false);
             AddChild(_keyHelp);
@@ -321,7 +331,7 @@ public partial class GameClient : Node2D
         if (!_initialized) return;
         try
         {
-            if (_inspectionVisible || _stationVisible || _shipPickerVisible || _keyHelpVisible)
+            if (_inspectionVisible || _stationVisible || _shipPickerVisible || _messagingHelp.Visible || _keyHelpVisible)
             {
                 _view.InputState = default;
                 _sounds?.StopEngine();
@@ -421,6 +431,15 @@ public partial class GameClient : Node2D
     public override void _Input(InputEvent input)
     {
         if (!_initialized || input is not InputEventKey key || !key.Pressed || key.Echo) return;
+        if (_messagingHelp.Visible)
+        {
+            if (key.PhysicalKeycode == Key.Escape || input.IsActionPressed("flight_pause"))
+            {
+                _messagingHelp.Visible = false;
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
         if (_shipPickerVisible) return; // the picker's buttons take the keyboard; a ship must be chosen to fly
         if (_stationVisible)
         {

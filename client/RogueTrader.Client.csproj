@@ -11,6 +11,7 @@
     <ProjectReference Include="../server/RogueTrader.Simulation/RogueTrader.Simulation.csproj" />
     <ProjectReference Include="../server/RogueTrader.Trading/RogueTrader.Trading.csproj" />
     <ProjectReference Include="../shared/RogueTrader.GameData/RogueTrader.GameData.csproj" />
+    <ProjectReference Include="../shared/RogueTrader.OriginalData/RogueTrader.OriginalData.csproj" />
     <GameDefinitions Include="../data/**/*.json" />
   </ItemGroup>
   <Target Name="StageGameDefinitions" BeforeTargets="BeforeBuild">
