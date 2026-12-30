@@ -10,12 +10,23 @@ namespace RogueTrader.Simulation;
 /// </summary>
 public sealed record NpcShipSlot(string Team, ShipState Ship, IShipController Controller);
 
+/// <summary>One NPC ship destruction: which NPC ship, which ship fired the destroying projectile, the tick, and a
+/// monotonically increasing sequence within the world.</summary>
+public sealed record NpcKill(string NpcShipId, string KillerShipId, long Tick, long Sequence);
+
 public sealed partial class WorldSimulation
 {
     private IReadOnlyList<NpcShipSlot> _npcShips = [];
+    private readonly List<NpcKill> _npcKills = [];
+    private long _nextNpcKillSequence;
 
     /// <summary>The NPC ships supplied to the constructor, in supplied order; empty when none were supplied.</summary>
     public IReadOnlyList<NpcShipSlot> NpcShips => _npcShips;
+
+    /// <summary>Every NPC ship destruction in the order it happened; an NPC ship appears at most once.</summary>
+    public IReadOnlyList<NpcKill> NpcKills => _npcKills;
+
+    private bool IsNpcShip(ShipState ship) => _npcShips.Any(slot => ReferenceEquals(slot.Ship, ship));
 
     private void SetNpcShips(IReadOnlyList<NpcShipSlot>? npcShips, SectorDefinition sector)
     {

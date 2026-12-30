@@ -23,7 +23,8 @@ public sealed record SessionOptions(
     int MaxInputLeadTicks = 60,
     int InputsPerTick = 4,
     int InputBurst = 120,
-    float DisplacementTolerance = 0.01f)
+    float DisplacementTolerance = 0.01f,
+    int MaxPlayers = 32)
 {
     public static SessionOptions Default { get; } = new();
 
@@ -35,5 +36,6 @@ public sealed record SessionOptions(
         if (InputBurst < 1) throw new ArgumentOutOfRangeException(nameof(InputBurst));
         if (!float.IsFinite(DisplacementTolerance) || DisplacementTolerance < 0)
             throw new ArgumentOutOfRangeException(nameof(DisplacementTolerance));
+        if (MaxPlayers < 1) throw new ArgumentOutOfRangeException(nameof(MaxPlayers));
     }
 }
