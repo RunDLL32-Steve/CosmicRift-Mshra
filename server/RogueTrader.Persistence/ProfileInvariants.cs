@@ -37,6 +37,8 @@ public static class ProfileInvariants
 
         if (p.ChosenTeam is < 0) errors.Add($"ChosenTeam {p.ChosenTeam} is negative.");
         if (p.Bounty < 0) errors.Add($"Bounty {p.Bounty} is negative.");
+        if (p.Points < 0) errors.Add($"Points {p.Points} is negative.");
+        if (p.Experience < 0) errors.Add($"Experience {p.Experience} is negative.");
         if (p.Reputation is null) errors.Add("Reputation is null.");
         else
         {

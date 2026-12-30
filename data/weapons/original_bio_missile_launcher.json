@@ -1,0 +1,121 @@
+{
+  "id": "3010",
+  "name": "Bio Missile Launcher",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 250,
+  "projectileRadius": 3,
+  "damage": 10,
+  "shieldDrain": 450,
+  "damageType": "Explosive",
+  "cooldownSeconds": 1.5,
+  "energyCost": 0,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 1.2,
+  "ammo": {
+    "itemId": "2012",
+    "perShot": 1
+  },
+  "blast": {
+    "hullRadius": 56,
+    "hullOuter": 3,
+    "drainRadius": 56,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "shots": [
+    {
+      "projectile": {
+        "id": "1058",
+        "name": "MiniBioMis-Child-Left",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 250,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 450,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0.5,
+          "endSeconds": 1.35,
+          "degreesPerSecond": -52.500004,
+          "degreesPerSecondSquared": 1125
+        },
+        "armSeconds": 0.1,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 120 (id 1058, 'ChildProjectiles'): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units), f[172] drain 450000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 10: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": -20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1059",
+        "name": "MiniBioMis-Child-Rt",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 250,
+        "projectileRadius": 3,
+        "damage": 10,
+        "shieldDrain": 450,
+        "damageType": "Explosive",
+        "cooldownSeconds": 1.5,
+        "energyCost": 0,
+        "lifetimeSeconds": 20,
+        "inheritsShipVelocity": true,
+        "inheritedVelocityShare": 1.2,
+        "blast": {
+          "hullRadius": 56,
+          "hullOuter": 3,
+          "drainRadius": 56,
+          "drainOuter": 0,
+          "hurtsOwner": true
+        },
+        "curve": {
+          "startSeconds": 0.5,
+          "endSeconds": 1.35,
+          "degreesPerSecond": 52.500004,
+          "degreesPerSecondSquared": -1125
+        },
+        "armSeconds": 0.1,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 121 (id 1059, 'ChildProjectiles'): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units), f[172] drain 450000, f[156] Explosive hull damage 10000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[155] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=40; meaning open).",
+          "Inherits 120% of the ship's velocity (f[94]=1200; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "f[115] inactiveTime 10: until then the shot flies through ships and structures, as a mine is unarmed (RECONSTRUCTED from the name); walls and rocks still stop it (NEW)."
+        ]
+      },
+      "right": 20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    }
+  ],
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 123 (id 3010, 'Rocket/Missile Systems', type 8): f[36] energy cost 0, f[54] fireDelay 150 (10 ms units); shots from f[97] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
+  "newValues": [
+    "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
+    "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides)."
+  ]
+}

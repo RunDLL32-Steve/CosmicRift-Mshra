@@ -202,6 +202,7 @@ public sealed class DefenseSatelliteTests
         Run(world, 1);
         var shot = Assert.Single(world.Projectiles);
         Assert.Equal(("defense-sat:93:1", "1038"), (shot.OwnerShipId, shot.WeaponId));
+        Assert.Equal(new ShotEvent(ShotEventKind.Fired, "1038", new Vector2(0, -300)), Assert.Single(world.ShotEvents));
         Assert.Equal(new Vector2(0, -290), shot.Position); // fired from the satellite and moved one tick toward the player
 
         // Five shots at ticks 1, 16, 31, 46 and 61; the clip is then empty and the sixth waits for the 90-tick reload (tick 151).

@@ -422,6 +422,7 @@ public sealed partial class WorldSimulation
         var direction = LeadDirection(Player.Position - satellite.Position, Player.Velocity, cannon.MuzzleVelocity);
         satellite.Heading = MathF.Atan2(direction.Y, direction.X);
         _projectiles.Add(new ProjectileState(++_nextProjectileId, satellite.Id, cannon, satellite.Position, direction * cannon.MuzzleVelocity));
+        Report(ShotEventKind.Fired, cannon.Id, satellite.Position);
         satellite.NextFireAt = now + d.FireIntervalTicks;
         if (d.ClipSize > 0 && --satellite.ShotsLeft <= 0)
         {

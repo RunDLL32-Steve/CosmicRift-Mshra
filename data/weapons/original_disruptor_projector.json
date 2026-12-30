@@ -1,0 +1,37 @@
+{
+  "id": "1051",
+  "name": "Disruptor Projector",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 350,
+  "projectileRadius": 3,
+  "damage": 3,
+  "shieldDrain": 650,
+  "damageType": "Kinetic",
+  "cooldownSeconds": 1.5,
+  "energyCost": 350,
+  "lifetimeSeconds": 20,
+  "inheritsShipVelocity": true,
+  "inheritedVelocityShare": 0.55,
+  "blast": {
+    "hullRadius": 75,
+    "hullOuter": 1,
+    "drainRadius": 75,
+    "drainOuter": 0,
+    "hurtsOwner": true
+  },
+  "disables": {
+    "radius": 56,
+    "rechargeSeconds": 4,
+    "fireSeconds": 0,
+    "thrustSeconds": 0,
+    "turnSeconds": 0
+  },
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 104 (id 1051, 'Special Weapons'): f[36] energy cost 350000, f[54] fireDelay 150 (10 ms units), f[172] drain 650000, f[152] Kinetic hull damage 3000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 3500 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 2000 (10 ms units, G10 W3); damage radii f[151] and f[171] in pixels, outer values one field after the inner ones.",
+  "newValues": [
+    "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+    "Projectile radius 3 (f[108] proximityRadius=24; meaning open).",
+    "Inherits 55% of the ship's velocity (f[94]=550; read as per mille, unvalidated).",
+    "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
+    "Stops recharge, fire, thrust and turning for f[135..138] = 400, 0, 0 and 0 (10 ms units) inside f[134] pixels, as the emulator's Vehicle.applyExplosionDamage does (it leaves thrust to the client). Structures are not affected (NEW)."
+  ]
+}

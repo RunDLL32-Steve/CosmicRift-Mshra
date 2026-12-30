@@ -225,7 +225,8 @@ public sealed class PilotKillRewardsTests
     public async Task EmptyPayout_IsNotATransaction()
     {
         var session = await OpenAsync(new InMemoryProfileRepository());
-        Assert.Null(await session.GrantPilotKillPayoutAsync("w", 1, "v", new PilotKillPayout("f051-pilot", 0, 5, 5, 0)));
+        // All four parts at or below zero: no transaction. (Points/experience alone are a real payout; see PilotKillPointsPersistenceTests.)
+        Assert.Null(await session.GrantPilotKillPayoutAsync("w", 1, "v", new PilotKillPayout("f051-pilot", 0, 0, 0, 0)));
         Assert.Equal(0, session.Profile!.Revision);
     }
 

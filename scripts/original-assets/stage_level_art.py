@@ -30,11 +30,14 @@ In Rogue.lvl every entity has Transluency 0; the gas clouds gasCloud, gasCloud1_
 entities) are the only objects other than 61 safe-zone markings with SmartTransluency set, and they use DrawOrder 5
 (dynamic last, over ships). gasCloud4sm_ (275 entities) is opaque DrawOrder 4 (dynamic sorted). How strong the native
 smart translucency is, and when the client applies it, is not in the format source; the client's 50% is RECONSTRUCTED.
-927 gas clouds carry Value -10; the client darkens by Value percent (RECONSTRUCTED). Hue, Saturation and light are staged
-but not applied: their scale is unknown and Hue would recolour every station and wall.
+927 gas clouds carry Value -10; the client darkens by Value percent (RECONSTRUCTED). Hue is a turn of the colour circle in
+percent and Saturation a change in percent (RECONSTRUCTED, the reading the ITM and VEH graphics share; Rogue.lvl uses hues
+10 to 90 and no saturation): each object gets one more atlas per hue and saturation placed. light and PaletteShift, 0 on
+every sprite of Rogue.lvl, are staged but not applied.
 """
 from __future__ import annotations
 import argparse
+import colorsys
 import csv
 import hashlib
 import json
@@ -42,6 +45,7 @@ from pathlib import Path, PurePosixPath
 import re
 import struct
 import sys
+from PIL import Image
 from decode_blo import parse_blo, decode_cfs
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,7 +59,7 @@ OBJECT_MASK = 0x1FFF
 DRAW_ORDER_DYNAMIC_LAST = 5
 ENTITY_FIELDS = ("x", "y", "object", "frame", "animationTime", "timeDelta", "drawOrder", "translucency", "smartTranslucency",
     "value", "saturation", "hue", "light", "paletteShift", "extraData", "detailLevel", "extraDataMeaning", "unknownC6", "unknownD1")
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 # Prize graphic of each mineral item: ITM item fields f[23]/f[24] (blob archive, member).
 MINERAL_ITEM_IDS = ("2003", "2005", "2019")
 
@@ -97,6 +101,16 @@ def cstring(raw: bytes) -> str:
 def signed_byte(value: int) -> int:
     value &= 0xFF
     return value - 256 if value > 127 else value
+
+
+def recolour(palette: list[int], hue: int, saturation: int, value: int) -> list[int]:
+    """The palette with its hue turned and its saturation and value changed, each in percent."""
+    result = []
+    for index in range(0, len(palette), 3):
+        h, s, v = colorsys.rgb_to_hsv(*(part / 255 for part in palette[index:index + 3]))
+        colour = colorsys.hsv_to_rgb((h + hue / 100) % 1, min(1, max(0, s * (1 + saturation / 100))), min(1, max(0, v * (1 + value / 100))))
+        result += [round(part * 255) for part in colour]
+    return result
 
 
 def parse_level(data: bytes) -> tuple[list[tuple[str, str]], list[tuple[str, str]], list[dict]]:
@@ -205,6 +219,7 @@ def stage(source: Path, manifest_path: Path, out: Path) -> dict:
 
     out.mkdir(parents=True, exist_ok=True)
     sprites: dict[tuple[str, str], dict] = {}
+    images: dict[tuple[str, str], tuple[list[int], Image.Image]] = {}
 
     def sprite(archive: str, member: str) -> dict:
         key = (archive.casefold(), member.casefold())
@@ -220,6 +235,7 @@ def stage(source: Path, manifest_path: Path, out: Path) -> dict:
         png = child(out, png_relative)
         png.parent.mkdir(parents=True, exist_ok=True)
         image.save(png, optimize=False)
+        images[key] = metadata["paletteRgb"], image
         sprites[key] = {"archive": pinned, "member": entry["objectName"], "png": png_relative,
             "width": metadata["width"], "height": metadata["height"], "rowCount": metadata["rowCount"],
             "columnCount": metadata["columnCount"], "frameCount": metadata["frameCount"],
@@ -230,6 +246,15 @@ def stage(source: Path, manifest_path: Path, out: Path) -> dict:
     object_table = [dict(index=index, **sprite(archive, member)) for index, (archive, member) in enumerate(objects)]
     mineral_table = [dict(itemId=item_id, itemName=name, **sprite(archive + ".blo", member + ".cfs"))
         for item_id, (name, archive, member) in sorted(minerals.items())]
+    recolours = []
+    for index, hue, saturation in sorted({(e["object"], e["hue"], e["saturation"]) for e in entities if e["hue"] or e["saturation"]}):
+        palette, image = images[tuple(part.casefold() for part in objects[index])]
+        relative = f"{object_table[index]['png'].removesuffix('.png')}_h{hue}_s{saturation}.png"
+        coloured = image.copy()
+        coloured.putpalette(recolour(palette, hue, saturation, 0))
+        coloured.info["transparency"] = image.info["transparency"]
+        coloured.save(child(out, relative), optimize=False)
+        recolours.append({"object": index, "hue": hue, "saturation": saturation, "png": relative})
     width, height, physics = physics_plane(level_bytes)
     blocked = sum(1 for value in physics if value & 0x1F)
     uncovered = uncovered_blocked_tiles(width, height, physics, entities, [(o["width"], o["height"]) for o in object_table])
@@ -246,10 +271,10 @@ def stage(source: Path, manifest_path: Path, out: Path) -> dict:
             "detailLevel = BitsB 29-30, smartTranslucency = BitsB 31; value/saturation = signed BitsC 0-7/8-15, hue = BitsC 16-22, "
             "light = BitsC 23-29, extraDataMeaning = BitsC 30, unknownC6 = BitsC 31; paletteShift = BitsD 0-5, unknownD1 = BitsD 6-7. "
             "RECONSTRUCTED: x,y = top-left of the sprite cell in map pixels; animationTime (entity and CFS) = milliseconds per frame, "
-            "entity 0 = still.",
+            "entity 0 = still; hue = a turn of the colour circle in percent, saturation = a change in percent (the recolours).",
         "blockedTiles": blocked, "uncoveredBlockedTiles": uncovered,
         "floors": [{"archive": a, "member": m} for a, m in floors],
-        "objects": object_table, "minerals": mineral_table,
+        "objects": object_table, "recolours": recolours, "minerals": mineral_table,
         "entitiesOverShips": over_ships, "translucentEntities": translucent,
         "entityStride": len(ENTITY_FIELDS), "entityFields": list(ENTITY_FIELDS), "entities": flat}
 
@@ -258,7 +283,7 @@ def stage(source: Path, manifest_path: Path, out: Path) -> dict:
     for data, _, pinned in archives.values():
         read_pinned(source, pinned, *blo_pins[pinned])
     child(out, "level.json").write_text(json.dumps(level, separators=(",", ":")) + "\n", encoding="utf-8")
-    summary = {"objects": len(object_table), "minerals": len(mineral_table), "entities": len(entities),
+    summary = {"objects": len(object_table), "recolours": len(recolours), "minerals": len(mineral_table), "entities": len(entities),
         "archives": len(archives), "blockedTiles": blocked, "uncoveredBlockedTiles": uncovered,
         "entitiesOverShips": over_ships, "translucentEntities": translucent, "output": str(out)}
     print("LEVEL_ART_STAGE_PASS " + json.dumps(summary))

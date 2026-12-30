@@ -6,6 +6,8 @@ public enum MessageType : byte
     WorldSnapshot = 2,
     TransactionRequest = 3,
     TransactionResponse = 4,
+    Hello = 5,
+    HelloAccepted = 6,
 }
 
 /// <summary>Base of all wire messages. The client is never trusted: no message carries prices, damage or granted items.</summary>
@@ -83,4 +85,16 @@ public enum TransactionStatus : byte
 public sealed record TransactionResponse(ulong RequestId, TransactionStatus Status, ushort ReasonCode, long Balance) : Message
 {
     public override MessageType Type => MessageType.TransactionResponse;
+}
+
+/// <summary>First message on a connection: claims a protocol version and an unauthenticated profile id.</summary>
+public sealed record Hello(byte ProtocolVersion, string ProfileId) : Message
+{
+    public override MessageType Type => MessageType.Hello;
+}
+
+/// <summary>Server reply accepting a <see cref="Hello"/> at the given protocol version.</summary>
+public sealed record HelloAccepted(byte ProtocolVersion) : Message
+{
+    public override MessageType Type => MessageType.HelloAccepted;
 }

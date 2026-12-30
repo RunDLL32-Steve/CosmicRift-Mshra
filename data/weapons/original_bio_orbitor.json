@@ -1,0 +1,124 @@
+{
+  "id": "3019",
+  "name": "Bio Orbitor",
+  "evidenceClassification": "ORIGINAL+NEW",
+  "muzzleVelocity": 220,
+  "projectileRadius": 3,
+  "damage": 5,
+  "shieldDrain": 266,
+  "damageType": "Energy",
+  "cooldownSeconds": 0.3,
+  "energyCost": 80,
+  "lifetimeSeconds": 1.5,
+  "inheritsShipVelocity": true,
+  "blast": {
+    "hullRadius": 10,
+    "hullOuter": 2,
+    "drainRadius": 10,
+    "drainOuter": 266,
+    "hurtsOwner": false
+  },
+  "shots": [
+    {
+      "projectile": {
+        "id": "1086",
+        "name": "Bio Orbitor-child-LT",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 220,
+        "projectileRadius": 3,
+        "damage": 5,
+        "shieldDrain": 266,
+        "damageType": "Energy",
+        "cooldownSeconds": 0.25,
+        "energyCost": 0,
+        "lifetimeSeconds": 1.5,
+        "inheritsShipVelocity": true,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 2,
+          "drainRadius": 10,
+          "drainOuter": 266,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": -5,
+          "toDegrees": 5
+        },
+        "curve": {
+          "startSeconds": 0.25,
+          "endSeconds": 1.1,
+          "degreesPerSecond": -52.500004,
+          "degreesPerSecondSquared": 1125
+        },
+        "bounces": 1,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 176 (id 1086, 'ChildProjectiles'): f[36] energy cost 60000, f[54] fireDelay 25 (10 ms units), f[172] drain 266000, f[160] Energy hull damage 5000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 150 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "Bounces f[104]=1 times off walls and rocks with all its speed (f[103]=1000), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED).",
+          "Scatter f[97..98] -5 to 5 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": -20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    },
+    {
+      "projectile": {
+        "id": "1087",
+        "name": "Bio Orbitor-child-RT",
+        "evidenceClassification": "ORIGINAL+NEW",
+        "muzzleVelocity": 220,
+        "projectileRadius": 3,
+        "damage": 5,
+        "shieldDrain": 266,
+        "damageType": "Energy",
+        "cooldownSeconds": 0.25,
+        "energyCost": 0,
+        "lifetimeSeconds": 1.5,
+        "inheritsShipVelocity": true,
+        "blast": {
+          "hullRadius": 10,
+          "hullOuter": 2,
+          "drainRadius": 10,
+          "drainOuter": 266,
+          "hurtsOwner": false
+        },
+        "spread": {
+          "fromDegrees": -5,
+          "toDegrees": 5
+        },
+        "curve": {
+          "startSeconds": 0.25,
+          "endSeconds": 1.1,
+          "degreesPerSecond": 52.500004,
+          "degreesPerSecondSquared": -1125
+        },
+        "bounces": 1,
+        "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 178 (id 1087, 'ChildProjectiles'): f[36] energy cost 60000, f[54] fireDelay 25 (10 ms units), f[172] drain 266000, f[160] Energy hull damage 5000; energy amounts in thousandths (OriginalEnergyScale); f[101] muzzleVelocity 2200 (thousandths of a pixel per 10 ms, G10 W2), f[110] aliveTime 150 (10 ms units, G10 W3); damage radii f[159] and f[171] in pixels, outer values one field after the inner ones.",
+        "newValues": [
+          "Muzzle velocity and lifetime use the emulator's units (RECONSTRUCTED, G10 W2/W3); no native measurement has confirmed them.",
+          "Projectile radius 3 (f[108] proximityRadius=4; meaning open).",
+          "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
+          "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 2 spares the firing ship.",
+          "The shot turns from f[111] to f[112] at f[113] plus f[114] every 10 ms, in thousandths of the emulator's 240 yaw units per 10 ms. No code states that unit; it is the one that gives the Bio Orbitor the single full circle its item text describes (RECONSTRUCTED).",
+          "Bounces f[104]=1 times off walls and rocks with all its speed (f[103]=1000), and explodes on the next one (NEW: the unit of the speed and the count are read from the field names; the wall turns a shot as the emulator's wall turns a ship, RECONSTRUCTED).",
+          "Scatter f[97..98] -5 to 5 is read as degrees, evenly drawn (RECONSTRUCTED)."
+        ]
+      },
+      "right": 20,
+      "forward": 0,
+      "angleDegrees": 0,
+      "count": 1
+    }
+  ],
+  "source": "Derived by OriginalWeaponBuilder from ITM/Rogue_mp.itm row 177 (id 3019, 'Defensive Weapons', type 8): f[36] energy cost 80000, f[54] fireDelay 30 (10 ms units); shots from f[97] in sixes: id, deltaX, deltaY, deltaZ, deltaAngle, link mode.",
+  "newValues": [
+    "The shots leave together; damage and drain are those of one shot, energy and ammunition those of the whole group.",
+    "deltaX is pixels to the right of the nose and deltaAngle degrees to the right (RECONSTRUCTED: it makes the Wake Caster's 135 and 225 point behind the ship on both sides)."
+  ]
+}

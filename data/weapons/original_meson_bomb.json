@@ -24,6 +24,6 @@
     "Projectile radius 3 (f[108] proximityRadius=56; meaning open).",
     "Inherits the ship's whole velocity (f[94]=1000; read as per mille, unvalidated).",
     "The struck ship takes the inner drain and hull damage; other ships take the emulator's straight-line falloff from their edge (Vehicle.applyExplosionDamage). f[116] damageMode 0 has no target filter, so the blast hurts the firing ship too.",
-    "The 500 ms stop to the struck ship's turning (f[138]) is not applied: no ship it can hit steers yet."
+    "The 500 ms stop to turning (f[138]) reaches no one: its radius f[134] is 0."
   ]
 }

@@ -15,8 +15,12 @@ public partial class GameClient : Node2D
     private FlightHud _hud = null!;
     private Camera2D _camera = null!;
     private OriginalContentInspector _inspector = null!;
+    private MessagingHelpView _messagingHelp = null!;
+    private KeyListingHelpView _keyHelp = null!;
+    private bool _keyHelpVisible;
     private OriginalSpriteLibrary? _originals;
     private OriginalLevelArt? _levelArt;
+    private FlightSounds? _sounds;
     private bool _inspectionVisible;
     private bool _verifyOriginals;
     private long _inspectionStartTick;
@@ -111,6 +115,7 @@ public partial class GameClient : Node2D
         try
         {
             FlightInput.Initialize();
+            SoundVolume.Initialize();
             _roster = ShipRoster.FromJson(ReadDefinition("ships/roster.json"));
             var practiceJson = ReadDefinition("sectors/first_contact.json");
             var sectorJson = ReadDefinition("sectors/rogue.json");
@@ -171,7 +176,9 @@ public partial class GameClient : Node2D
             _view = new WorldView { Originals = _originals, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
             _levelArt = OriginalLevelArt.LoadIfAvailable();
             _view.LevelArt = _levelArt;
+            _view.BackgroundArt = OriginalBackgroundArt.LoadIfAvailable();
             if (_levelArt is not null) GD.Print($"ORIGINAL_LEVEL_ART: {_levelArt.Entities.Length} placed sprites, {_levelArt.Objects.Count} objects.");
+            if (OriginalShotArt.LoadIfAvailable() is { } shotArt) _view.Shots = new ShotEffects(shotArt);
             _view.Station = (new System.Numerics.Vector2(_stationDefinition.X, _stationDefinition.Y), _stationDefinition.DockRadius, _stationDefinition.Name);
             if (_stationDefinition.Refinery is { } refinery)
                 _view.Refinery = (new System.Numerics.Vector2(refinery.X, refinery.Y), refinery.DockRadius, refinery.Name);
@@ -180,6 +187,7 @@ public partial class GameClient : Node2D
             _view.Spawn = new System.Numerics.Vector2(_catalog.Sector.PlayerSpawn.X, _catalog.Sector.PlayerSpawn.Y);
             AddChild(_view);
             _view.SetWorld(_world);
+            if (OriginalSounds.LoadIfAvailable() is { } sounds) AddChild(_sounds = new FlightSounds(sounds));
             _camera = new Camera2D { Enabled = true };
             AddChild(_camera);
             _hud = new FlightHud();
@@ -187,6 +195,7 @@ public partial class GameClient : Node2D
             _hud.ResetRequested += ResetSector;
             _hud.QuitRequested += () => GetTree().Quit();
             _hud.OriginalContentRequested += () => SetInspectionVisible(true);
+            _hud.KeyListingRequested += () => SetKeyHelpVisible(true);
             _hud.ReloadProfileRequested += () => ReloadProfile();
             _hud.FreeTradersTeam = FreeTradersTeam ?? -1;
             _hud.JoinTeamRequested += team => SwitchTeam(team < 0 ? null : team);
@@ -222,6 +231,18 @@ public partial class GameClient : Node2D
             _inspector = new OriginalContentInspector(_originals) { Visible = false };
             _inspector.CloseRequested += () => SetInspectionVisible(false);
             AddChild(_inspector);
+            _messagingHelp = new MessagingHelpView { Visible = false };
+            _messagingHelp.CloseRequested += () => _messagingHelp.Visible = false;
+            AddChild(_messagingHelp);
+            // --messaging-help=<caller-supplied comms.txt> shows the hash-verified help; --messaging-help alone shows the not-supplied state.
+            foreach (var arg in userArgs)
+            {
+                if (arg == "--messaging-help") { _messagingHelp.ShowNotSupplied(); _messagingHelp.Visible = true; }
+                else if (arg.StartsWith("--messaging-help=", StringComparison.Ordinal)) { _messagingHelp.ShowFromFile(arg[17..]); _messagingHelp.Visible = true; }
+            }
+            _keyHelp = new KeyListingHelpView { Visible = false };
+            _keyHelp.CloseRequested += () => SetKeyHelpVisible(false);
+            AddChild(_keyHelp);
             _shipPicker = new ShipPicker { Visible = false };
             _shipPicker.ShipChosen += ChooseShip;
             AddChild(_shipPicker);
@@ -235,6 +256,7 @@ public partial class GameClient : Node2D
             for (var i = 0; i < args.Length; i++)
                 if (args[i] == "--capture" && i + 1 < args.Length) _capturePath = args[i + 1];
                 else if (args[i].StartsWith("--capture=", StringComparison.Ordinal)) _capturePath = args[i][10..];
+            if (args.Contains("--key-help")) SetKeyHelpVisible(true);
             if (args.Contains("--capture-controls")) TogglePause();
             if (args.Contains("--capture-station")) SetStationVisible(true);
             if (args.Contains("--capture-map")) SetSectorMapVisible(true);
@@ -266,7 +288,7 @@ public partial class GameClient : Node2D
             GD.Print($"CLIENT_TEAM: {(_team is null ? "no team (practice sector)" : $"joined {_team.Name} (team {_team.Index})")}");
             // The player picks a ship whenever the client and map load (Steve, Nov 3 2026). Acceptance, capture and inspection runs
             // drive their own fixtures and keep flying the active ship.
-            var fixtureRun = smokeRequested || hullSpriteCheck || originalInputRequested || _verifyOriginals || _capturePath is not null || _inspectionVisible || _stationVisible || _paused || _sectorMap.Visible;
+            var fixtureRun = smokeRequested || hullSpriteCheck || originalInputRequested || _verifyOriginals || _capturePath is not null || _inspectionVisible || _stationVisible || _paused || _sectorMap.Visible || _keyHelpVisible;
             if (!fixtureRun || args.Contains("--capture-ship-picker") || captureStartingShips) ShowShipPicker();
             if (hullSpriteCheck) RunHullSpriteCheck();
             else if (smokeRequested)
@@ -309,9 +331,11 @@ public partial class GameClient : Node2D
         if (!_initialized) return;
         try
         {
-            if (_inspectionVisible || _stationVisible || _shipPickerVisible)
+            if (_inspectionVisible || _stationVisible || _shipPickerVisible || _messagingHelp.Visible || _keyHelpVisible)
             {
                 _view.InputState = default;
+                _sounds?.StopEngine();
+                _view.Shots?.WhileStill();
                 // An open station screen is activity: the dock clock stays at zero while the pilot shops (Steve, Nov 17 2026).
                 if (_stationVisible) _world.RegisterPlayerActivity();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while docked, inspecting or choosing a ship
@@ -333,6 +357,8 @@ public partial class GameClient : Node2D
             {
                 var input = FlightInput.Capture();
                 _world.Tick(input);
+                _sounds?.AfterTick(_world, input);
+                _view.Shots?.AfterTick(_world, input);
                 RefreshStructures();
                 _view.InputState = input;
                 AnnounceMeteorShowers();
@@ -347,6 +373,8 @@ public partial class GameClient : Node2D
             else
             {
                 _view.InputState = default;
+                _sounds?.StopEngine();
+                _view.Shots?.WhileStill();
                 _world.ElapseWithoutTicking(1); // the target respawn timer keeps running while paused
                 ObserveDockTime();
             }
@@ -403,12 +431,30 @@ public partial class GameClient : Node2D
     public override void _Input(InputEvent input)
     {
         if (!_initialized || input is not InputEventKey key || !key.Pressed || key.Echo) return;
+        if (_messagingHelp.Visible)
+        {
+            if (key.PhysicalKeycode == Key.Escape || input.IsActionPressed("flight_pause"))
+            {
+                _messagingHelp.Visible = false;
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
         if (_shipPickerVisible) return; // the picker's buttons take the keyboard; a ship must be chosen to fly
         if (_stationVisible)
         {
             if (key.PhysicalKeycode == Key.Escape || input.IsActionPressed("flight_pause") || input.IsActionPressed("station_dock"))
             {
                 SetStationVisible(false);
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+        if (_keyHelpVisible)
+        {
+            if (key.PhysicalKeycode == Key.Escape || input.IsActionPressed("flight_pause"))
+            {
+                SetKeyHelpVisible(false);
                 GetViewport().SetInputAsHandled();
             }
             return;
@@ -607,6 +653,18 @@ public partial class GameClient : Node2D
         _inspector.Visible = visible;
         _hud.Visible = !visible;
         if (visible) _inspectionStartTick = _world.TickNumber;
+    }
+
+    /// <summary>Opens the Keystroke Listing help from a caller-supplied keys.txt, or the not-supplied state.</summary>
+    private void SetKeyHelpVisible(bool visible)
+    {
+        _keyHelpVisible = visible;
+        if (!visible)
+        {
+            _keyHelp.Close();
+            return;
+        }
+        _keyHelp.Show(OS.GetEnvironment(KeyListingHelpView.PathEnvironmentVariable));
     }
 
     private void TogglePause()
@@ -835,6 +893,9 @@ public partial class GameClient : Node2D
     /// <summary>The missile launcher the profile has fitted to this hull, or null.</summary>
     private WeaponDefinition? FittedMissile() => _session?.FittedWeapon(WeaponFitting.MissileSlot) is { } launcher ? _weapons[launcher.Id] : null;
 
+    /// <summary>The defensive weapon the profile has fitted to this hull, or null.</summary>
+    private WeaponDefinition? FittedDefense() => _session?.FittedWeapon(WeaponFitting.DefenseSlot) is { } defense ? _weapons[defense.Id] : null;
+
     /// <summary>Tells the player when cargo collected in a sector could not be saved before that sector instance ended.</summary>
     private void WarnLostPickups(IReadOnlyList<CargoPickup> lost, string why)
     {
@@ -957,6 +1018,7 @@ public partial class GameClient : Node2D
         };
         world.ApplyPlayerBomb(FittedBomb());
         world.ApplyPlayerMissile(FittedMissile());
+        world.ApplyPlayerDefense(FittedDefense());
         if (sector is not null && !world.RestoreSector(sector))
             Notice("The saved sector belongs to another sector and was not used.", warning: true);
         // Real time keeps running toward a pending target respawn while nobody is in the sector (owner rule, Nov 1 2026).
@@ -991,6 +1053,7 @@ public partial class GameClient : Node2D
         _world.ApplyPlayerWeapon(_playCatalog.Weapon);
         _world.ApplyPlayerBomb(FittedBomb());
         _world.ApplyPlayerMissile(FittedMissile());
+        _world.ApplyPlayerDefense(FittedDefense());
     }
 
     /// <summary>The saved sector, or null (with a notice when it was unreadable) when the sector must start afresh.</summary>
@@ -1701,7 +1764,7 @@ public partial class GameClient : Node2D
             $"{_profileStatus}\nSave folder: {_profileRoot}");
         if (rebuildStation && _stationVisible && profile is not null)
             _stationScreen.Refresh(profile, _world.Cargo.TotalWeight, _world.Cargo.Capacity, _world.Player.Hull, _playCatalog.Ship.Defense.MaximumHull,
-                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey, [_playCatalog.Weapon.Id, _world.Player.Bomb?.Id ?? "", _world.Player.Missile?.Id ?? ""], id => _weapons[id]);
+                UpgradeEffects.Active(_stationDefinition, profile.Upgrades).Select(u => u.Id).ToHashSet(), BlockedUpgradeText, _shipCatalogs.ContainsKey, [_playCatalog.Weapon.Id, _world.Player.Bomb?.Id ?? "", _world.Player.Missile?.Id ?? "", _world.Player.Defense?.Id ?? ""], id => _weapons[id]);
     }
 
     /// <summary>The local services do file I/O without capturing a context, so blocking here cannot deadlock the main thread.</summary>
@@ -1766,6 +1829,16 @@ public partial class GameClient : Node2D
             GetTree().Quit(1);
             return;
         }
+        if (!new ClientSoundSmokeTest(this, _hud, _catalog).Run() || !ClientShotArtSmokeTest.Run(_catalog) || !ClientLevelArtSmokeTest.Run())
+        {
+            GetTree().Quit(1);
+            return;
+        }
+        if (!await new ClientEffectsSmokeTest(this, () => _world, ResetSector, NextPhysicsFrame).RunAsync())
+        {
+            GetTree().Quit(1);
+            return;
+        }
         var stationTest = new ClientStationSmokeTest(this, _hud, () => _world, ResetSector, NextPhysicsFrame);
         if (!await stationTest.RunAsync())
         {
@@ -1777,6 +1850,16 @@ public partial class GameClient : Node2D
         _world = _smokeTest.World;
         _view.SetWorld(_world);
     }
+
+    /// <summary>For the smoke test: gives the running game these sounds and pictures, and returns the ones it had.</summary>
+    internal (FlightSounds? Sounds, ShotEffects? Shots) SwapEffects(FlightSounds? sounds, ShotEffects? shots)
+    {
+        var before = (_sounds, _view.Shots);
+        _sounds?.StopEngine();
+        (_sounds, _view.Shots) = (sounds, shots);
+        return before;
+    }
+
     private async Task NextPhysicsFrame()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);

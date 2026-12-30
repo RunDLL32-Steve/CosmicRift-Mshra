@@ -372,10 +372,11 @@ public sealed class PlayerStructureTests
         Assert.True(BuildAt(world, MissileKit, 9000, 9000).Succeeded);
         session.BuiltSites = station.BuiltSites(world.BuiltStructures);
         var products = station.Structures.Single(s => s.Id == MissileKit).Products;
-        Assert.Equal(new[] { (Crystals, RefinedTellerium, 1, 1, 0L, 1.5), (TachyonRockets, RefinedTellerium, 1, 1, 0L, 1.5) },
-            products.Select(p => (p.OutputItemId, p.InputItemId, p.InputQuantity, p.OutputQuantity, p.Cost, p.Duration.TotalSeconds)));
+        Assert.Equal(new[] { ("2012", 2), ("2013", 1), ("2001", 1), ("2002", 1), (Crystals, 1), ("2017", 1), ("2018", 5), ("2009", 1), (TachyonRockets, 1) },
+            products.Select(p => (p.OutputItemId, p.OutputQuantity)));
+        Assert.All(products, p => Assert.Equal((RefinedTellerium, 1, 0L, 1.5), (p.InputItemId, p.InputQuantity, p.Cost, p.Duration.TotalSeconds)));
         await GrantAsync(session, RefinedTellerium, 20);
-        var rockets = products[1].Id;
+        var rockets = products.Single(p => p.OutputItemId == TachyonRockets).Id;
         for (var made = 1; made <= 12; made++)
         {
             Assert.Equal(RejectionReason.None, session.OrderProduct(rockets, 9000, 9000));

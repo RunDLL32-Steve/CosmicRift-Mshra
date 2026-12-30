@@ -309,8 +309,12 @@ public sealed class StationProfileSessionTests
 
         Assert.Equal(RejectionReason.UpgradeSlotHeld, (await session.BuyUpgradeAsync(turbo.Id, station.X, station.Y)).Reason);
         Assert.Equal(super.Id, session.SlotHolder(turbo.Id)!.Id);
-        var noEffect = station.Upgrades.First(u => u.Effect == UpgradeEffect.None && u.Price <= before.Wallet);
-        Assert.Equal(RejectionReason.UpgradeHasNoEffect, (await session.BuyUpgradeAsync(noEffect.Id, station.X, station.Y)).Reason);
+        // RT-F054: the shipped station now has no no-effect upgrade — Beacon, Controlled and Gate are key actions, so
+        // they are purchasable (UpgradeRefusal None) rather than UpgradeHasNoEffect. A synthetic no-effect upgrade is
+        // covered in HyperBeaconControlledGateTests.
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal(WarpAbility.BeaconId));
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal(WarpAbility.ControlledId));
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal(WarpAbility.GateId));
         Assert.Same(before, session.Profile);
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal(hyper.Id)); // a higher-priced item in the slot would become active
     }

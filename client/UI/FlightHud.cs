@@ -13,6 +13,8 @@ public partial class FlightHud : CanvasLayer
     public event Action? ResetRequested;
     public event Action? QuitRequested;
     public event Action? OriginalContentRequested;
+    /// <summary>Asks to open the Keystroke Listing help (RT-F368), which loads only a caller-supplied keys.txt.</summary>
+    public event Action? KeyListingRequested;
     public event Action? ReloadProfileRequested;
     /// <summary>The pause menu asks to change team (RT-F053): a team number, or -1 for the militia balance rule. The server decides.</summary>
     public event Action<int>? JoinTeamRequested;
@@ -30,6 +32,9 @@ public partial class FlightHud : CanvasLayer
     private Label _objective = null!;
     private Label _controls = null!;
     private Label _status = null!;
+    private Label _systemsOff = null!;
+    private Label _soundLabel = null!;
+    private HSlider _volume = null!;
     private Label _bindingHint = null!;
     private ProgressBar _hull = null!;
     private ProgressBar _shield = null!;
@@ -95,6 +100,9 @@ public partial class FlightHud : CanvasLayer
         var original = Button("ORIGINAL CONTENT  /  F2");
         original.Pressed += () => OriginalContentRequested?.Invoke();
         mission.AddChild(original);
+        var keyListing = Button("KEYSTROKE LISTING");
+        keyListing.Pressed += () => KeyListingRequested?.Invoke();
+        mission.AddChild(keyListing);
 
         var bottom = Panel();
         bottom.Name = "ControlHintPanel";
@@ -121,6 +129,16 @@ public partial class FlightHud : CanvasLayer
         _status.HorizontalAlignment = HorizontalAlignment.Center;
         _status.VerticalAlignment = VerticalAlignment.Center;
         root.AddChild(_status);
+        _systemsOff = Label("", 13, new Color("f4b66b"));
+        _systemsOff.Name = "HudSystemsOff";
+        _systemsOff.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+        _systemsOff.OffsetLeft = -390;
+        _systemsOff.OffsetRight = 390;
+        _systemsOff.OffsetTop = -150;
+        _systemsOff.OffsetBottom = -125;
+        _systemsOff.HorizontalAlignment = HorizontalAlignment.Center;
+        _systemsOff.VerticalAlignment = VerticalAlignment.Center;
+        root.AddChild(_systemsOff);
         BuildMenu(root);
         RefreshBindings();
     }
@@ -131,6 +149,17 @@ public partial class FlightHud : CanvasLayer
     /// <summary>The rounds left for a gun that needs ammunition; empty for one that only needs energy.</summary>
     private static string AmmoText(WorldSimulation world, WeaponDefinition weapon) => weapon.Ammo is not { } ammo ? ""
         : world.Cargo.Quantity(ammo.ItemId) is var left && left >= ammo.PerShot ? $" x{left}" : " (NO AMMO)";
+
+    /// <summary>The systems a disabling hit has switched off and the whole seconds left, for example "THRUST OFF 2 s"; empty when all work.</summary>
+    private static string SystemsOffText(WorldSimulation world)
+    {
+        var player = world.Player;
+        if (player.IsDestroyed || world.PlayerIsSpectator) return "";
+        return string.Join("  /  ", new[] { ("THRUST", player.ThrustOffUntil), ("TURNING", player.TurnOffUntil), ("WEAPONS", player.FireOffUntil), ("ENERGY RECHARGE", player.RechargeOffUntil) }
+            .Select(s => (Name: s.Item1, Ticks: s.Item2 - 1 - world.TickNumber)) // the system works again on the tick named, so the one before is the last
+            .Where(s => s.Ticks > 0)
+            .Select(s => $"{s.Name} OFF {Math.Ceiling(s.Ticks / (double)WorldSimulation.TickRate):0} s"));
+    }
 
     public void Update(WorldSimulation world, GameCatalog catalog)
     {
@@ -146,6 +175,7 @@ public partial class FlightHud : CanvasLayer
         _speed.Text = $"{player.Velocity.Length():000.0}  u/s";
         _telemetry.Text = $"H {player.Hull:0}   {(energyShield ? "Shield = E" : $"S {player.Shield:0}")}   E {player.Energy:0}{(player.IsHyperEngaged ? "   BOOST" : "")}{(world.PlayerInSafeZone ? "   SAFE ZONE" : "")}{(world.DockTimeLeftTicks is { } dockLeft ? $"   STILL {Math.Ceiling(dockLeft / (double)WorldSimulation.TickRate):0} s LEFT" : "")}\n60 Hz  |  Tick {world.TickNumber:N0}  |  FPS {Engine.GetFramesPerSecond()}\nPosition  {player.Position.X:0}, {player.Position.Y:0}\n{catalog.Weapon.Name}{AmmoText(world, catalog.Weapon)}{(player.Bomb is { } bomb ? $" + {bomb.Name}" : "")}  /  {world.Projectiles.Count} shots"
             + (player.Missile is { } missile ? $"\n{missile.Name}{AmmoText(world, missile)}  ({FlightInput.Display("flight_missile")})" : "")
+            + (player.Defense is { } defense ? $"\n{defense.Name}  ({FlightInput.Display(FlightInput.DefenseAction)})" : "")
             + (world.PlayerMine is { } mine
                 ? $"\n{mine.Name} x{world.Cargo.Quantity(mine.ItemId)}  /  {world.LiveMines(mine)} of {mine.MaxLivePerPlayer} laid  ({FlightInput.Display(FlightInput.MineAction)})"
                 : "")
@@ -163,6 +193,7 @@ public partial class FlightHud : CanvasLayer
             : world.PlayerInSafeZone ? "SAFE ZONE  /  weapons offline, energy draining"
             : liveTargets == 0 && respawnSeconds is { } wait ? $"ALL TARGETS DESTROYED  /  new targets in {wait} s" : "";
         _status.Modulate = player.IsDestroyed ? new Color("f4b66b") : TextColor;
+        _systemsOff.Text = SystemsOffText(world);
     }
 
     public string CreditsText => _credits.Text;
@@ -171,6 +202,7 @@ public partial class FlightHud : CanvasLayer
     public string KitText { get; set; } = "";
     public string TelemetryText => _telemetry.Text;
     public string NoticeText => _notice.Text;
+    public string SystemsOffWarning => _systemsOff.Text;
 
     /// <summary>Short flight notice under the cargo line (kill rewards, unsaved-cargo warnings); empty hides it.</summary>
     public void SetNotice(string text, bool warning = false)
@@ -203,6 +235,7 @@ public partial class FlightHud : CanvasLayer
         _menu.Visible = visible;
         _captureAction = null;
         _bindingHint.Text = "Click a binding, then press a new key. Changes save automatically.";
+        ShowVolume();
         RefreshBindings();
     }
 
@@ -241,24 +274,24 @@ public partial class FlightHud : CanvasLayer
         _bindingHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _bindingHint.CustomMinimumSize = new Vector2(0, 32);
         column.AddChild(_bindingHint);
-        // Two bindings per line: one line each no longer fits a 720-pixel screen.
-        var bindings = new GridContainer { Columns = 2 };
-        bindings.AddThemeConstantOverride("h_separation", 28);
-        bindings.AddThemeConstantOverride("v_separation", 3);
-        column.AddChild(bindings);
+        // The keys scroll, so the buttons under them stay on a 720-pixel screen however many actions there are.
+        var scroll = new ScrollContainer { Name = "Bindings", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        column.AddChild(scroll);
+        var bindings = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        bindings.AddThemeConstantOverride("separation", 6);
+        scroll.AddChild(bindings);
         foreach (var binding in FlightInput.Bindings)
         {
-            var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var row = new HBoxContainer();
             bindings.AddChild(row);
             var label = Label(binding.Label, 16, TextColor);
             label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             row.AddChild(label);
             var button = Button(FlightInput.Display(binding.Action));
             button.SetMeta("binding_action", binding.Action);
-            button.CustomMinimumSize = new Vector2(185, 25);
-            // Slimmer binding rows keep the whole menu on a 720-pixel screen.
+            button.CustomMinimumSize = new Vector2(185, 28);
             foreach (var style in new[] { "normal", "hover", "pressed" })
-                if (button.GetThemeStylebox(style) is StyleBoxFlat flat) flat.ContentMarginTop = flat.ContentMarginBottom = 3;
+                if (button.GetThemeStylebox(style) is StyleBoxFlat flat) flat.ContentMarginTop = flat.ContentMarginBottom = 5;
             button.Pressed += () =>
             {
                 _captureAction = binding.Action;
@@ -278,6 +311,23 @@ public partial class FlightHud : CanvasLayer
             RefreshBindings();
         };
         column.AddChild(defaults);
+        var sound = new HBoxContainer();
+        column.AddChild(sound);
+        _soundLabel = Label("", 14, TextColor);
+        _soundLabel.CustomMinimumSize = new Vector2(150, 0);
+        sound.AddChild(_soundLabel);
+        _volume = new HSlider
+        {
+            Name = "SoundVolume", MinValue = 0, MaxValue = 100, Step = 5, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(0, 20)
+        };
+        _volume.ValueChanged += value =>
+        {
+            SoundVolume.Set((int)value);
+            ShowVolume();
+        };
+        sound.AddChild(_volume);
+        ShowVolume();
         var actions = new HBoxContainer();
         column.AddChild(actions);
         var resume = Button("RESUME FLIGHT");
@@ -309,9 +359,15 @@ public partial class FlightHud : CanvasLayer
         reload.Pressed += () => ReloadProfileRequested?.Invoke();
         column.AddChild(reload);
         var quit = Button("QUIT");
-        quit.Name = "QuitFromControls";
+        quit.Name = "Quit";
         quit.Pressed += () => QuitRequested?.Invoke();
         column.AddChild(quit);
+    }
+
+    private void ShowVolume()
+    {
+        _volume.SetValueNoSignal(SoundVolume.Percent);
+        _soundLabel.Text = SoundVolume.Percent == 0 ? "Sound off" : $"Sound {SoundVolume.Percent}%";
     }
 
     private void RefreshBindings()

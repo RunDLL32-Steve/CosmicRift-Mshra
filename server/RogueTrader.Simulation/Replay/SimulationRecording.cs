@@ -13,10 +13,11 @@ public readonly record struct StateCheckpoint(long Tick, ulong Hash);
 public sealed class SimulationRecording
 {
     /// <summary>
-    /// Version 7 adds the full-precision strafe axis after the turn axis (14 bytes per input instead of 10); version 6 added firing a missile as bit 4 of the input flag byte; version 5 added firing a bomb as bit 3, version 4 laying a space mine as bit 2 and version 3 the
-    /// Shift boost as bit 1. Version 2 (mine flag 0 or 1), and versions 3 to 6 still read, with no strafe.
+    /// Version 8 adds the full-precision strafe axis after the turn axis, so an input takes 14 bytes instead of 10. Version 7 added firing the defensive weapon as bit 5 of the input flag byte; version 6 added firing a missile as bit 4, version 5 firing a bomb as bit 3, version 4 laying a space mine as bit 2 and version 3 the
+    /// Shift boost as bit 1. Version 2 (mine flag 0 or 1) to version 7 recordings still read, with no strafe.
     /// </summary>
-    public const int FormatVersion = 7;
+    public const int FormatVersion = 8;
+    private const int DefenseFormatVersion = 7;
     private const int MissileFormatVersion = 6;
     private const int BombFormatVersion = 5;
     private const int MineFormatVersion = 4;
@@ -64,8 +65,8 @@ public sealed class SimulationRecording
                 writer.Write(input.Turn);
                 writer.Write(input.Strafe);
                 writer.Write(input.Fire ? (byte)1 : (byte)0);
-                // Flag byte: bit 0 mining, bit 1 Shift boost (version 3), bit 2 lay a space mine (version 4), bit 3 bomb (version 5), bit 4 missile (version 6).
-                writer.Write((byte)((input.Mine ? 1 : 0) | (input.Hyper ? 2 : 0) | (input.LayMine ? 4 : 0) | (input.Bomb ? 8 : 0) | (input.Missile ? 16 : 0)));
+                // Flag byte: bit 0 mining, bit 1 Shift boost (version 3), bit 2 lay a space mine (version 4), bit 3 bomb (version 5), bit 4 missile (version 6), bit 5 defensive weapon (version 7).
+                writer.Write((byte)((input.Mine ? 1 : 0) | (input.Hyper ? 2 : 0) | (input.LayMine ? 4 : 0) | (input.Bomb ? 8 : 0) | (input.Missile ? 16 : 0) | (input.Defense ? 32 : 0)));
             }
             writer.Write(Checkpoints.Count);
             foreach (var checkpoint in Checkpoints)
@@ -78,7 +79,7 @@ public sealed class SimulationRecording
         return stream.ToArray();
     }
 
-    /// <exception cref="InvalidDataException">The bytes are truncated, oversized or not a version-2 to version-7 recording.</exception>
+    /// <exception cref="InvalidDataException">The bytes are truncated, oversized or not a version-2 to version-8 recording.</exception>
     public static SimulationRecording FromBytes(ReadOnlySpan<byte> bytes)
     {
         using var stream = new MemoryStream(bytes.ToArray(), writable: false);
@@ -88,9 +89,9 @@ public sealed class SimulationRecording
             if (!reader.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic))
                 throw new InvalidDataException("Not a simulation recording.");
             var version = reader.ReadUInt16();
-            if (version is not (FormatVersion or MissileFormatVersion or BombFormatVersion or MineFormatVersion or BoostFormatVersion or PreviousFormatVersion))
+            if (version is not (FormatVersion or DefenseFormatVersion or MissileFormatVersion or BombFormatVersion or MineFormatVersion or BoostFormatVersion or PreviousFormatVersion))
                 throw new InvalidDataException("Unsupported recording version.");
-            var knownFlags = version switch { FormatVersion or MissileFormatVersion => 31, BombFormatVersion => 15, MineFormatVersion => 7, BoostFormatVersion => 3, _ => 1 };
+            var knownFlags = version switch { FormatVersion or DefenseFormatVersion => 63, MissileFormatVersion => 31, BombFormatVersion => 15, MineFormatVersion => 7, BoostFormatVersion => 3, _ => 1 };
             if (reader.ReadUInt16() != WorldSimulation.TickRate)
                 throw new InvalidDataException("Recording tick rate differs from the simulation tick rate.");
             var interval = reader.ReadInt32();
@@ -109,7 +110,7 @@ public sealed class SimulationRecording
                     throw new InvalidDataException("Invalid fire flag.");
                 var mine = reader.ReadByte();
                 if ((mine & ~knownFlags) != 0) throw new InvalidDataException("Invalid mine flag.");
-                inputs[index] = new ShipInput(thrust, turn, fire == 1, (mine & 1) != 0, (mine & 2) != 0, (mine & 4) != 0, (mine & 8) != 0, (mine & 16) != 0, strafe);
+                inputs[index] = new ShipInput(thrust, turn, fire == 1, (mine & 1) != 0, (mine & 2) != 0, (mine & 4) != 0, (mine & 8) != 0, (mine & 16) != 0, (mine & 32) != 0, strafe);
             }
             var checkpointCount = reader.ReadInt32();
             RequireRemaining(stream, checkpointCount, CheckpointBytes);

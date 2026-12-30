@@ -31,4 +31,4 @@ C6 `PlayerInput` and codec v1 carry thrust/turn/fire only; C7 `ShipPredictor` st
 
 This local slice changes only F7/K3 implementation status. RT-F026/027/028 and G10 native parity remain unchecked until their broader acceptance passes. Independent review and merge remain pending.
 
-Update, December 24, 2026: clause 3 now holds in docks and trade zones as well, since main has terrain flight (F12): the terrain's own strafe force, then friction, then the cap. The replay version is 7, because main used 4 to 6 for mines, bombs and missiles.
+Update, December 24, 2026: clause 3 now holds in docks and trade zones as well, since main has terrain flight (F12): the terrain's own strafe force, then friction, then the cap. The replay version is 8, because main used 4 to 7 for mines, bombs, missiles and defensive weapons.

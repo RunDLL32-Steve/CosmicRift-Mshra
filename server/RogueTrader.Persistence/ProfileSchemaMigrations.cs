@@ -67,7 +67,13 @@ public static class ProfileSchemaMigrations
     /// </summary>
     public static IProfileMigration V8ToV9 { get; } = new Step(8, static p => (JsonObject)p.DeepClone());
 
-    public static IReadOnlyList<IProfileMigration> BuiltIn { get; } = [V1ToV2, V2ToV3, V3ToV4, V4ToV5, V5ToV6, V6ToV7, V7ToV8, V8ToV9];
+    /// <summary>
+    /// Schema 10 adds <c>points</c> and <c>experience</c> (RT-F051 pilot-kill rewards). Older payloads lack them, which reads as
+    /// 0 accumulated, so the step only advances the version; an older build then refuses a schema 10 file as newer.
+    /// </summary>
+    public static IProfileMigration V9ToV10 { get; } = new Step(9, static p => (JsonObject)p.DeepClone());
+
+    public static IReadOnlyList<IProfileMigration> BuiltIn { get; } = [V1ToV2, V2ToV3, V3ToV4, V4ToV5, V5ToV6, V6ToV7, V7ToV8, V8ToV9, V9ToV10];
 
     private sealed class Step(int from, Func<JsonObject, JsonObject> migrate) : IProfileMigration
     {

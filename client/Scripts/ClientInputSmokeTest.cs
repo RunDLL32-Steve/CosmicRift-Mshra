@@ -76,7 +76,7 @@ public sealed class ClientInputSmokeTest(
             RequireInput(readPaused() && hud.ControlsVisible, "Escape must pause and show the controls menu.");
             var viewport = hud.GetViewport().GetVisibleRect();
             foreach (var button in hud.FindChildren("*", "Button", true, false).Cast<Button>()
-                .Where(button => button.HasMeta("binding_action") || button.Name == "QuitFromControls"
+                .Where(button => button.Name == "Quit" // the binding buttons scroll
                     || button.Name == "RestoreDefaultBindings" || button.Name == "ReloadProfile"))
             {
                 var rect = button.GetGlobalRect();
@@ -93,6 +93,10 @@ public sealed class ClientInputSmokeTest(
             await nextPhysicsFrame();
             await nextPhysicsFrame();
             RequireInput(readWorld().TickNumber == pausedTick, "The world must stop advancing while paused.");
+
+            var quitButton = hud.FindChildren("Quit", "Button", true, false).Cast<Button>().Single();
+            var menuEnd = quitButton.GlobalPosition.Y + quitButton.Size.Y;
+            RequireInput(menuEnd > 0 && menuEnd <= quitButton.GetViewportRect().Size.Y, $"The last button of the pause menu must stay on the screen, got its end at {menuEnd:0} of {quitButton.GetViewportRect().Size.Y:0}.");
 
             var bindingButton = hud.FindChildren("*", "Button", true, false).Cast<Button>()
                 .Single(button => button.HasMeta("binding_action") && button.GetMeta("binding_action").AsString() == "flight_forward");

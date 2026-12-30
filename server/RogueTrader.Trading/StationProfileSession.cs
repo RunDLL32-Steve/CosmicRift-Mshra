@@ -258,7 +258,7 @@ public sealed class StationProfileSession
         if (!weapon.Hulls.Contains(hull)) return RejectionReason.WeaponNotForHull;
         // The new weapon counts as loaded, since its ammunition is bought after it; the owned ones count only if they can fire.
         var carried = profile.Inventory.ToDictionary(StringComparer.Ordinal);
-        if (weapon.AmmoItemId is { } ammo) carried[ammo] = 1;
+        if (weapon.AmmoItemId is { } ammo) carried[ammo] = int.MaxValue;
         return !weapon.StartsOn.Contains(hull)
             && WeaponFitting.Fitted(Station, hull, profile.Upgrades.Append(weapon.Id), weapon.HeldCategory, carried)?.Id == weapon.Id
             ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
@@ -609,10 +609,11 @@ public sealed class StationProfileSession
     public PilotKillRewards? PilotRewards { get; init; }
 
     /// <summary>
-    /// Pays this pilot's share of a kill (killer or assist) once: the cash and the bounty gain in one idempotent transaction whose
-    /// id is fixed by the world instance, kill tick, victim and payee. Returns null when the payout is empty, and an <see cref="RejectionReason.IdentityMismatch"/> refusal (nothing changed) when the payout names another pilot than the open profile. The payout is
-    /// computed once when the kill is decided (<see cref="PilotKillRewards.Resolve"/>) and a retry passes the same payout, so the
-    /// request fingerprint matches. Points and experience have no stored stat yet (not stored; the kill text shows them).
+    /// Pays this pilot's share of a kill (killer or assist) once: the cash, bounty gain, points and experience in one idempotent
+    /// transaction whose id is fixed by the world instance, kill tick, victim and payee. Returns null when the payout is empty
+    /// (all four parts at or below zero), and an <see cref="RejectionReason.IdentityMismatch"/> refusal (nothing changed) when the
+    /// payout names another pilot than the open profile. The payout is computed once when the kill is decided
+    /// (<see cref="PilotKillRewards.Resolve"/>) and a retry passes the same payout, so the request fingerprint matches.
     /// </summary>
     public Task<TransactionResult?> GrantPilotKillPayoutAsync(string worldInstanceId, long tick, string victimId, PilotKillPayout payout, CancellationToken ct = default)
     {
@@ -623,12 +624,12 @@ public sealed class StationProfileSession
         if (string.IsNullOrEmpty(payout.PilotId) || !string.Equals(payout.PilotId, profileId, StringComparison.Ordinal))
             return Task.FromResult<TransactionResult?>(new TransactionResult(NewId(), TransactionStatus.Rejected, RejectionReason.IdentityMismatch, false, 0,
                 new Dictionary<string, int>(), null, Profile?.Wallet ?? 0, Profile?.Revision ?? -1));
-        if (payout.Cash <= 0 && payout.Bounty <= 0) return Task.FromResult<TransactionResult?>(null);
+        if (payout.Cash <= 0 && payout.Bounty <= 0 && payout.Points <= 0 && payout.Experience <= 0) return Task.FromResult<TransactionResult?>(null);
         return GrantAsync();
 
         async Task<TransactionResult?> GrantAsync() => await _processor.GrantRewardAsync(new TransactionContext(profileId, StationAccessVerified: false),
             new GrantRewardRequest(PilotKillTransactionId(worldInstanceId, tick, victimId, payout.PilotId), profileId, $"pilotkill:{victimId}",
-                Math.Max(0, payout.Cash), new Dictionary<string, int>(), Math.Max(0, payout.Bounty)), ct).ConfigureAwait(false);
+                Math.Max(0, payout.Cash), new Dictionary<string, int>(), Math.Max(0, payout.Bounty), payout.Points, payout.Experience), ct).ConfigureAwait(false);
     }
 
     /// <summary>
