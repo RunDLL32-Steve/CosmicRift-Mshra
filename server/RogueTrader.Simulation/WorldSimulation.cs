@@ -35,7 +35,7 @@ public sealed partial class WorldSimulation
     public int DestroyedTargets { get; private set; }
     /// <summary>Every target destruction in the order it happened; a target appears at most once per world instance.</summary>
     public IReadOnlyList<TargetKill> Kills => _kills;
-    public IReadOnlyList<CombatEvent> CombatEvents => _combatEvents;
+    public IReadOnlyList<CombatEvent> CombatEvents => _combatEvents.ToArray();
     /// <summary>How many times the target group has respawned in this world (0 for the first group).</summary>
     public int TargetWave { get; private set; }
     /// <summary>Tick at which the destroyed target group respawns; null while any target is alive or respawn is off.</summary>
@@ -147,6 +147,7 @@ public sealed partial class WorldSimulation
     public ShipState AddJoinedShip(string id, Vector2 position, float heading, int team = 0, IWarpRandom? warpRandom = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        if (_joinedMeta.ContainsKey(id)) throw new ArgumentException($"Joined ship id '{id}' is already in use.", nameof(id));
         var ship = new ShipState(id, Catalog.Ship, Catalog.Weapon, position, heading);
         _joinedShips.Add(ship);
         _joinedMeta[id] = (team, warpRandom ?? new SeededWarpRandom(0));

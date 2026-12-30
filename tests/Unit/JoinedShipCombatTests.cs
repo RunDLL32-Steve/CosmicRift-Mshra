@@ -436,4 +436,28 @@ public sealed partial class CombatTests
         Assert.Equal(DamageType.Kinetic, respawn.DamageType);
         Assert.Equal(shooter.Id, respawn.ShooterShipId);
     }
+
+    [Fact]
+    public void DuplicateJoinedShipIdIsRejectedAndFirstShipMetaPreserved()
+    {
+        var world = JoinedWorld();
+        var first = world.AddJoinedShip("dup", new Vector2(0, 0), 0, team: 3);
+        Assert.Throws<ArgumentException>(() => world.AddJoinedShip("dup", new Vector2(99, 99), 0, team: 9));
+        Assert.Single(world.JoinedShips);
+        Assert.Same(first, world.JoinedShips[0]);
+        Assert.Equal(new Vector2(0, 0), first.Position);
+    }
+
+    [Fact]
+    public void CombatEventsReturnsSnapshotNotLiveList()
+    {
+        var world = JoinedWorld();
+        Assert.IsNotType<List<CombatEvent>>(world.CombatEvents);
+        var snapshot = world.CombatEvents;
+        world.AddJoinedShip("shooter", new Vector2(0, 0), 0);
+        world.AddJoinedShip("target", new Vector2(60, 0), 0);
+        FireFirstThenTickUntil(world, () => world.CombatEvents.Count > 0);
+        Assert.Empty(snapshot);
+        Assert.Single(world.CombatEvents);
+    }
 }
