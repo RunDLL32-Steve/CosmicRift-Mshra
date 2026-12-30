@@ -14,6 +14,10 @@ public sealed record CargoItemDefinition(string Id, long UnitWeight)
     /// such as space mines; false for cargo, which is lost with the ship.
     /// </summary>
     public bool KeptOnDestruction { get; init; }
+    /// <summary>ITM f[20] held category (RECONSTRUCTED from emulator ItmInfo.Item.cs:86); 0 = no category.</summary>
+    public int HeldCategory { get; init; }
+    /// <summary>CFG [HeldCategory] ExtendedLimit for <see cref="HeldCategory"/>: total units of the category; -1/null = no cap.</summary>
+    public int? ExtendedLimit { get; init; }
 }
 
 /// <summary>A pile of one item lying in space. Position is in world units.</summary>
@@ -35,6 +39,8 @@ public sealed class CargoCatalog
     private readonly Dictionary<string, long> _weights = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _limits = new(StringComparer.Ordinal);
     private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _categories = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, int> _categoryLimits = new();
 
     public long Capacity { get; }
     public IReadOnlyList<CargoItemDefinition> Items { get; }
@@ -59,6 +65,15 @@ public sealed class CargoCatalog
                 throw new ArgumentException($"Cargo item '{item.Id}' has a negative carry limit.", nameof(items));
             if (item.MaxQuantity is { } max) _limits[item.Id] = max;
             if (item.KeptOnDestruction) _kept.Add(item.Id);
+            if (item.HeldCategory < 0 || item.ExtendedLimit is < -1)
+                throw new ArgumentException($"Cargo item '{item.Id}' has an invalid held category or extended limit.", nameof(items));
+            if (item.HeldCategory != 0 && item.ExtendedLimit is >= 0)
+            {
+                _categories[item.Id] = item.HeldCategory;
+                if (_categoryLimits.TryGetValue(item.HeldCategory, out var existing) && existing != item.ExtendedLimit.Value)
+                    throw new ArgumentException($"Cargo items disagree on ExtendedLimit for held category {item.HeldCategory}.", nameof(items));
+                _categoryLimits[item.HeldCategory] = item.ExtendedLimit.Value;
+            }
         }
         Collectibles = Array.AsReadOnly((collectibles ?? []).ToArray());
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -95,6 +110,17 @@ public sealed class CargoCatalog
     private bool WithinLimits(IEnumerable<KeyValuePair<string, int>> inventory) =>
         inventory.All(p => !_limits.TryGetValue(p.Key, out var max) || p.Value <= max);
 
+    public int? HeldCategory(string itemId) => _categories.TryGetValue(itemId, out var c) ? c : null;
+    public int? ExtendedLimit(int category) => _categoryLimits.TryGetValue(category, out var l) ? l : null;
+    private long CategoryTotal(IEnumerable<KeyValuePair<string, int>> inventory, int category) =>
+        inventory.Where(p => _categories.TryGetValue(p.Key, out var c) && c == category).Sum(p => (long)p.Value);
+    private bool WithinCategoryLimits(IEnumerable<KeyValuePair<string, int>> inventory)
+    {
+        var totals = new Dictionary<int, long>();
+        foreach (var (id, q) in inventory) if (_categories.TryGetValue(id, out var c)) totals[c] = totals.GetValueOrDefault(c) + q;
+        return totals.All(kv => !_categoryLimits.TryGetValue(kv.Key, out var cap) || kv.Value <= cap);
+    }
+
     public long UnitWeight(string itemId) => _weights.TryGetValue(itemId, out var weight)
         ? weight
         : throw new ArgumentException($"Unknown cargo item '{itemId}'.", nameof(itemId));
@@ -119,7 +145,7 @@ public sealed class CargoCatalog
         ArgumentNullException.ThrowIfNull(inventory);
         try
         {
-            return WeightOf(inventory) <= Capacity && WithinLimits(inventory);
+            return WeightOf(inventory) <= Capacity && WithinLimits(inventory) && WithinCategoryLimits(inventory);
         }
         catch (ArgumentException)
         {
@@ -153,6 +179,10 @@ public sealed class CargoCatalog
         // A carry limit works like the weight cap: a hold already over it (data changed since the save) may only shrink there.
         foreach (var (id, quantity) in proposed)
             if (_limits.TryGetValue(id, out var max) && quantity > max && quantity > current.Where(p => p.Key == id).Sum(p => p.Value))
+                return false;
+        var currentList = current as IReadOnlyCollection<KeyValuePair<string, int>> ?? current.ToArray();
+        foreach (var (category, cap) in _categoryLimits)
+            if (CategoryTotal(proposed, category) > cap && CategoryTotal(currentList, category) < CategoryTotal(proposed, category))
                 return false;
         if (after <= Capacity) return true;
         try
@@ -234,6 +264,11 @@ public sealed class CargoHold
         var weight = _catalog.UnitWeight(itemId);
         var byRange = int.MaxValue - Quantity(itemId);
         if (_catalog.MaxQuantity(itemId) is { } max) byRange = Math.Min(byRange, Math.Max(0, max - Quantity(itemId)));
+        if (_catalog.HeldCategory(itemId) is { } cat && _catalog.ExtendedLimit(cat) is { } cap)
+        {
+            var held = _items.Where(p => _catalog.HeldCategory(p.Key) == cat).Sum(p => (long)p.Value);
+            byRange = Math.Min(byRange, Math.Max(0, cap - (int)Math.Min(held, int.MaxValue)));
+        }
         if (weight == 0)
             return byRange;
         return (int)Math.Min(byRange, FreeWeight / weight);

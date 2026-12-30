@@ -78,14 +78,18 @@ public static class OriginalStationBuilder
         var lio = RawRecordReader.Parse(AssetIntegrity.ReadVerified(assetsRoot, OriginalSafeZones.LioRogue), OriginalSafeZones.LioRogue.RelativePath);
         var hulls = OriginalHullCatalog.Load(assetsRoot);
         var home = teams.FirstOrDefault(t => t.Index == OriginalMapBuilder.PilotTeam)?.Name;
-        var produceRadius = OriginalCfg.LoadRogue(assetsRoot).Section("Vehicle").Int(ComputerProduceRadiusKey);
+        var cfg = OriginalCfg.LoadRogue(assetsRoot);
+        var produceRadius = cfg.Section("Vehicle").Int(ComputerProduceRadiusKey);
+        var heldLimits = OriginalHeldCategoryLimit.All(cfg).Where(l => l.CategoryId is 15 or 16 or 17 or 20 && !l.ExtendedIsUnlimited)
+            .ToDictionary(l => l.CategoryId, l => l.ExtendedLimit);
         var (refinery, moreRefineries) = Refineries(veh, lio, items, map, produceRadius);
         var recipes = OriginalTradingPost.FromRecords(veh, items);
         var repairDock = OriginalRepairDock.FromRecords(veh, items);
         return Build(items, recipes, home ?? StationName(veh), refinery, repairDock,
             OriginalShipBuilder.StationShips(hulls, items), [.. moreRefineries, .. Outposts(veh, lio, map, teams, produceRadius)],
             OriginalWeaponBuilder.StationWeapons(hulls, items), OriginalMineBuilder.StoreMines(hulls, items),
-            OriginalStructureBuilder.Build(assetsRoot, items, Trades(recipes), refinery.Recipes, Repairs(repairDock), produceRadius));
+            OriginalStructureBuilder.Build(assetsRoot, items, Trades(recipes), refinery.Recipes, Repairs(repairDock), produceRadius),
+            heldCategoryLimits: heldLimits);
     }
 
     /// <summary>
@@ -171,17 +175,25 @@ public static class OriginalStationBuilder
     public static StationDefinition Build(OriginalItemCatalog items, IReadOnlyList<OriginalTradeRecipe> recipes, string stationName,
         RefineryDefinition? refinery = null, IReadOnlyList<OriginalRepairService>? repairDock = null, IReadOnlyList<StationShip>? ships = null,
         IReadOnlyList<ServiceSite>? outposts = null, IReadOnlyList<StationWeapon>? weapons = null,
-        IReadOnlyList<StationMunition>? mines = null, IReadOnlyList<StationStructure>? structures = null)
+        IReadOnlyList<StationMunition>? mines = null, IReadOnlyList<StationStructure>? structures = null,
+        IReadOnlyDictionary<int, int>? heldCategoryLimits = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(recipes);
-        var goods = items.Resources.Select(i => new StationGood(Key(i.Id), i.Name, i.Mass.Value,
-            i.Buy.Value > 0 ? i.Buy.Value : null, i.Sell.Value > 0 ? i.Sell.Value : null)
+        var goods = items.Resources.Select(i =>
         {
-            Droppable = i.Droppable,
-            MaxAllowed = i.MaxAllowed.Value,
-            RawBuy = i.Buy.Value,
-            RawSell = i.Sell.Value,
+            var cat = i.Record.Int(20).Value;
+            var cap = heldCategoryLimits is not null && cat is 15 or 16 or 17 or 20 && heldCategoryLimits.TryGetValue(cat, out var v) ? v : (int?)null;
+            return new StationGood(Key(i.Id), i.Name, i.Mass.Value,
+                i.Buy.Value > 0 ? i.Buy.Value : null, i.Sell.Value > 0 ? i.Sell.Value : null)
+            {
+                Droppable = i.Droppable,
+                MaxAllowed = i.MaxAllowed.Value,
+                RawBuy = i.Buy.Value,
+                RawSell = i.Sell.Value,
+                HeldCategory = cap is null ? 0 : cat,
+                ExtendedLimit = cap,
+            };
         }).ToList();
         var repairs = Repairs(repairDock ?? [])
             // Steve (Nov 4 2026): the Full Repair costs 500 credits and fills the hull. NEW: the original dock does not sell it.

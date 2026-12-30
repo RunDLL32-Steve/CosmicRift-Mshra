@@ -339,7 +339,7 @@ public sealed class PlayerStructureTests
         Assert.True(BuildAt(world, DefenseKit, 9000, 9000).Succeeded);
         session.BuiltSites = station.BuiltSites(world.BuiltStructures);
         Assert.Equal(SiteServices.Build, session.DockedAt(9000, 9000)!.Service);
-        await GrantAsync(session, Alloy, 40);
+        await GrantAsync(session, Alloy, 35);
         var products = station.Structures.Single(s => s.Id == DefenseKit).Products;
         Assert.Equal(new[] { (GunSatKit, 25, 0L, 1.5), (BeamSatKit, 35, 0L, 1.5) },
             products.Select(p => (p.OutputItemId, p.InputQuantity, p.Cost, p.Duration.TotalSeconds)));
@@ -347,18 +347,18 @@ public sealed class PlayerStructureTests
         var wallet = session.Profile!.Wallet;
         Assert.Equal(RejectionReason.None, session.OrderProduct(products[0].Id, 9000, 9000));
         Assert.Null(await session.DeliverProducedAsync());
-        Assert.Equal(40, session.Profile.Inventory[Alloy]);
+        Assert.Equal(35, session.Profile.Inventory[Alloy]);
         Assert.Equal(RejectionReason.SiteBusy, session.OrderProduct(products[1].Id, 9000, 9000));
         time.Advance(TimeSpan.FromSeconds(1.5));
         Assert.Equal(TransactionStatus.Applied, (await session.DeliverProducedAsync())!.Value.Result.Status);
-        Assert.Equal((wallet, 15, 1), (session.Profile.Wallet, session.Profile.Inventory[Alloy], session.Profile.Inventory[GunSatKit]));
+        Assert.Equal((wallet, 10, 1), (session.Profile.Wallet, session.Profile.Inventory[Alloy], session.Profile.Inventory[GunSatKit]));
 
         await GrantAsync(session, Alloy, 25);
         Assert.Equal(RejectionReason.None, session.OrderProduct(products[1].Id, 9000, 9000));
         session.BuiltSites = [];
         time.Advance(TimeSpan.FromSeconds(1.5));
         Assert.Equal(RejectionReason.StationAccessDenied, (await session.DeliverProducedAsync())!.Value.Result.Reason);
-        Assert.Equal(40, session.Profile.Inventory[Alloy]);
+        Assert.Equal(35, session.Profile.Inventory[Alloy]);
     }
 
     [Fact]

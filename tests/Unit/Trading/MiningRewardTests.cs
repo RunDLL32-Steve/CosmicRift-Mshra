@@ -522,7 +522,9 @@ public sealed class MiningRewardTests
         var repo = new InMemoryProfileRepository();
         var old = new StationProfileSession(repo, LoadStation(), "starter_interceptor", 4_000_000);
         Assert.True((await old.OpenOrCreateAsync(Profile)).Succeeded);
-        Assert.Equal(TransactionStatus.Applied, (await old.GrantPickupAsync("old", new CargoPickup(0, "mineral:16:1", "2003", 60, 1))).Status);
+        // Seed an over-cap save directly: the category cap (50) now refuses a 60-unit grant, as before the weight cap did.
+        var seeded = (await repo.LoadAsync(Profile)).Profile! with { Revision = 1, Inventory = System.Collections.Immutable.ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal).Add("2003", 60) };
+        Assert.Equal(ProfileSaveStatus.Saved, (await repo.SaveAsync(seeded, 0)).Status);
 
         var clock = new ManualClock();
         var session = await OpenTimedAsync(clock, repo);
@@ -544,7 +546,8 @@ public sealed class MiningRewardTests
         var repo = new InMemoryProfileRepository();
         var old = new StationProfileSession(repo, LoadStation(), "starter_interceptor", 4_000_000);
         Assert.True((await old.OpenOrCreateAsync(Profile)).Succeeded);
-        Assert.Equal(TransactionStatus.Applied, (await old.GrantPickupAsync("old", new CargoPickup(0, "mineral:16:1", "2003", 60, 1))).Status);
+        var seeded = (await repo.LoadAsync(Profile)).Profile! with { Revision = 1, Inventory = System.Collections.Immutable.ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal).Add("2003", 60) };
+        Assert.Equal(ProfileSaveStatus.Saved, (await repo.SaveAsync(seeded, 0)).Status);
 
         var session = await OpenAsync(repo);
         var before = session.Profile!;

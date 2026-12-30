@@ -157,6 +157,10 @@ Original help/configuration/item/vehicle/hull source reading, canonical indexing
 
 The canonical original content and raw values are present and authoritative for the reproduction. Engine units, sentinel/evaluator behavior and full visual/content mapping still need validation. The completed NEW M1 prototype is a foundation for that work, not proof of historical parity. The possible InfantryOnline engine route is being evaluated in [ENGINE_EVALUATION.md](../architecture/ENGINE_EVALUATION.md).
 
+## RT-F033 resource carry caps (RECONSTRUCTED)
+
+RECONSTRUCTED from the pinned emulator (bb97579), not native acceptance: ITM f[20] is the held category; CFG [HeldCategory] `LimitN` caps distinct item types and `ExtendedLimitN` caps total quantity (-1 = no cap). Only ExtendedLimit for resource categories 15 (50), 16 (25), 17 (50) and 20 (35) is enforced, derived from CFG/ITM by `OriginalStationBuilder`. VEH hull overrides f[142]..f[201] are -1 on all 12 player hulls (asset test).
+
 [source-a]: https://en.wikipedia.org/wiki/Cosmic_Rift
 [source-b]: https://web.archive.org/web/20070401113432/http://cosmicrift.station.sony.com/gameinfo.jsp
 [source-c]: https://www.reddit.com/r/longlostgamers/comments/82tn8d/cosmic_rift_looking_for_anyone_who_may_have/

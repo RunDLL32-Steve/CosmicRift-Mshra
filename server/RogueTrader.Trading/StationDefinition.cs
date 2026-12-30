@@ -21,6 +21,10 @@ public sealed record StationGood(string Id, string Name, long UnitWeight, long? 
     public long RawBuy { get; init; }
     /// <summary>Raw ITM f[15] exactly as parsed, before the effective <see cref="Sell"/> null mapping; -1 is preserved, not interpreted (RT-F013–RT-F019).</summary>
     public long RawSell { get; init; }
+    /// <summary>ITM f[20] held category (RECONSTRUCTED); 0 = none. Set only for categories 15, 16, 17, 20.</summary>
+    public int HeldCategory { get; init; }
+    /// <summary>CFG ExtendedLimit for <see cref="HeldCategory"/>; null = no category cap.</summary>
+    public int? ExtendedLimit { get; init; }
 }
 
 /// <summary>
@@ -324,7 +328,7 @@ public sealed class StationDefinition
     /// (<c>ShipDefinition.Cargo</c>), the item weights to the station's goods.
     /// </summary>
     public CargoCatalog CreateCargoCatalog(long cargoCapacity) =>
-        new(cargoCapacity, Goods.Select(g => new CargoItemDefinition(g.Id, g.UnitWeight))
+        new(cargoCapacity, Goods.Select(g => new CargoItemDefinition(g.Id, g.UnitWeight) { HeldCategory = g.HeldCategory, ExtendedLimit = g.ExtendedLimit })
             .Concat(Munitions.Select(m => new CargoItemDefinition(m.Id, m.UnitWeight) { MaxQuantity = m.MaxCarried, KeptOnDestruction = true }))
             .Concat(Ammunition.Select(a => new CargoItemDefinition(a.Id, a.UnitWeight) { MaxQuantity = a.MaxCarried, KeptOnDestruction = true }))
             .Concat(Structures.Select(s => new CargoItemDefinition(s.Id, s.UnitWeight) { MaxQuantity = s.MaxCarried, KeptOnDestruction = true }))
