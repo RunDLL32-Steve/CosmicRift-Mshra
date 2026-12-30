@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../RogueTrader.Simulation/RogueTrader.Simulation.csproj" />
+    <ProjectReference Include="../RogueTrader.Trading/RogueTrader.Trading.csproj" />
     <ProjectReference Include="../../shared/RogueTrader.Protocol/RogueTrader.Protocol.csproj" />
   </ItemGroup>
 </Project>
