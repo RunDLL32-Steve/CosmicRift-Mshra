@@ -568,6 +568,7 @@ public sealed partial class WorldSimulation
     {
         if (IsNpcShip(target) && target.IsDestroyed) return; // a destroyed NPC takes no further damage or new killer
         var isJoined = _joinedMeta.ContainsKey(target.Id);
+        if (isJoined && !_joinedMeta.ContainsKey(ownerShipId)) return; // joined-ships-only combat: the single-player Player (and other non-joined owners) never damage joined ships
         if (isJoined && target.IsDestroyed) return;
         var wasDestroyed = target.IsDestroyed;
         // Armour stops part of the hull damage by type (RT-F041); the shield drain is untouched (every armour's energy-drain
