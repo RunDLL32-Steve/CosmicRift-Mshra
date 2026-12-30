@@ -13,6 +13,8 @@ public partial class FlightHud : CanvasLayer
     public event Action? ResetRequested;
     public event Action? QuitRequested;
     public event Action? OriginalContentRequested;
+    /// <summary>Asks to open the Keystroke Listing help (RT-F368), which loads only a caller-supplied keys.txt.</summary>
+    public event Action? KeyListingRequested;
     public event Action? ReloadProfileRequested;
     /// <summary>The pause menu asks to change team (RT-F053): a team number, or -1 for the militia balance rule. The server decides.</summary>
     public event Action<int>? JoinTeamRequested;
@@ -98,6 +100,9 @@ public partial class FlightHud : CanvasLayer
         var original = Button("ORIGINAL CONTENT  /  F2");
         original.Pressed += () => OriginalContentRequested?.Invoke();
         mission.AddChild(original);
+        var keyListing = Button("KEYSTROKE LISTING");
+        keyListing.Pressed += () => KeyListingRequested?.Invoke();
+        mission.AddChild(keyListing);
 
         var bottom = Panel();
         bottom.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
