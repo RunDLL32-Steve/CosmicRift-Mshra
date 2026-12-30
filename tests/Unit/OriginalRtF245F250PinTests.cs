@@ -126,6 +126,9 @@ public sealed class OriginalRtF245F250PinTests
         Assert.Equal("(1|4|3|11)&!%1", m.LogicRaw);
         Assert.NotNull(m.Logic);
         Assert.Equal([1, 4, 3, 11], m.SkillReferences.Select(s => s.SkillId));
+        Assert.All(m.SkillReferences, s => Assert.NotNull(s.Hull));
+        Assert.Equal(["Skithist", "Mastakith", "Kragath", "Tarthist"],
+            m.SkillReferences.Select(s => s.Hull!.Name));
         Assert.Equal([1], m.PercentReferences);
         Assert.DoesNotContain(m.Unresolved, u => u.Kind is "SkillLogic" or "SkillId");
     }
@@ -151,6 +154,9 @@ public sealed class OriginalRtF245F250PinTests
         Assert.Equal("(1|3|4|11)!%1", m.LogicRaw);
         Assert.NotNull(m.Logic);
         Assert.Equal([1, 3, 4, 11], m.SkillReferences.Select(s => s.SkillId));
+        Assert.All(m.SkillReferences, s => Assert.NotNull(s.Hull));
+        Assert.Equal(["Skithist", "Kragath", "Mastakith", "Tarthist"],
+            m.SkillReferences.Select(s => s.Hull!.Name));
         Assert.Equal([1], m.PercentReferences);
         Assert.DoesNotContain(m.Unresolved, u => u.Kind is "SkillLogic" or "SkillId");
     }
@@ -182,6 +188,7 @@ public sealed class OriginalRtF245F250PinTests
     public void MicroRepairDockRow179HasNoSkillOrPercentReferences()
     {
         var m = Of(49);
+        Assert.IsType<SkillLogicEmpty>(m.Logic);
         Assert.Equal("", m.LogicRaw);
         Assert.Empty(m.SkillReferences);
         Assert.Empty(m.PercentReferences);
@@ -206,6 +213,7 @@ public sealed class OriginalRtF245F250PinTests
     public void MoldSporeBeamRow180HasNoSkillOrPercentReferences()
     {
         var m = Of(1088);
+        Assert.IsType<SkillLogicEmpty>(m.Logic);
         Assert.Equal("", m.LogicRaw);
         Assert.Empty(m.SkillReferences);
         Assert.Empty(m.PercentReferences);
@@ -225,6 +233,7 @@ public sealed class OriginalRtF245F250PinTests
         Assert.Equal(8, F(m, 32));
         Assert.Equal("Hornet", m.ExchangeTargetHull!.Name);
         Assert.Equal(8, m.ExchangeTargetHull.SkillId);
+        Assert.Equal(2000, m.ExchangeTargetHull.VehicleId);
         Assert.Equal(m.Name, m.ExchangeTargetHull.Name);
         Assert.Empty(m.MultiItemEntries);
         Assert.Equal(63, m.NamedFields.Count + m.UnnamedFieldIndices.Count);
@@ -244,6 +253,7 @@ public sealed class OriginalRtF245F250PinTests
         Assert.Equal(2, F(m, 32));
         Assert.Equal("Asp", m.ExchangeTargetHull!.Name);
         Assert.Equal(2, m.ExchangeTargetHull.SkillId);
+        Assert.Equal(2002, m.ExchangeTargetHull.VehicleId);
         Assert.Equal(m.Name, m.ExchangeTargetHull.Name);
         Assert.Empty(m.MultiItemEntries);
         Assert.Equal(63, m.NamedFields.Count + m.UnnamedFieldIndices.Count);
@@ -278,12 +288,16 @@ public sealed class OriginalRtF245F250PinTests
         Assert.Equal((177, 3019, "Bio Orbitor", 5000, 3500), (second.RowNumber, second.Id, second.Name, second.Buy.Value, second.Sell.Value));
         Assert.Equal(first.MultiItemEntries.Select(e => e.RawFields.ToArray()), second.MultiItemEntries.Select(e => e.RawFields.ToArray()));
         Assert.Equal([1, 4, 3, 11], second.SkillReferences.Select(s => s.SkillId));
+        Assert.Equal(["Skithist", "Mastakith", "Kragath", "Tarthist"],
+            second.SkillReferences.Select(s => s.Hull!.Name));
         Assert.Equal([1], second.PercentReferences);
 
         var hornetFirst = Of(32);
         var hornetSecond = Of(32);
         Assert.Equal("Hornet", hornetFirst.ExchangeTargetHull!.Name);
         Assert.Equal("Hornet", hornetSecond.ExchangeTargetHull!.Name);
+        Assert.Equal(2000, hornetFirst.ExchangeTargetHull.VehicleId);
+        Assert.Equal(2000, hornetSecond.ExchangeTargetHull.VehicleId);
         Assert.Equal(8, hornetSecond.ExchangeTargetSkill!.Value.Value);
     }
 
@@ -293,7 +307,8 @@ public sealed class OriginalRtF245F250PinTests
         var prior = Of(32);
         var snapshot = (prior.RowNumber, prior.Id, prior.Name, prior.Category, prior.LogicRaw,
             prior.Mass.Value, prior.Buy.Value, prior.Sell.Value, prior.ExchangeLogicCopy,
-            prior.ExchangeTargetSkill!.Value.Value, prior.ExchangeTargetHull!.Name, prior.ExchangeTargetHull.SkillId);
+            prior.ExchangeTargetSkill!.Value.Value, prior.ExchangeTargetHull!.Name, prior.ExchangeTargetHull.SkillId,
+            prior.ExchangeTargetHull.VehicleId);
 
         Assert.Throws<KeyNotFoundException>(() => Of(0));
         Assert.Throws<KeyNotFoundException>(() => Of(-1));
@@ -301,7 +316,8 @@ public sealed class OriginalRtF245F250PinTests
 
         Assert.Equal(snapshot, (prior.RowNumber, prior.Id, prior.Name, prior.Category, prior.LogicRaw,
             prior.Mass.Value, prior.Buy.Value, prior.Sell.Value, prior.ExchangeLogicCopy,
-            prior.ExchangeTargetSkill!.Value.Value, prior.ExchangeTargetHull!.Name, prior.ExchangeTargetHull.SkillId));
+            prior.ExchangeTargetSkill!.Value.Value, prior.ExchangeTargetHull!.Name, prior.ExchangeTargetHull.SkillId,
+            prior.ExchangeTargetHull.VehicleId));
         Assert.Equal(63, prior.FieldCount);
         Assert.Equal("2|15|16", prior.Fields[31].Value);
     }
@@ -315,12 +331,14 @@ public sealed class OriginalRtF245F250PinTests
             _ = Of(50);
             _ = Of(3019);
             var asp = Of(50);
-            Assert.Equal((181, 32, "Hornet", "2|15|16", 8, "Hornet"),
+            Assert.Equal((181, 32, "Hornet", "2|15|16", 8, "Hornet", 2000),
                 (hornet.RowNumber, hornet.Id, hornet.Name, hornet.ExchangeLogicCopy,
-                    hornet.ExchangeTargetSkill!.Value.Value, hornet.ExchangeTargetHull!.Name));
-            Assert.Equal((182, 50, "Asp", "8|15|16", 2, "Asp"),
+                    hornet.ExchangeTargetSkill!.Value.Value, hornet.ExchangeTargetHull!.Name,
+                    hornet.ExchangeTargetHull.VehicleId));
+            Assert.Equal((182, 50, "Asp", "8|15|16", 2, "Asp", 2002),
                 (asp.RowNumber, asp.Id, asp.Name, asp.ExchangeLogicCopy,
-                    asp.ExchangeTargetSkill!.Value.Value, asp.ExchangeTargetHull!.Name));
+                    asp.ExchangeTargetSkill!.Value.Value, asp.ExchangeTargetHull!.Name,
+                    asp.ExchangeTargetHull.VehicleId));
         }
     }
 }
