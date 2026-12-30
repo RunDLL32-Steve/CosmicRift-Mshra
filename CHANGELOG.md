@@ -1,14 +1,5 @@
 # Changelog
 
-## Original ships can strafe — December 30, 2026
-
--   Q and E push the ship left and right without turning it (NEW keys, rebindable). An older saved controls file that already uses Q or E keeps them, and the new action stays unbound until you choose a key.
--   All twelve original ships strafe at 82.5 pixels per second squared, about half their forward thrust (`VEH/Rogue.veh` f[207], 22). In docks and trade zones the original value is lower (15, 56.2) and the zone's friction applies to it. The top speed limits side and forward speed together.
--   Side thrust works while boosting, but strafing alone neither starts the boost nor uses its energy. Engine upgrades do not raise it (NEW: no source ties them to it).
--   The replay format moves to version 8; versions 2 to 7 still load.
--   A hit that switches off a ship's thrust switches off its side thrust too.
--   Still open: the original keys and feel, and strafing in the network protocol, which online play will need.
-
 ## Computer pilot groundwork — December 29, 2026
 
 -   NEW: an automatic pilot can fly the player's ship for one tick through the same input as a person (`WorldSimulationExtensions.Tick`). Nothing in the game uses it yet, and no feature box is ticked.
@@ -37,6 +28,15 @@
 -   The pause menu has a volume slider. At 0 the sound is off. It is saved on this computer in `user://sound.cfg`.
 -   NEW: how sounds fade with distance and pan, the looping engine and the 48-sound ceiling. How the original mixed them is unknown.
 -   The sounds are copied from the original archives by `scripts/original-assets/stage_sounds.py`, which `run-client.ps1` and `export-windows.ps1` call. Without them the game is silent. `scripts/sync-reference-assets.ps1` already fetches the archives.
+
+## Original ships can strafe — December 30, 2026
+
+-   Q and E push the ship left and right without turning it (NEW keys, rebindable). An older saved controls file that already uses Q or E keeps them, and the new action stays unbound until you choose a key.
+-   All twelve original ships strafe at 82.5 pixels per second squared, about half their forward thrust (`VEH/Rogue.veh` f[207], 22). In docks and trade zones the original value is lower (15, 56.2) and the zone's friction applies to it. The top speed limits side and forward speed together.
+-   Side thrust works while boosting, but strafing alone neither starts the boost nor uses its energy. Engine upgrades do not raise it (NEW: no source ties them to it).
+-   The replay format moves to version 8; versions 2 to 7 still load.
+-   A hit that switches off a ship's thrust switches off its side thrust too.
+-   Still open: the original keys and feel, and strafing in the network protocol, which online play will need.
 
 ## Two defensive weapons with a slot of their own — December 25, 2026
 
