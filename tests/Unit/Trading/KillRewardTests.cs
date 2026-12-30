@@ -143,12 +143,27 @@ public sealed class KillRewardTests
     [Fact]
     public void KillTransactionId_IsStableAndBounded()
     {
-        Assert.Equal("kill-abc-0-target_alpha", StationProfileSession.KillTransactionId("abc", 0, "target_alpha"));
-        Assert.Equal("kill-abc-3-target_alpha", StationProfileSession.KillTransactionId("abc", 3, "target_alpha"));
+        Assert.Equal("kill-3:abc|0|12:target_alpha", StationProfileSession.KillTransactionId("abc", 0, "target_alpha"));
+        Assert.Equal("kill-3:abc|3|12:target_alpha", StationProfileSession.KillTransactionId("abc", 3, "target_alpha"));
         var longId = StationProfileSession.KillTransactionId(new string('s', 32), 0, new string('t', 200));
         Assert.True(longId.Length <= ProfileInvariants.MaxTransactionIdLength);
         Assert.Equal(longId, StationProfileSession.KillTransactionId(new string('s', 32), 0, new string('t', 200)));
         Assert.NotEqual(longId, StationProfileSession.KillTransactionId(new string('s', 32), 1, new string('t', 200)));
         Assert.NotEqual(longId, StationProfileSession.KillTransactionId(new string('s', 32), 0, new string('u', 200)));
+    }
+
+    [Fact]
+    public async Task KillsWhoseIdsDifferOnlyInWhereAHyphenFalls_AreBothPaid()
+    {
+        Assert.NotEqual(StationProfileSession.KillTransactionId("a-1", 2, "b"), StationProfileSession.KillTransactionId("a", 1, "2-b"));
+        var session = await OpenAsync(new InMemoryProfileRepository());
+        var start = session.Profile!.Wallet;
+
+        var first = await session.GrantKillRewardAsync("a-1", new TargetKill("b", WorldSimulation.PlayerShipId, 42, 2));
+        var second = await session.GrantKillRewardAsync("a", new TargetKill("2-b", WorldSimulation.PlayerShipId, 42, 1));
+
+        Assert.Equal((TransactionStatus.Applied, false), (first!.Status, first.IsReplay));
+        Assert.Equal((TransactionStatus.Applied, false), (second!.Status, second.IsReplay));
+        Assert.Equal(start + 150, session.Profile.Wallet);
     }
 }
