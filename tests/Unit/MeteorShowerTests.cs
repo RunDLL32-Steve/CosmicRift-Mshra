@@ -56,16 +56,29 @@ public sealed class MeteorShowerTests
         var rows = OriginalMeteorShowerSpawns.Load(OriginalAssets.Root!);
 
         Assert.Equal(new[] { 18, 49, 52, 57 }, rows.Select(r => r.Row));
+        Assert.Equal(new[] { 46, 80, 83, 13 }, rows.Select(r => r.Id));
+        Assert.Equal(rows.Count, rows.Select(r => r.Row).Distinct().Count());
+        Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
         Assert.Equal(new[] { "MeteorShowerA", "MeteorShowerB", "MeteorShowerC", "MeteorShowerD" }, rows.Select(r => r.Name));
+        // Type 5 v23, 28 fields: the loader throws on any other shape, and keeps f[4..22] and f[24..27] raw (f[23] is the announcement).
         Assert.All(rows, r =>
         {
+            Assert.Equal(23, r.Raw.Count);
+            Assert.Equal(Enumerable.Range(4, 19).Concat(new[] { 24, 25, 26, 27 }), r.Raw.Select(f => f.FieldIndex));
             Assert.Equal((16064, 13872, 15000, 15000), (r.F(4), r.F(5), r.F(6), r.F(7)));
-            Assert.Equal((1, 1, 0, 500, 500, 99999, -1, 3), (r.F(10), r.F(13), r.F(14), r.F(15), r.F(16), r.F(17), r.F(18), r.F(19)));
+            Assert.Equal((0, -3, 1, 1, 0, 500, 500, 99999, -1, 3), (r.F(8), r.F(9), r.F(10), r.F(13), r.F(14), r.F(15), r.F(16), r.F(17), r.F(18), r.F(19)));
             Assert.Equal(-402, r.F(20));
-            Assert.Equal((0, 9999), (r.F(24), r.F(25)));
+            Assert.Equal((0, 0, 0, 9999, 0, 0), (r.F(21), r.F(22), r.F(24), r.F(25), r.F(26), r.F(27)));
             Assert.Equal("Meteor Shower Detected!", r.Announcement);
         });
         Assert.Equal(new[] { (6000, 6000), (6000, 12000), (3000, 6000), (3000, 6000) }, rows.Select(r => (r.F(11), r.F(12))));
+        // RT-F335 (row 49, id 80) and RT-F338 (row 52, id 83): same geometry, different delay pairs.
+        var b = rows.Single(r => r.Row == 49);
+        Assert.Equal((80, "MeteorShowerB"), (b.Id, b.Name));
+        Assert.Equal((16064, 13872, 15000, 15000, 6000, 12000), (b.F(4), b.F(5), b.F(6), b.F(7), b.F(11), b.F(12)));
+        var c = rows.Single(r => r.Row == 52);
+        Assert.Equal((83, "MeteorShowerC"), (c.Id, c.Name));
+        Assert.Equal((16064, 13872, 15000, 15000, 3000, 6000), (c.F(4), c.F(5), c.F(6), c.F(7), c.F(11), c.F(12)));
     }
 
     [Fact]
@@ -82,6 +95,15 @@ public sealed class MeteorShowerTests
         });
         // f[11]/f[12] are tenths of a second: 6000 = 600 s = 36,000 ticks.
         Assert.Equal((36000, 36000), (catalog.Spawns.Single(s => s.Id == "46").AttemptTicks, catalog.Spawns.Single(s => s.Id == "46").SucceedTicks));
+        // RT-F335 (id 80, row 49) and RT-F338 (id 83, row 52): centre moved by the -48 offset, delays x6.
+        var b = catalog.Spawns.Single(s => s.Id == "80");
+        Assert.Equal((16016f, 13824f, 15000f, 15000f, 36000, 72000), (b.X, b.Y, b.Width, b.Height, b.AttemptTicks, b.SucceedTicks));
+        Assert.Equal((1, 1, 0, 500, 500f, 0f, -1, 3, "Meteor Shower Detected!"),
+            (b.InitialCount, b.Probability, b.MinPlayers, b.MaxPlayers, b.MinPlayerDistance, b.MaxPlayerDistance, b.MaxInArea, b.MaxInLevel, b.Announcement));
+        var c = catalog.Spawns.Single(s => s.Id == "83");
+        Assert.Equal((16016f, 13824f, 15000f, 15000f, 18000, 36000), (c.X, c.Y, c.Width, c.Height, c.AttemptTicks, c.SucceedTicks));
+        Assert.Equal((1, 1, 0, 500, 500f, 0f, -1, 3, "Meteor Shower Detected!"),
+            (c.InitialCount, c.Probability, c.MinPlayers, c.MaxPlayers, c.MinPlayerDistance, c.MaxPlayerDistance, c.MaxInArea, c.MaxInLevel, c.Announcement));
         var shower = catalog.Shower;
         Assert.Equal(("402", 20000f, 21), (shower.VehicleId, shower.FireRadius, shower.FireIntervalTicks));
         Assert.Equal(300, shower.LifetimeTicks); // RemoveGlobalTimer 5 read as seconds (NEW, Steve's call pending)
@@ -91,6 +113,48 @@ public sealed class MeteorShowerTests
         Assert.Equal(20f, shower.Meteor.LifetimeSeconds);
         // NEW hit radius: proximity 56 at the Plasma Cannon's provisional 3-for-4 scale.
         Assert.Equal(MathF.Round(56 * 3f / 4, 3), shower.Meteor.ProjectileRadius);
+    }
+
+    // A synthetic type 5 v23, 28-field row placing VEH 402, with the announcement padded inside its quotes.
+    private static string SyntheticRow(string version = "v23", int fieldCount = 28)
+    {
+        var fields = Enumerable.Repeat("0", fieldCount).ToArray();
+        fields[0] = "5";
+        fields[1] = version;
+        fields[2] = "80";
+        fields[3] = "\"MeteorShowerB\"";
+        if (fieldCount > 20) fields[20] = "-402";
+        if (fieldCount > 23) fields[23] = "\"  Meteor Shower Detected!  \"";
+        return string.Join(",", fields);
+    }
+
+    [Fact]
+    public void SyntheticType5Row_TrimsAnnouncementAndRejectsWrongShape()
+    {
+        var rows = OriginalMeteorShowerSpawns.FromRecords(RawRecordReader.Parse(SyntheticRow(), "LIO/Rogue.lio"));
+        var row = Assert.Single(rows);
+        Assert.Equal((1, 80), (row.Row, row.Id)); // row is the physical line, 1-based
+        Assert.Equal("Meteor Shower Detected!", row.Announcement);
+        Assert.Throws<OriginalDataException>(() =>
+            OriginalMeteorShowerSpawns.FromRecords(RawRecordReader.Parse(SyntheticRow(version: "v22"), "LIO/Rogue.lio")));
+        Assert.Throws<OriginalDataException>(() =>
+            OriginalMeteorShowerSpawns.FromRecords(RawRecordReader.Parse(SyntheticRow(fieldCount: 27), "LIO/Rogue.lio")));
+        // f[23] is the announcement, not a raw integer field; out-of-range indexes are rejected the same way.
+        Assert.Throws<InvalidOperationException>(() => row.F(23));
+        Assert.Throws<InvalidOperationException>(() => row.F(999));
+        // Loading the same text again gives the same row, not a duplicate or a different one.
+        var again = OriginalMeteorShowerSpawns.FromRecords(RawRecordReader.Parse(SyntheticRow(), "LIO/Rogue.lio"));
+        Assert.Equal(rows.Select(r => (r.Row, r.Id, r.Name, r.Announcement)),
+            again.Select(r => (r.Row, r.Id, r.Name, r.Announcement)));
+        Assert.Equal(rows.Select(r => r.Raw.Select(f => (f.FieldIndex, f.Value))),
+            again.Select(r => r.Raw.Select(f => (f.FieldIndex, f.Value))));
+    }
+
+    [Fact]
+    public void ShippedMeteorShowerSpawns_AreReadOnly()
+    {
+        var catalog = LoadShowers();
+        Assert.Throws<NotSupportedException>(() => ((System.Collections.IList)catalog.Spawns).Add(null!));
     }
 
     // ---- Spawning ----------------------------------------------------------------------------------------------------
