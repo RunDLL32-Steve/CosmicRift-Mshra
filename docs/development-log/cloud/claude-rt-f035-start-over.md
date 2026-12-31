@@ -26,6 +26,8 @@ Review round 2 found two majors. Main `d7c3ef6` is merged.
 -   **R2-1:** a reset is saved under its own id. When a save reports a failure, the session reads the profile back and looks for that id: found, it drops the old orders and the client moves into the new pilot's world as usual; not found, the old pilot is unchanged. If the profile cannot be read either, the picker stays open and every button checks again, so the old ship never flies against the new profile.
 -   **R2-2:** the promise is narrowed to ids inside the idempotency window. The client saves the sector twice after settling what the old pilot is owed, so neither the file nor its backup still lists a reward.
 
-The client side of both has no smoke step, because the smoke test cannot make a save fail; the session and store rules are unit tested.
+-   **R3-1** (round 3): closing the window in that unclear state could reload the profile and save the old ship into it. Now only `ConfirmStartOverAsync` can open the profile again, so every other save and reload is refused until the reset is settled.
+
+The client side of these has no smoke step, because the smoke test cannot make a save fail; the session and store rules are unit tested.
 
 Resume point: independent re-review of the new head.

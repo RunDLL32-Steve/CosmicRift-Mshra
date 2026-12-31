@@ -183,7 +183,16 @@ public sealed class OwnedShipSessionTests
             Assert.False((await session.ConfirmStartOverAsync()).Saved);
             Assert.True(session.StartOverUnconfirmed);
             Assert.False((await session.SaveShipAsync(20, 100, 200, 0)).Saved); // nothing of the old ship reaches the new pilot
+            // The file is readable again when the window is closed (#160 R3-1): the old ship, its cargo and a reload are still refused.
             repo.Unreadable = false;
+            Assert.False((await session.SaveShipAsync(20, 100, 200, 0)).Saved);
+            Assert.NotEqual(TransactionStatus.Applied, (await session.GrantPickupAsync("world", new CargoPickup(1, "pile", "2008", 2, 9))).Status);
+            Assert.False((await session.ReloadAsync()).Succeeded);
+            Assert.False((await session.SaveShipAsync(20, 100, 200, 0)).Saved);
+            Assert.True(session.StartOverUnconfirmed);
+            var closed = new StationProfileSession(inner, station, "2002", TestCargo.Capacity);
+            Assert.True((await closed.OpenAsync(Profile)).Succeeded);
+            AssertNewPilot(closed.Profile!, station, "2005"); // no ship condition, no cargo
             result = await session.StartOverAsync("2001", roster); // settles the first reset and does not start another
         }
         Assert.True(result.Saved);
