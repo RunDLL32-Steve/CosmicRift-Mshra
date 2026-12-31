@@ -86,7 +86,7 @@ public sealed class OriginalHelParticleShardsPinsTests
     private static void AssertType6Shared(OriginalItemReferences p)
     {
         AssertRawInts(p,
-            (12, 1), (14, 0), (16, 0), (31, 0), (86, 1), (87, 1), (93, 10000),
+            (11, 1), (12, 1), (13, -1), (14, 0), (16, 0), (31, 0), (86, 1), (87, 1), (93, 10000),
             (102, 0), (103, 1000), (104, 2), (105, 1000), (106, 1000), (107, 0),
             (109, 0), (110, 550), (116, 2), (117, 0), (118, 0), (119, 1), (125, 50),
             (159, 10), (171, 10), (174, 2));
@@ -268,7 +268,7 @@ public sealed class OriginalHelParticleShardsPinsTests
     public void ShardsRawFields()
     {
         var p = Resolve(3011);
-        AssertRawInts(p, (11, 0), (12, 0), (14, 3), (16, 0), (54, 50), (55, 30), (56, -1),
+        AssertRawInts(p, (11, 0), (12, 0), (13, 0), (14, 3), (16, 0), (54, 50), (55, 30), (56, -1),
             (58, 0), (59, 0), (60, 0), (61, 0), (66, 0), (86, 1), (87, 1));
         foreach (var index in Enumerable.Range(31, 21))
             Assert.Equal(0, int.Parse(p.Fields[index].Value));

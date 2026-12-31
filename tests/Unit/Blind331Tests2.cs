@@ -123,7 +123,7 @@ public sealed class Blind331Byf00998e82
     public void Shards3011RawFieldsAndTenEntries()
     {
         var r = Of(3011);
-        AssertInt(r, 11, 0); AssertInt(r, 12, 0); AssertInt(r, 14, 3);
+        AssertInt(r, 11, 0); AssertInt(r, 12, 0); AssertInt(r, 13, 0); AssertInt(r, 14, 3);
         AssertRange(r, 31, 51, 0);
         AssertInt(r, 54, 50); AssertInt(r, 55, 30); AssertInt(r, 56, -1);
         AssertInt(r, 58, 0); AssertInt(r, 59, 0); AssertInt(r, 60, 0); AssertInt(r, 61, 0); AssertInt(r, 66, 0);
