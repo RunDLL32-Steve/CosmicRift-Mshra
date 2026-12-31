@@ -197,4 +197,18 @@ public sealed class NpcShipSlotTests
         Assert.Contains(view.Others, o => o.Id == WorldSimulation.PlayerShipId && o.Team == "player");
         Assert.Contains(view.Others, o => o.Id == "npc2" && o.Team == "traders");
     }
+
+    [Fact]
+    public void NpcShipSlotsCannotBeReplacedAfterValidation()
+    {
+        var catalog = Catalog();
+        var npc = Ship(catalog, "npc1", 100);
+        var original = new NpcShipSlot("pirates", npc, new ScriptedController(default));
+        var supplied = new[] { original };
+        var world = new WorldSimulation(catalog, npcShips: supplied);
+        supplied[0] = new NpcShipSlot("pirates", Ship(catalog, WorldSimulation.PlayerShipId, 200), new ScriptedController(default));
+        var slots = Assert.IsAssignableFrom<IList<NpcShipSlot>>(world.NpcShips);
+        Assert.Throws<NotSupportedException>(() => slots[0] = supplied[0]);
+        Assert.Same(original, world.NpcShips[0]);
+    }
 }
