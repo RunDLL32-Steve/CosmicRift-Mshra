@@ -1,5 +1,9 @@
 # Changelog
 
+## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
+
+-   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/34/363. RT-F054 Hyper Beacon lifecycle stays open.
+
 ## RT-F292 Cold Harbor SpawnA closeout — December 30, 2026
 
 -   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/30/367.
