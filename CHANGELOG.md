@@ -71,7 +71,7 @@
 
 -   RT-F035: the pause menu has START OVER, the original's `?wipecharacter`. It offers the twelve starting ships again. The ship you choose replaces your pilot for good: credits, cargo, upgrades, weapons, ships, team, bounty and reputation are gone, and you begin like a new pilot. So a pilot can now change race.
 -   It asks twice: press a ship, then press it again. KEEP MY PILOT or Escape leaves everything as it was.
--   Everything changes in one save, so a failed save or a closed game keeps the old pilot. Rewards already paid to the old pilot cannot be paid to the new one.
+-   Everything changes in one save, so a failed save or a closed game keeps the old pilot. If the game cannot tell whether that save worked, it checks again before anyone flies on. What the old pilot was still owed is settled first.
 -   Structures the old pilot built stay in the sector for their team.
 
 ## Home stores sell beam weapons — December 24, 2026

@@ -1473,6 +1473,12 @@ public partial class GameClient : Node2D
     public void CancelStartOver()
     {
         if (!_startingOver) return;
+        if (_session?.StartOverUnconfirmed == true)
+        {
+            // The profile may already be the new pilot's: the old ship must not fly on against it.
+            FinishStartOver(Await(_session.ConfirmStartOverAsync()));
+            if (!_startingOver || _session?.StartOverUnconfirmed == true) return;
+        }
         CloseShipPicker();
         Notice("Nothing was changed.");
     }
@@ -1489,6 +1495,11 @@ public partial class GameClient : Node2D
     /// <summary>The first press names the ship and asks again; the second press of the same ship starts over in it.</summary>
     private void StartOver(string hullId)
     {
+        if (_session?.StartOverUnconfirmed == true)
+        {
+            FinishStartOver(Await(_session.ConfirmStartOverAsync()));
+            return;
+        }
         if (StartOverRefusal() is { } refusal)
         {
             _shipPicker.SetStatus(refusal, error: true);
@@ -1504,16 +1515,25 @@ public partial class GameClient : Node2D
         // What the old pilot is owed or has used is settled on the old pilot, so nothing late reaches the new one.
         CommitKills(force: true);
         CommitPickups(force: true);
-        if (_pickups.Count > 0 || _pendingKills.Count > 0)
+        // Saved twice, so that neither the sector file nor its backup still lists a reward of the old pilot: the profile remembers only
+        // its latest transactions, and an older reward read back from either file would be paid to the new pilot.
+        if (!SaveSector() || !SaveSector() || _pickups.Count > 0 || _pendingKills.Count > 0)
         {
             _shipPicker.SetStatus("Refused: collected cargo or a reward is not saved yet; try again in a moment.", error: true);
             return;
         }
-        var result = Await(_session!.StartOverAsync(hullId, _roster));
+        FinishStartOver(Await(_session!.StartOverAsync(hullId, _roster)));
+    }
+
+    /// <summary>Moves into the new pilot's world once the start over is known to be saved; otherwise says where things stand.</summary>
+    private void FinishStartOver(ShipConditionResult result)
+    {
         if (!result.Saved)
         {
-            _shipPicker.SetStatus($"Could not start over: {Describe(result.Reason)}", error: true);
-            if (result.Reason is RejectionReason.PersistenceFailed or RejectionReason.PersistenceConflict) ReloadProfile();
+            _startOverHull = null;
+            _shipPicker.SetStatus(_session!.StartOverUnconfirmed
+                ? "The save could not be checked, so it is not known yet whether this pilot was replaced. Press any button to check again."
+                : $"Could not start over: {Describe(result.Reason)} This pilot is unchanged.", error: true);
             return;
         }
         // A new pilot has chosen no team: back to the balance rule, and in through that team's entry warp.

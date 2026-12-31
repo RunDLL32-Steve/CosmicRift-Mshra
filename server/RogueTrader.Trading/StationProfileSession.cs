@@ -151,21 +151,54 @@ public sealed class StationProfileSession
     /// Starts over with another first ship (RT-F035, NWS/Rogue.nws 26-29 <c>?wipecharacter</c>; CFG [Event] SelfWipe wipes score,
     /// inventory, cash and skills): the open profile becomes a new pilot's in one save, so leaving before the choice, or a failed save,
     /// keeps the old pilot whole. Orders the old pilot placed are dropped, since a timed one would charge the new pilot. The caller saves
-    /// what the old pilot is still owed first.
+    /// what the old pilot is still owed first, and the sector without it. A save can be stored and still report a failure, so a failure is
+    /// checked by reading the profile back; when that fails too, <see cref="StartOverUnconfirmed"/> stays true and
+    /// <see cref="ConfirmStartOverAsync"/> must settle it before anyone flies on.
     /// </summary>
     public async Task<ShipConditionResult> StartOverAsync(string hullId, ShipRoster roster, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(roster);
         var profileId = RequireProfile();
         if (roster.StartingShips.All(s => s.HullId != hullId)) return new ShipConditionResult(false, RejectionReason.InvalidRequest, Profile?.Revision ?? -1);
-        var result = await _processor.StartOverAsync(new TransactionContext(profileId, StationAccessVerified: false), profileId, hullId, Station.StartingWallet, ct)
+        if (_unconfirmedStartOver is not null) return await ConfirmStartOverAsync(ct).ConfigureAwait(false);
+        var resetId = NewId();
+        var result = await _processor.StartOverAsync(new TransactionContext(profileId, StationAccessVerified: false), profileId, resetId, hullId, Station.StartingWallet, ct)
             .ConfigureAwait(false);
-        if (!result.Saved) return result;
+        if (result.Saved)
+        {
+            ClearOrders();
+            return result;
+        }
+        if (result.Reason is not (RejectionReason.PersistenceFailed or RejectionReason.PersistenceConflict)) return result;
+        _unconfirmedStartOver = resetId;
+        return await ConfirmStartOverAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The id of a start over whose save failed and whose profile could not be read back yet.</summary>
+    private string? _unconfirmedStartOver;
+
+    /// <summary>True while nobody knows whether the last start over was saved: the profile may be the old pilot's or the new one's.</summary>
+    public bool StartOverUnconfirmed => _unconfirmedStartOver is not null;
+
+    /// <summary>
+    /// Reads the profile back to learn whether an unconfirmed start over was saved. Saved: the new pilot is open and the old pilot's
+    /// orders are gone. Not saved with <see cref="StartOverUnconfirmed"/> false: the old pilot is open, unchanged. Still true: try again.
+    /// </summary>
+    public async Task<ShipConditionResult> ConfirmStartOverAsync(CancellationToken ct = default)
+    {
+        if (_unconfirmedStartOver is not { } resetId) return new ShipConditionResult(false, RejectionReason.InvalidRequest, Profile?.Revision ?? -1);
+        await ReloadAsync(ct).ConfigureAwait(false); // settles it when the profile can be read
+        return !StartOverUnconfirmed && Profile!.HasStartedOver(resetId)
+            ? new ShipConditionResult(true, RejectionReason.None, Profile.Revision)
+            : new ShipConditionResult(false, RejectionReason.PersistenceFailed, Profile?.Revision ?? -1);
+    }
+
+    private void ClearOrders()
+    {
         _refineOrders.Clear();
         _tradeOrders.Clear();
         _repairOrders.Clear();
         _productOrders.Clear();
-        return result;
     }
 
     private async Task<ProfileOpenOutcome> CreateAsync(string profileId, string? hullId, CancellationToken ct)
@@ -181,7 +214,13 @@ public sealed class StationProfileSession
     public async Task<ProfileOpenOutcome> ReloadAsync(CancellationToken ct = default)
     {
         if (ProfileId is null) throw new InvalidOperationException("No profile has been opened.");
-        return Describe(await _processor.OpenProfileAsync(ProfileId, ct).ConfigureAwait(false), created: false);
+        var outcome = Describe(await _processor.OpenProfileAsync(ProfileId, ct).ConfigureAwait(false), created: false);
+        if (outcome.Succeeded && _unconfirmedStartOver is { } resetId)
+        {
+            _unconfirmedStartOver = null;
+            if (Profile!.HasStartedOver(resetId)) ClearOrders();
+        }
+        return outcome;
     }
 
     public Task<TransactionResult> BuyAsync(string itemId, int quantity, float shipX, float shipY, CancellationToken ct = default) =>

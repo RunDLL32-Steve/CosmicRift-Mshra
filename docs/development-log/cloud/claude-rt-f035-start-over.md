@@ -19,4 +19,13 @@ Not verified here: the client build and the Godot smoke test, which has a new st
 
 Review round 1 approved `c835709ef` and asked for main to be merged before retargeting. Merged main `4cddb20` (#159 is part of it). The one conflict was the key handling in `GameClient.cs`: main's messaging help, key listing and the picker each keep their own Escape. START OVER also stays shut while a help page is open.
 
+## December 31, 2026
+
+Review round 2 found two majors. Main `d7c3ef6` is merged.
+
+-   **R2-1:** a reset is saved under its own id. When a save reports a failure, the session reads the profile back and looks for that id: found, it drops the old orders and the client moves into the new pilot's world as usual; not found, the old pilot is unchanged. If the profile cannot be read either, the picker stays open and every button checks again, so the old ship never flies against the new profile.
+-   **R2-2:** the promise is narrowed to ids inside the idempotency window. The client saves the sector twice after settling what the old pilot is owed, so neither the file nor its backup still lists a reward.
+
+The client side of both has no smoke step, because the smoke test cannot make a save fail; the session and store rules are unit tested.
+
 Resume point: independent re-review of the new head.
