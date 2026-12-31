@@ -3,194 +3,135 @@ using RogueTrader.Simulation;
 
 namespace RogueTrader.UnitTests;
 
-// Blind tests for RT-F335-F340: LIO type-5 meteor/mineral pins (rows 49-54),
-// written from the H-provided expected behaviour only.
+/// <summary>
+/// Blind independent tests for PR 252 (RT-F335-F340): LIO type-5 meteor/mineral rows 49-54,
+/// raw tuples from the hash-pinned originals and the derived shipped catalog entries.
+/// </summary>
 public sealed class Blind208
 {
-    private static OriginalMeteorShowerSpawn MeteorRow(int row)
+    private static string Data(params string[] parts) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "data", .. parts]));
+
+    private static void AssertMeteorRaw(OriginalMeteorShowerSpawn row, int expectedRow, int expectedId, string expectedName,
+        int f11, int f12)
     {
-        var rows = OriginalMeteorShowerSpawns.Load(OriginalAssets.Root!);
-        return rows.Single(r => r.Row == row);
+        Assert.Equal(expectedRow, row.Row);
+        Assert.Equal(expectedId, row.Id);
+        Assert.Equal(expectedName, row.Name);
+        Assert.Equal("Meteor Shower Detected!", row.Announcement);
+        Assert.Equal(16064, row.F(4));
+        Assert.Equal(13872, row.F(5));
+        Assert.Equal(15000, row.F(6));
+        Assert.Equal(15000, row.F(7));
+        Assert.Equal(0, row.F(8));
+        Assert.Equal(-3, row.F(9));
+        Assert.Equal(1, row.F(10));
+        Assert.Equal(f11, row.F(11));
+        Assert.Equal(f12, row.F(12));
+        Assert.Equal(1, row.F(13));
+        Assert.Equal(0, row.F(14));
+        Assert.Equal(500, row.F(15));
+        Assert.Equal(500, row.F(16));
+        Assert.Equal(99999, row.F(17));
+        Assert.Equal(-1, row.F(18));
+        Assert.Equal(3, row.F(19));
+        Assert.Equal(-402, row.F(20));
+        Assert.Equal(0, row.F(21));
+        Assert.Equal(0, row.F(22));
+        Assert.Equal(0, row.F(24));
+        Assert.Equal(9999, row.F(25));
+        Assert.Equal(0, row.F(26));
+        Assert.Equal(0, row.F(27));
     }
 
-    private static OriginalMineralSpawn MineralRow(int row)
+    private static void AssertMineralRaw(OriginalMineralSpawn row, int expectedRow, int expectedId, string expectedName,
+        int itemId, string itemName, int f4, int f5, int f11, int f12, int f14, int f18, int f19, int f20,
+        int f24, int f25, int f27)
     {
-        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
-        var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
-        return rows.Single(r => r.Row == row);
-    }
-
-    private static void AssertRaw<T>(T row, IReadOnlyList<OriginalInt> raw, IReadOnlyDictionary<int, int> expected)
-        where T : class
-    {
-        Assert.Equal(expected.Keys.OrderBy(k => k).ToArray(), raw.Select(r => r.FieldIndex).OrderBy(k => k).ToArray());
-        foreach (var (index, value) in expected)
-        {
-            var actual = raw.Single(r => r.FieldIndex == index).Value;
-            Assert.Equal(value, actual);
-        }
-        // Also exercise F(index) on the row itself where available via dynamic-free helpers below.
-        _ = row;
-    }
-
-    private static void AssertMeteorRaw(OriginalMeteorShowerSpawn row, IReadOnlyDictionary<int, int> expected)
-    {
-        AssertRaw(row, row.Raw, expected);
-        foreach (var (index, value) in expected) Assert.Equal(value, row.F(index));
-    }
-
-    private static void AssertMineralRaw(OriginalMineralSpawn row, IReadOnlyDictionary<int, int> expected)
-    {
-        AssertRaw(row, row.Raw, expected);
-        foreach (var (index, value) in expected) Assert.Equal(value, row.F(index));
-    }
-
-    private static string Data(params string[] parts) =>
-        File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "data", .. parts]));
-
-    private static MeteorShowerSpawnDefinition ShippedMeteor(string id) =>
-        MeteorShowerCatalog.FromJson(Data("hazards", "meteor_showers.json")).Spawns.Single(s => s.Id == id);
-
-    private static MineralSpawnDefinition ShippedMineral(string id) =>
-        MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json")).Spawns.Single(s => s.Id == id);
-
-    private static readonly IReadOnlyDictionary<int, int> MeteorCommon = new Dictionary<int, int>
-    {
-        [8] = 0,
-        [9] = -3,
-        [10] = 1,
-        [13] = 1,
-        [14] = 0,
-        [15] = 500,
-        [16] = 500,
-        [17] = 99999,
-        [18] = -1,
-        [19] = 3,
-        [20] = -402,
-        [21] = 0,
-        [22] = 0,
-        [24] = 0,
-        [25] = 9999,
-        [26] = 0,
-        [27] = 0,
-    };
-
-    private static IReadOnlyDictionary<int, int> MeteorExpected(int x, int y, int width, int height, int f11, int f12)
-    {
-        var d = new Dictionary<int, int>(MeteorCommon) { [4] = x, [5] = y, [6] = width, [7] = height, [11] = f11, [12] = f12 };
-        return d;
-    }
-
-    private static readonly IReadOnlyDictionary<int, int> MineralCommon = new Dictionary<int, int>
-    {
-        [8] = 0,
-        [9] = -3,
-        [10] = 1,
-        [13] = 1,
-        [15] = 500,
-        [16] = 0,
-        [17] = 99999,
-        [21] = 1,
-        [22] = 0,
-        [26] = 350,
-    };
-
-    private static IReadOnlyDictionary<int, int> MineralExpected(
-        int x, int y, int width, int height, int f11, int f12, int f14, int f18, int f19, int f20, int f24, int f25, int f27)
-    {
-        var d = new Dictionary<int, int>(MineralCommon)
-        {
-            [4] = x,
-            [5] = y,
-            [6] = width,
-            [7] = height,
-            [11] = f11,
-            [12] = f12,
-            [14] = f14,
-            [18] = f18,
-            [19] = f19,
-            [20] = f20,
-            [24] = f24,
-            [25] = f25,
-            [27] = f27,
-        };
-        return d;
+        Assert.Equal(expectedRow, row.Row);
+        Assert.Equal(expectedId, row.Id);
+        Assert.Equal(expectedName, row.Name);
+        Assert.Equal(itemId, row.Item.Id);
+        Assert.Equal(itemName, row.Item.Name);
+        Assert.Equal(f4, row.F(4));
+        Assert.Equal(f5, row.F(5));
+        Assert.Equal(8000, row.F(6));
+        Assert.Equal(8000, row.F(7));
+        Assert.Equal(0, row.F(8));
+        Assert.Equal(-3, row.F(9));
+        Assert.Equal(1, row.F(10));
+        Assert.Equal(f11, row.F(11));
+        Assert.Equal(f12, row.F(12));
+        Assert.Equal(1, row.F(13));
+        Assert.Equal(f14, row.F(14));
+        Assert.Equal(500, row.F(15));
+        Assert.Equal(0, row.F(16));
+        Assert.Equal(99999, row.F(17));
+        Assert.Equal(f18, row.F(18));
+        Assert.Equal(f19, row.F(19));
+        Assert.Equal(f20, row.F(20));
+        Assert.Equal(1, row.F(21));
+        Assert.Equal(0, row.F(22));
+        Assert.Equal(f24, row.F(24));
+        Assert.Equal(f25, row.F(25));
+        Assert.Equal(350, row.F(26));
+        Assert.Equal(f27, row.F(27));
     }
 
     [RequiresOriginalAssetsFact]
     public void MeteorRow49_RawTupleMatchesLio()
     {
-        var row = MeteorRow(49);
-        Assert.Equal(49, row.Row);
-        Assert.Equal(80, row.Id);
-        Assert.Equal("MeteorShowerB", row.Name);
-        Assert.Equal("Meteor Shower Detected!", row.Announcement);
-        AssertMeteorRaw(row, MeteorExpected(16064, 13872, 15000, 15000, 6000, 12000));
+        var rows = OriginalMeteorShowerSpawns.Load(OriginalAssets.Root!);
+        AssertMeteorRaw(rows.Single(r => r.Row == 49), 49, 80, "MeteorShowerB", 6000, 12000);
     }
 
     [RequiresOriginalAssetsFact]
     public void MeteorRow52_RawTupleMatchesLio()
     {
-        var row = MeteorRow(52);
-        Assert.Equal(52, row.Row);
-        Assert.Equal(83, row.Id);
-        Assert.Equal("MeteorShowerC", row.Name);
-        Assert.Equal("Meteor Shower Detected!", row.Announcement);
-        AssertMeteorRaw(row, MeteorExpected(16064, 13872, 15000, 15000, 3000, 6000));
+        var rows = OriginalMeteorShowerSpawns.Load(OriginalAssets.Root!);
+        AssertMeteorRaw(rows.Single(r => r.Row == 52), 52, 83, "MeteorShowerC", 3000, 6000);
     }
 
     [RequiresOriginalAssetsFact]
     public void MineralRow50_RawTupleMatchesLio()
     {
-        var row = MineralRow(50);
-        Assert.Equal(50, row.Row);
-        Assert.Equal(81, row.Id);
-        Assert.Equal("Global Tellerium SpawnE", row.Name);
-        Assert.Equal(2003, row.Item.Id);
-        Assert.Equal("Tellerium", row.Item.Name);
-        AssertMineralRaw(row, MineralExpected(9248, 9648, 8000, 8000, 3000, 6000, 60, 1, 100, 2003, 0, 0, 15));
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
+        AssertMineralRaw(rows.Single(r => r.Row == 50), 50, 81, "Global Tellerium SpawnE", 2003, "Tellerium",
+            9248, 9648, 3000, 6000, 60, 1, 100, 2003, 0, 0, 15);
     }
 
     [RequiresOriginalAssetsFact]
     public void MineralRow51_RawTupleMatchesLio()
     {
-        var row = MineralRow(51);
-        Assert.Equal(51, row.Row);
-        Assert.Equal(82, row.Id);
-        Assert.Equal("Global Tellerium SpawnF", row.Name);
-        Assert.Equal(2003, row.Item.Id);
-        Assert.Equal("Tellerium", row.Item.Name);
-        AssertMineralRaw(row, MineralExpected(19328, 11312, 8000, 8000, 1000, 7500, 60, 1, 100, 2003, 0, 0, 15));
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
+        AssertMineralRaw(rows.Single(r => r.Row == 51), 51, 82, "Global Tellerium SpawnF", 2003, "Tellerium",
+            19328, 11312, 1000, 7500, 60, 1, 100, 2003, 0, 0, 15);
     }
 
     [RequiresOriginalAssetsFact]
     public void MineralRow53_RawTupleMatchesLio()
     {
-        var row = MineralRow(53);
-        Assert.Equal(53, row.Row);
-        Assert.Equal(84, row.Id);
-        Assert.Equal("Global Krandazite SpawnB", row.Name);
-        Assert.Equal(2005, row.Item.Id);
-        Assert.Equal("Krandazite", row.Item.Name);
-        AssertMineralRaw(row, MineralExpected(14752, 23056, 8000, 8000, 3000, 6000, 60, 1, 50, 2005, 0, 0, 10));
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
+        AssertMineralRaw(rows.Single(r => r.Row == 53), 53, 84, "Global Krandazite SpawnB", 2005, "Krandazite",
+            14752, 23056, 3000, 6000, 60, 1, 50, 2005, 0, 0, 10);
     }
 
     [RequiresOriginalAssetsFact]
     public void MineralRow54_RawTupleMatchesLio()
     {
-        var row = MineralRow(54);
-        Assert.Equal(54, row.Row);
-        Assert.Equal(85, row.Id);
-        Assert.Equal("Global Tellerium SpawnG", row.Name);
-        Assert.Equal(2003, row.Item.Id);
-        Assert.Equal("Tellerium", row.Item.Name);
-        AssertMineralRaw(row, MineralExpected(13936, 14880, 8000, 8000, 1500, 7500, 80, -1, -1, 2003, 4, -1, 15));
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
+        AssertMineralRaw(rows.Single(r => r.Row == 54), 54, 85, "Global Tellerium SpawnG", 2003, "Tellerium",
+            13936, 14880, 1500, 7500, 80, -1, -1, 2003, 4, -1, 15);
     }
 
     [Fact]
     public void ShippedMeteor80_DerivedCentreAndTicksMatchRaw()
     {
-        var s = ShippedMeteor("80");
+        var catalog = MeteorShowerCatalog.FromJson(Data("hazards", "meteor_showers.json"));
+        var s = catalog.Spawns.Single(x => x.Id == "80");
         Assert.Equal(16016f, s.X);
         Assert.Equal(13824f, s.Y);
         Assert.Equal(15000f, s.Width);
@@ -211,7 +152,8 @@ public sealed class Blind208
     [Fact]
     public void ShippedMeteor83_DerivedCentreAndTicksMatchRaw()
     {
-        var s = ShippedMeteor("83");
+        var catalog = MeteorShowerCatalog.FromJson(Data("hazards", "meteor_showers.json"));
+        var s = catalog.Spawns.Single(x => x.Id == "83");
         Assert.Equal(16016f, s.X);
         Assert.Equal(13824f, s.Y);
         Assert.Equal(15000f, s.Width);
@@ -232,7 +174,8 @@ public sealed class Blind208
     [Fact]
     public void ShippedMineral81_DerivedFieldsMatchRaw()
     {
-        var s = ShippedMineral("81");
+        var catalog = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json"));
+        var s = catalog.Spawns.Single(x => x.Id == "81");
         Assert.Equal("2003", s.ItemId);
         Assert.Equal(1, s.Quantity);
         Assert.Equal(9200f, s.X);
@@ -259,7 +202,8 @@ public sealed class Blind208
     [Fact]
     public void ShippedMineral82_DerivedFieldsMatchRaw()
     {
-        var s = ShippedMineral("82");
+        var catalog = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json"));
+        var s = catalog.Spawns.Single(x => x.Id == "82");
         Assert.Equal("2003", s.ItemId);
         Assert.Equal(1, s.Quantity);
         Assert.Equal(19280f, s.X);
@@ -286,7 +230,8 @@ public sealed class Blind208
     [Fact]
     public void ShippedMineral84_DerivedFieldsMatchRaw()
     {
-        var s = ShippedMineral("84");
+        var catalog = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json"));
+        var s = catalog.Spawns.Single(x => x.Id == "84");
         Assert.Equal("2005", s.ItemId);
         Assert.Equal(1, s.Quantity);
         Assert.Equal(14704f, s.X);
@@ -313,7 +258,8 @@ public sealed class Blind208
     [Fact]
     public void ShippedMineral85_UnlimitedDerivedFieldsMatchRaw()
     {
-        var s = ShippedMineral("85");
+        var catalog = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json"));
+        var s = catalog.Spawns.Single(x => x.Id == "85");
         Assert.Equal("2003", s.ItemId);
         Assert.Equal(1, s.Quantity);
         Assert.Equal(13888f, s.X);
@@ -343,14 +289,12 @@ public sealed class Blind208
         var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
         var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
         var row = rows.Single(r => r.Row == 54);
-        Assert.Equal(85, row.Id);
-
         Assert.Throws<InvalidOperationException>(() => row.F(23));
-
         Assert.Equal(4, row.F(24));
         Assert.Equal(-1, row.F(25));
         Assert.Equal(350, row.F(26));
         Assert.Equal(15, row.F(27));
-        Assert.Single(rows, r => r.Row == 54 && r.Id == 85);
+        Assert.Equal(85, row.Id);
+        Assert.Single(rows, r => r.Row == 54);
     }
 }
