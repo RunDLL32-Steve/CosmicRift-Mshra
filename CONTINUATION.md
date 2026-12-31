@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 25 scoped completions, 372 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 30 scoped completions, 367 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
@@ -42,6 +42,8 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 ## Next
 
 The original zone can be entered locally with [start-local-original.ps1](scripts/compatibility/plan.d/local-original-zone.md), using the modern FreeInfantry 1.59 client with no public server. Use it to look up original behaviour as RECONSTRUCTED evidence. RT-F380/F384/F387/F393 stay open; desktop use still needs the owner present.
+
+RT-F287–RT-F291 typed data pin landed: `OriginalParallax` reads the five LIO/Rogue.lio type 9 rows with raw f[10]..f[20] preserved and uninterpreted (see `shared/RogueTrader.OriginalData/plan.d/rt-f287-f291.md`); rendering, sprite resolution and parallax motion (RT-F066) stay open. Registry is now 397/29/368.
 
 Selected-hull sprite correction merged as [PR 123](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/123). All twelve canonical vehicle IDs now select their own atlas, and legacy/unmapped hulls retain the geometric fallback. Evidence: [dated evidence](docs/development-log/2026-11-04-selected-hull-sprite.md) and [client item plan](client/plan.d/selected-hull-sprite.md); do not count this binding fix as original hull/pose parity or change 397/22/375.
 
