@@ -45,7 +45,8 @@ public sealed class BlackoutBombAcceptanceTests
     {
         var sector = new SectorDefinition
         {
-            PlayerSpawn = new SpawnDefinition { X = 200, Y = 200, Heading = 0 }, Targets = targets,
+            PlayerSpawn = new SpawnDefinition { X = 200, Y = 200, Heading = 0 },
+            Targets = targets,
             Asteroids = rock is { } x ? [Rock(x)] : [],
         };
         var world = new WorldSimulation(TestWorld.Catalog(ship ?? Ship(), null, sector),
