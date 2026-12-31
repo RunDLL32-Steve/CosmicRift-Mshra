@@ -264,6 +264,64 @@ public sealed class PlayerStructureTests
     }
 
     [Fact]
+    public async Task StructuresBuiltInTheSamePlaceAreAllUsable()
+    {
+        var time = new ManualClock();
+        var session = await OpenAsync(time);
+        var station = session.Station;
+        var world = World(new() { [PostKit] = 1 });
+        foreach (var kit in new[] { PostKit, RefineryKit, RepairKit, DefenseKit })
+        {
+            if (kit == DefenseKit) world.Cargo.Add(Nanobots, 1);
+            Assert.True(BuildAt(world, kit, 9000, 9000).Succeeded, kit);
+        }
+        session.BuiltSites = station.BuiltSites(world.BuiltStructures);
+        Assert.Equal(new[] { "built_45", "built_46", "built_49", "built_85" }, session.SitesAt(9000, 9000).Select(s => s.StationId));
+        Assert.Equal("built_45", session.DockedAt(9000, 9000)!.StationId);
+        Assert.Empty(session.SitesAt(9251, 9000));
+
+        // Each takes its own orders, named or not.
+        await GrantAsync(session, "2003", 4);
+        await GrantAsync(session, "2004", 3);
+        await GrantAsync(session, Alloy, 25);
+        var recipe = station.Refinery!.Recipes.Single(r => r.InputItemId == "2003");
+        Assert.Equal(TransactionStatus.Applied, (await session.TradeNowAsync("trade_tellerium", 9000, 9000)).Status);
+        Assert.Equal(RejectionReason.StationAccessDenied, session.OrderRefine(recipe.Id, 9000, 9000, "built_45"));
+        async Task Timed(Func<RejectionReason> order, Func<Task<TransactionResult>> deliver)
+        {
+            Assert.Equal(RejectionReason.None, order());
+            time.Advance(TimeSpan.FromSeconds(1.5));
+            Assert.Equal(TransactionStatus.Applied, (await deliver()).Status);
+        }
+        await Timed(() => session.OrderRefine(recipe.Id, 9000, 9000), async () => (await session.DeliverRefinedAsync())!.Value.Result);
+        await Timed(() => session.OrderRepair("40", 9000, 9000, 10, 50, "built_49"), async () => (await session.DeliverRepairedAsync())!.Value.Result);
+        await Timed(() => session.OrderProduct("produce_gunsat_1_25_a", 9000, 9000), async () => (await session.DeliverProducedAsync())!.Value.Result);
+        Assert.Equal(1, session.Profile!.Inventory[GunSatKit]);
+        Assert.Equal(RejectionReason.NotForSale, session.OrderProduct("build_beamsat", 9000, 9000, "built_85"));
+    }
+
+    [Fact]
+    public async Task AStructureBuiltAtAFixedSiteKeepsItsOwnPrices()
+    {
+        var time = new ManualClock();
+        var session = await OpenAsync(time);
+        var station = session.Station;
+        var dock = station.SitesOffering(SiteServices.Repair)[0];
+        var world = World(new() { [RepairKit] = 1 });
+        Assert.True(BuildAt(world, RepairKit, dock.X, dock.Y).Succeeded);
+        session.BuiltSites = station.BuiltSites(world.BuiltStructures);
+        Assert.Equal(new[] { dock.StationId, "built_49" }, session.SitesAt(dock.X, dock.Y).Select(s => s.StationId));
+        foreach (var (site, price) in new[] { ((string?)null, 20L), ("built_49", 10L), (dock.StationId, 20L) })
+        {
+            var wallet = session.Profile!.Wallet;
+            Assert.Equal(RejectionReason.None, session.OrderRepair("40", dock.X, dock.Y, 10, 50, site));
+            time.Advance(TimeSpan.FromSeconds(1.5));
+            Assert.Equal(TransactionStatus.Applied, (await session.DeliverRepairedAsync())!.Value.Result.Status);
+            Assert.Equal(wallet - price, session.Profile.Wallet);
+        }
+    }
+
+    [Fact]
     public async Task AMicroRepairDockRepairsForHalfThePrice_AndSellsNoFullRepair()
     {
         var time = new ManualClock();
