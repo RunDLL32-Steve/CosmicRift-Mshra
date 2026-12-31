@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;29 scoped completions,368 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;30 scoped completions,367 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1445,7 +1445,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [x] RT-F289 - [LNebula2](docs/original-research/FEATURE_CATALOG.md#rt-f289)
 -   [x] RT-F290 - [Planets - Moon1](docs/original-research/FEATURE_CATALOG.md#rt-f290)
 -   [x] RT-F291 - [Planets - Moon0](docs/original-research/FEATURE_CATALOG.md#rt-f291)
--   [ ] RT-F292 - [Cold Harbor SpawnA](docs/original-research/FEATURE_CATALOG.md#rt-f292)
+-   [x] RT-F292 - [Cold Harbor SpawnA](docs/original-research/FEATURE_CATALOG.md#rt-f292)
 -   [ ] RT-F293 - [Northern CrossA](docs/original-research/FEATURE_CATALOG.md#rt-f293)
 -   [ ] RT-F294 - [Northern CrossB](docs/original-research/FEATURE_CATALOG.md#rt-f294)
 -   [ ] RT-F295 - [Northern CrossC](docs/original-research/FEATURE_CATALOG.md#rt-f295)
