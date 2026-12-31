@@ -1,5 +1,9 @@
 # Changelog
 
+## Original zone on this PC — December 30, 2026
+
+-   NEW: `scripts/compatibility/start-local-original.ps1` starts the original Rogue Trader zone, our own login server and a local-only copy of your installed FreeInfantry client. `stop-local-original.ps1` stops them, and `-Clean` removes the copy. No public server or Steam is used, and no game file is in the repository. No feature box is ticked.
+
 ## Computer pilot groundwork — December 29, 2026
 
 -   NEW: an automatic pilot can fly the player's ship for one tick through the same input as a person (`WorldSimulationExtensions.Tick`). Nothing in the game uses it yet, and no feature box is ticked.

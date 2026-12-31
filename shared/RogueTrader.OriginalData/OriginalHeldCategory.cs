@@ -4,7 +4,7 @@ namespace RogueTrader.OriginalData;
 /// One raw <c>LimitN</c>/<c>ExtendedLimitN</c> pair of the CFG <c>[HeldCategory]</c> section (RT-F033).
 /// Values are as written: -1 appears in the file for "no limit" and is kept as -1 (flagged by <see cref="IsUnlimited"/>,
 /// not translated; that -1 means unlimited is an inference, not decoded behaviour). Which ITM category each
-/// <see cref="CategoryId"/> denotes is NOT established here.
+/// <see cref="CategoryId"/> denotes is established only RECONSTRUCTED (emulator ItmInfo.Item.cs:86: ITM f[20] is the category); only 15, 16, 17, 20 enforced via ExtendedLimit.
 /// </summary>
 public sealed record OriginalHeldCategoryLimit(int CategoryId, int LimitLine, int Limit, int ExtendedLimitLine, int ExtendedLimit)
 {

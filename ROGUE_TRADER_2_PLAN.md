@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;23 scoped completions,374 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;29 scoped completions,368 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1440,11 +1440,11 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F284 - [Manufactory - Munitions](docs/original-research/FEATURE_CATALOG.md#rt-f284)
 -   [ ] RT-F285 - [Manufactory - Defense](docs/original-research/FEATURE_CATALOG.md#rt-f285)
 -   [ ] RT-F286 - [Spectator](docs/original-research/FEATURE_CATALOG.md#rt-f286)
--   [ ] RT-F287 - [Planets - Jupiter](docs/original-research/FEATURE_CATALOG.md#rt-f287)
--   [ ] RT-F288 - [Planets - Mars](docs/original-research/FEATURE_CATALOG.md#rt-f288)
--   [ ] RT-F289 - [LNebula2](docs/original-research/FEATURE_CATALOG.md#rt-f289)
--   [ ] RT-F290 - [Planets - Moon1](docs/original-research/FEATURE_CATALOG.md#rt-f290)
--   [ ] RT-F291 - [Planets - Moon0](docs/original-research/FEATURE_CATALOG.md#rt-f291)
+-   [x] RT-F287 - [Planets - Jupiter](docs/original-research/FEATURE_CATALOG.md#rt-f287)
+-   [x] RT-F288 - [Planets - Mars](docs/original-research/FEATURE_CATALOG.md#rt-f288)
+-   [x] RT-F289 - [LNebula2](docs/original-research/FEATURE_CATALOG.md#rt-f289)
+-   [x] RT-F290 - [Planets - Moon1](docs/original-research/FEATURE_CATALOG.md#rt-f290)
+-   [x] RT-F291 - [Planets - Moon0](docs/original-research/FEATURE_CATALOG.md#rt-f291)
 -   [ ] RT-F292 - [Cold Harbor SpawnA](docs/original-research/FEATURE_CATALOG.md#rt-f292)
 -   [ ] RT-F293 - [Northern CrossA](docs/original-research/FEATURE_CATALOG.md#rt-f293)
 -   [ ] RT-F294 - [Northern CrossB](docs/original-research/FEATURE_CATALOG.md#rt-f294)
@@ -1525,7 +1525,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F369 - [Original Command Listing](docs/original-research/FEATURE_CATALOG.md#rt-f369)
 -   [x] RT-F370 - [Original Messaging System](docs/original-research/FEATURE_CATALOG.md#rt-f370)
 -   [ ] RT-F371 - [Original Rules menu](docs/original-research/FEATURE_CATALOG.md#rt-f371)
--   [ ] RT-F372 - [Original Moderators menu](docs/original-research/FEATURE_CATALOG.md#rt-f372)
+-   [x] RT-F372 - [Original Moderators menu](docs/original-research/FEATURE_CATALOG.md#rt-f372)
 -   [x] RT-F373 - [Original-content standalone Windows package](docs/original-research/FEATURE_CATALOG.md#rt-f373)
 -   [x] RT-F374 - [Inspector input/navigation and frame-selection regression](docs/original-research/FEATURE_CATALOG.md#rt-f374)
 -   [x] RT-F375 - [All-archive directory and raw dependency inventory](docs/original-research/FEATURE_CATALOG.md#rt-f375)

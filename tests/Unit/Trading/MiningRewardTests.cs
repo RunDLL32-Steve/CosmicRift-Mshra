@@ -60,6 +60,9 @@ public sealed class MiningRewardTests
         var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
 
         Assert.Equal(new[] { 15, 16, 17, 25, 26, 50, 51, 53, 54, 77, 78, 79 }, rows.Select(r => r.Row));
+        Assert.Equal(new[] { 16, 26, 27, 54, 55, 81, 82, 84, 85, 14, 15, 17 }, rows.Select(r => r.Id));
+        Assert.Equal(rows.Count, rows.Select(r => r.Row).Distinct().Count());
+        Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
         Assert.Equal(7, rows.Count(r => r.Item.Name == "Tellerium"));
         Assert.Equal(2, rows.Count(r => r.Item.Name == "Krandazite"));
         Assert.Equal(3, rows.Count(r => r.Item.Name == "Iron Ore"));
@@ -68,6 +71,37 @@ public sealed class MiningRewardTests
         Assert.Equal((3000, 6000, 0, 1, 100, 2003), (row15.F(11), row15.F(12), row15.F(14), row15.F(18), row15.F(19), row15.F(20)));
         Assert.Equal((350, 15), (row15.F(26), row15.F(27)));
         Assert.Equal((-1, -1), (rows.Single(r => r.Row == 54).F(18), rows.Single(r => r.Row == 54).F(19)));
+        // Type 5 v23, 28 fields: the loader throws on any other shape, and keeps f[4..22] and f[24..27] raw (f[23] is empty, not exposed).
+        Assert.All(rows, r =>
+        {
+            Assert.Equal(23, r.Raw.Count);
+            Assert.Equal(Enumerable.Range(4, 19).Concat(new[] { 24, 25, 26, 27 }), r.Raw.Select(f => f.FieldIndex));
+        });
+        // RT-F336 (row 50, id 81) and RT-F337 (row 51, id 82): Tellerium 2003, shared limits/clump, different geometry and delays.
+        var e = rows.Single(r => r.Row == 50);
+        Assert.Equal((81, "Global Tellerium SpawnE", "Tellerium", 2003), (e.Id, e.Name, e.Item.Name, e.Item.Id));
+        Assert.Equal((9248, 9648, 8000, 8000, 3000, 6000, 60, 1, 100, 2003, 0, 0, 15),
+            (e.F(4), e.F(5), e.F(6), e.F(7), e.F(11), e.F(12), e.F(14), e.F(18), e.F(19), e.F(20), e.F(24), e.F(25), e.F(27)));
+        Assert.Equal((0, -3, 1, 1, 500, 0, 99999, 1, 0, 350), (e.F(8), e.F(9), e.F(10), e.F(13), e.F(15), e.F(16), e.F(17), e.F(21), e.F(22), e.F(26)));
+        var f = rows.Single(r => r.Row == 51);
+        Assert.Equal((82, "Global Tellerium SpawnF", "Tellerium", 2003), (f.Id, f.Name, f.Item.Name, f.Item.Id));
+        Assert.Equal((19328, 11312, 8000, 8000, 1000, 7500, 60, 1, 100, 2003, 0, 0, 15),
+            (f.F(4), f.F(5), f.F(6), f.F(7), f.F(11), f.F(12), f.F(14), f.F(18), f.F(19), f.F(20), f.F(24), f.F(25), f.F(27)));
+        Assert.Equal((0, -3, 1, 1, 500, 0, 99999, 1, 0, 350), (f.F(8), f.F(9), f.F(10), f.F(13), f.F(15), f.F(16), f.F(17), f.F(21), f.F(22), f.F(26)));
+        // RT-F339 (row 53, id 84): Krandazite 2005, sector cap 50, clump 10.
+        var b = rows.Single(r => r.Row == 53);
+        Assert.Equal((84, "Global Krandazite SpawnB", "Krandazite", 2005), (b.Id, b.Name, b.Item.Name, b.Item.Id));
+        Assert.Equal((14752, 23056, 8000, 8000, 3000, 6000, 60, 1, 50, 2005, 0, 0, 10),
+            (b.F(4), b.F(5), b.F(6), b.F(7), b.F(11), b.F(12), b.F(14), b.F(18), b.F(19), b.F(20), b.F(24), b.F(25), b.F(27)));
+        Assert.Equal((0, -3, 1, 1, 500, 0, 99999, 1, 0, 350), (b.F(8), b.F(9), b.F(10), b.F(13), b.F(15), b.F(16), b.F(17), b.F(21), b.F(22), b.F(26)));
+        // RT-F340 (row 54, id 85): Tellerium 2003, no limits, RelativeId 4.
+        var g = rows.Single(r => r.Row == 54);
+        Assert.Equal((85, "Global Tellerium SpawnG", "Tellerium", 2003), (g.Id, g.Name, g.Item.Name, g.Item.Id));
+        Assert.Equal((13936, 14880, 8000, 8000, 1500, 7500, 80, -1, -1, 2003, 4, -1, 15),
+            (g.F(4), g.F(5), g.F(6), g.F(7), g.F(11), g.F(12), g.F(14), g.F(18), g.F(19), g.F(20), g.F(24), g.F(25), g.F(27)));
+        Assert.Equal((0, -3, 1, 1, 500, 0, 99999, 1, 0, 350), (g.F(8), g.F(9), g.F(10), g.F(13), g.F(15), g.F(16), g.F(17), g.F(21), g.F(22), g.F(26)));
+        // f[23] is empty in every mineral row and is not exposed by the loader.
+        Assert.Throws<InvalidOperationException>(() => e.F(23));
     }
 
     [RequiresOriginalAssetsFact]
@@ -107,10 +141,84 @@ public sealed class MiningRewardTests
         Assert.Equal(new Vector2(19280 - 48, 10160 - 48), new Vector2(a.X, a.Y)); // LIO position minus the LVL offset
         Assert.Equal(80, a.PileRadius); // CFG [Arena] ItemPickupDistance
         Assert.Equal((10, 50), (minerals.Spawns.Single(s => s.Id == "27").ClumpQuantity, minerals.Spawns.Single(s => s.Id == "27").MaxInLevel));
+        // RT-F336 (id 81, row 50) and RT-F337 (id 82, row 51): centre moved by the -48 offset, delays x6, same limits/clump.
+        var e = minerals.Spawns.Single(s => s.Id == "81");
+        Assert.Equal(("2003", 1, 9200f, 9600f, 8000f, 8000f, 18000, 36000, 1, 100, 350, 15, 60, 500, 1, 0),
+            (e.ItemId, e.Quantity, e.X, e.Y, e.Width, e.Height, e.AttemptTicks, e.SucceedTicks, e.MaxInArea, e.MaxInLevel, e.ClumpRadius,
+                e.ClumpQuantity, e.MinPlayers, e.MaxPlayers, e.Probability, e.RelativeId));
+        var f = minerals.Spawns.Single(s => s.Id == "82");
+        Assert.Equal(("2003", 1, 19280f, 11264f, 8000f, 8000f, 6000, 45000, 1, 100, 350, 15, 60, 500, 1, 0),
+            (f.ItemId, f.Quantity, f.X, f.Y, f.Width, f.Height, f.AttemptTicks, f.SucceedTicks, f.MaxInArea, f.MaxInLevel, f.ClumpRadius,
+                f.ClumpQuantity, f.MinPlayers, f.MaxPlayers, f.Probability, f.RelativeId));
+        // RT-F339 (id 84, row 53): Krandazite, sector cap 50, clump 10.
+        var b = minerals.Spawns.Single(s => s.Id == "84");
+        Assert.Equal(("2005", 1, 14704f, 23008f, 8000f, 8000f, 18000, 36000, 1, 50, 350, 10, 60, 500, 1, 0),
+            (b.ItemId, b.Quantity, b.X, b.Y, b.Width, b.Height, b.AttemptTicks, b.SucceedTicks, b.MaxInArea, b.MaxInLevel, b.ClumpRadius,
+                b.ClumpQuantity, b.MinPlayers, b.MaxPlayers, b.Probability, b.RelativeId));
+        // RT-F340 (id 85, row 54): no limits (-1/-1), RelativeId 4.
+        var g = minerals.Spawns.Single(s => s.Id == "85");
+        Assert.Equal(("2003", 1, 13888f, 14832f, 8000f, 8000f, 9000, 45000, -1, -1, 350, 15, 80, 500, 1, 4),
+            (g.ItemId, g.Quantity, g.X, g.Y, g.Width, g.Height, g.AttemptTicks, g.SucceedTicks, g.MaxInArea, g.MaxInLevel, g.ClumpRadius,
+                g.ClumpQuantity, g.MinPlayers, g.MaxPlayers, g.Probability, g.RelativeId));
+        Assert.All(minerals.Spawns, s => Assert.Equal(80, s.PileRadius));
         var cargo = LoadStation().CreateCargoCatalog(TestCargo.Capacity);
         Assert.All(minerals.Spawns, s => Assert.True(cargo.IsKnown(s.ItemId)));
         // Single player, the spawns that need 40-80 players stay quiet: Tellerium A-C, Krandazite A and Iron A-C run.
         Assert.Equal(new[] { "14", "15", "16", "17", "26", "27", "54" }, minerals.Spawns.Where(s => s.MinPlayers <= 1).Select(s => s.Id).Order(StringComparer.Ordinal));
+    }
+
+    // Synthetic type 5 v23, 28-field rows for a Resources item (2003), plus a 31-field v57 item row for the catalog.
+    private static string SyntheticItemRow(int id) =>
+        string.Join(",", Enumerable.Repeat("0", 31).Select((field, i) => i switch
+        {
+            0 => "4",
+            1 => "v57",
+            2 => id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            3 => "\"n\"",
+            4 => "\"Resources\"",
+            _ => field,
+        }));
+
+    private static string SyntheticMineralRow(string version = "v23", int fieldCount = 28, int item = 2003, int id = 81)
+    {
+        var fields = Enumerable.Repeat("0", fieldCount).ToArray();
+        fields[0] = "5";
+        fields[1] = version;
+        fields[2] = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        fields[3] = "\"Global Tellerium SpawnE\"";
+        if (fieldCount > 20) fields[20] = item.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return string.Join(",", fields);
+    }
+
+    [Fact]
+    public void SyntheticType5Row_RejectsWrongShapeAndUnknownItem()
+    {
+        var items = OriginalItemCatalog.FromRecords(RawRecordReader.Parse(SyntheticItemRow(2003), "t.itm"));
+        var rows = OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(SyntheticMineralRow(), "LIO/Rogue.lio"), items);
+        var row = Assert.Single(rows);
+        Assert.Equal((1, 81, "Global Tellerium SpawnE", 2003), (row.Row, row.Id, row.Name, row.Item.Id));
+        Assert.Throws<OriginalDataException>(() =>
+            OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(SyntheticMineralRow(version: "v22"), "LIO/Rogue.lio"), items));
+        Assert.Throws<OriginalDataException>(() =>
+            OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(SyntheticMineralRow(fieldCount: 27), "LIO/Rogue.lio"), items));
+        Assert.Throws<OriginalDataException>(() =>
+            OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(SyntheticMineralRow(item: 9999), "LIO/Rogue.lio"), items));
+        // Negative f[20] rows place actors, not minerals, so they are skipped rather than rejected.
+        Assert.Empty(OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(SyntheticMineralRow(item: -402), "LIO/Rogue.lio"), items));
+        // f[23] is empty and not exposed; out-of-range indexes are rejected the same way.
+        Assert.Throws<InvalidOperationException>(() => row.F(23));
+        Assert.Throws<InvalidOperationException>(() => row.F(999));
+        // Loading the same text again gives the same row, not a duplicate or a different one.
+        var again = OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(SyntheticMineralRow(), "LIO/Rogue.lio"), items);
+        Assert.Equal(rows.Select(r => (r.Row, r.Id, r.Name, r.Item.Id)), again.Select(r => (r.Row, r.Id, r.Name, r.Item.Id)));
+        Assert.Equal(rows.Select(r => r.Raw.Select(f => (f.FieldIndex, f.Value))), again.Select(r => r.Raw.Select(f => (f.FieldIndex, f.Value))));
+    }
+
+    [Fact]
+    public void ShippedMineralSpawns_AreReadOnly()
+    {
+        var minerals = LoadMinerals();
+        Assert.Throws<NotSupportedException>(() => ((System.Collections.IList)minerals.Spawns).Add(null!));
     }
 
     [Fact]
@@ -522,7 +630,9 @@ public sealed class MiningRewardTests
         var repo = new InMemoryProfileRepository();
         var old = new StationProfileSession(repo, LoadStation(), "starter_interceptor", 4_000_000);
         Assert.True((await old.OpenOrCreateAsync(Profile)).Succeeded);
-        Assert.Equal(TransactionStatus.Applied, (await old.GrantPickupAsync("old", new CargoPickup(0, "mineral:16:1", "2003", 60, 1))).Status);
+        // Seed an over-cap save directly: the category cap (50) now refuses a 60-unit grant, as before the weight cap did.
+        var seeded = (await repo.LoadAsync(Profile)).Profile! with { Revision = 1, Inventory = System.Collections.Immutable.ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal).Add("2003", 60) };
+        Assert.Equal(ProfileSaveStatus.Saved, (await repo.SaveAsync(seeded, 0)).Status);
 
         var clock = new ManualClock();
         var session = await OpenTimedAsync(clock, repo);
@@ -544,7 +654,8 @@ public sealed class MiningRewardTests
         var repo = new InMemoryProfileRepository();
         var old = new StationProfileSession(repo, LoadStation(), "starter_interceptor", 4_000_000);
         Assert.True((await old.OpenOrCreateAsync(Profile)).Succeeded);
-        Assert.Equal(TransactionStatus.Applied, (await old.GrantPickupAsync("old", new CargoPickup(0, "mineral:16:1", "2003", 60, 1))).Status);
+        var seeded = (await repo.LoadAsync(Profile)).Profile! with { Revision = 1, Inventory = System.Collections.Immutable.ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal).Add("2003", 60) };
+        Assert.Equal(ProfileSaveStatus.Saved, (await repo.SaveAsync(seeded, 0)).Status);
 
         var session = await OpenAsync(repo);
         var before = session.Profile!;

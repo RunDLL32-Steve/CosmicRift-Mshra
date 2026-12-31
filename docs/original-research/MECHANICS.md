@@ -163,6 +163,10 @@ Pinned `fowlmouth/cosmic-rift-assets` commit `eb1514eaae7f9b9425307d9cc043c74ecd
 
 `keys.txt` names “Strafe Left/Right” as placeholders 6/7, not physical keys. Q/E are **NEW** remappable local defaults, with older saved bindings taking priority. Independent longitudinal/lateral addition, no diagonal normalization, normal lateral force during longitudinal boost, and no boost cost from strafe alone are **NEW/provisional** policies. Original key assignments, native evaluator timing/units, terrain behavior and energy interaction remain unverified. RT-F026/027/028 and G10 native parity stay open.
 
+## RT-F033 resource carry caps (RECONSTRUCTED)
+
+RECONSTRUCTED from the pinned emulator (bb97579), not native acceptance: ITM f[20] is the held category; CFG [HeldCategory] `LimitN` caps distinct item types and `ExtendedLimitN` caps total quantity (-1 = no cap). Only ExtendedLimit for resource categories 15 (50), 16 (25), 17 (50) and 20 (35) is enforced, derived from CFG/ITM by `OriginalStationBuilder`. VEH hull overrides f[142]..f[201] are -1 on all 12 player hulls (asset test).
+
 [source-a]: https://en.wikipedia.org/wiki/Cosmic_Rift
 [source-b]: https://web.archive.org/web/20070401113432/http://cosmicrift.station.sony.com/gameinfo.jsp
 [source-c]: https://www.reddit.com/r/longlostgamers/comments/82tn8d/cosmic_rift_looking_for_anyone_who_may_have/

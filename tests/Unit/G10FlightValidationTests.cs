@@ -42,6 +42,25 @@ public sealed class G10FlightValidationTests
         return world.Player.Velocity.Length();
     }
 
+    /// <summary>F7: a shipped hull in open space, pushed sideways only for 60 ticks (one second) from rest.</summary>
+    internal static double ObservedStrafeAcceleration(string shipFile)
+    {
+        var ship = GameData.GameCatalog.ShipFromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "ships", shipFile)));
+        var world = new WorldSimulation(TestWorld.Catalog(ship with { WeaponId = TestWorld.ExternalCatalog().Weapon.Id }, TestWorld.ExternalCatalog().Weapon));
+        var ahead = new Vector2(MathF.Cos(world.Player.Heading), MathF.Sin(world.Player.Heading));
+        TestWorld.Tick(world, WorldSimulation.TickRate, new ShipInput(0, 0, false, Strafe: 1));
+        Assert.Equal(0, Vector2.Dot(world.Player.Velocity, ahead), 0.001f); // straight to the side
+        return world.Player.Velocity.Length();
+    }
+
+    [Fact]
+    public void EveryShippedOriginalHullStrafesAtTheMeasuredRate()
+    {
+        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "ships"), "original_*.json").Select(f => Path.GetFileName(f)!).ToArray();
+        Assert.Equal(12, files.Length);
+        foreach (var file in files) Assert.Equal(82.5, ObservedStrafeAcceleration(file), 2);
+    }
+
     internal static double ObservedSecondsToTopSpeed()
     {
         var world = OpenSpace();
@@ -269,6 +288,7 @@ public sealed class G10FlightValidationTests
             ("F4 seconds to top speed", ObservedSecondsToTopSpeed(), asp.SecondsToTopSpeed, Verdict.Match),
             ("F5 turn rate", ObservedTurnDegreesPerSecond(), asp.TurnDegreesPerSecond, Verdict.Match),
             ("F6 drag in open space", ObservedCoastRetainedPerSecond(), asp.FrictionRetainedPerSecond(10), Verdict.Match),
+            ("F7 strafe acceleration", ObservedStrafeAcceleration("original_asp.json"), asp.StrafeAccelerationPixelsPerSecondSquared, Verdict.Match),
             ("F9 bounce keeps", TestWorld.ExternalCatalog().Ship.Physics.AsteroidRestitution, asp.WallBounceRetained, Verdict.Match),
             ("F10 seconds to cross the map", flownMapWidth / ObservedTopSpeed(), originalMapWidth / asp.TopSpeedPixelsPerSecond, Verdict.Match),
             ("F12 repair dock top speed", ObservedTerrainCapPixelsPerSecond(9), dock.TopSpeedPixelsPerSecond, Verdict.Match),
