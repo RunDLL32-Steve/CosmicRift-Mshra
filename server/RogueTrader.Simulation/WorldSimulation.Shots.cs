@@ -14,7 +14,7 @@ public sealed partial class WorldSimulation
     /// <summary>The player's input with the controls a disabling hit has switched off left out.</summary>
     private ShipInput Allowed(ShipInput input)
     {
-        if (TickNumber < Player.ThrustOffUntil) input = input with { Thrust = 0 };
+        if (TickNumber < Player.ThrustOffUntil) input = input with { Thrust = 0, Strafe = 0 };
         if (TickNumber < Player.TurnOffUntil) input = input with { Turn = 0 };
         return input;
     }

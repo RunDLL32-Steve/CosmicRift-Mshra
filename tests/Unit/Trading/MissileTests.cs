@@ -105,12 +105,11 @@ public sealed class MissileTests
     }
 
     [Fact]
-    public void ARecordingKeepsTheMissileKey_AndAVersionFiveFileRefusesIt()
+    public void ARecordingKeepsTheMissileKey()
     {
         var bytes = new SimulationRecording(60, [new ShipInput(0, 0, false, Missile: true)], [], 1).ToBytes();
         Assert.Equal(new ShipInput(0, 0, false, Missile: true), Assert.Single(SimulationRecording.FromBytes(bytes).Inputs));
-        bytes[4] = 5;
-        Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(bytes));
+        // Older versions refuse the missile bit: ReplayHarnessTests.HistoricalVersionsReadZeroStrafeAndReplayOnTheSameCatalog.
     }
 
     [Fact]

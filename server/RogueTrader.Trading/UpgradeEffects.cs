@@ -36,6 +36,7 @@ public static class UpgradeEffects
             // Engine upgrades raise reverse thrust too: the original reverse value is "same as forward" (BackwardThrust -1, owner
             // decision 2026-11-02), so it follows the upgraded forward thrust.
             ReverseThrust = Scale(physics.ReverseThrust, Sum(e => e.ForwardThrust)),
+            // Strafe thrust stays the hull's own: it is a separate VEH field, and no source ties the engine item to it (NEW).
             MaximumSpeed = Scale(physics.MaximumSpeed, Sum(e => e.MaximumSpeed)),
             RotationSpeed = Scale(physics.RotationSpeed, Sum(e => e.RotationSpeed)),
         };
