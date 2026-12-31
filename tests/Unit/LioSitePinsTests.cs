@@ -167,14 +167,17 @@ public sealed class LioSitePinsTests
         Assert.Equal("TradingPostB", Row(rows, 22).Name);
         Assert.Equal("NorthernCross", Row(rows, 24).Name);
 
-        // Trading posts stand 48 pixels below their LIO point (OriginalMapBuilder's LIO offset);
-        // Northern Cross stands on LIO row 24 as the nearest open terrain-10 point in its 1500x1500 area.
+        // Trading posts stand 48 pixels in X and Y from their LIO point (OriginalMapBuilder's LIO offset);
+        // Northern Cross stands inside LIO row 24's 1500x1500 area, not at the LIO-minus-48 point.
         var a = Assert.Single(station.Outposts, o => o.LioRow == 21);
         Assert.Equal((Row(rows, 21).X - 48, Row(rows, 21).Y - 48), (a.X, a.Y));
         var b = Assert.Single(station.Outposts, o => o.LioRow == 22);
         Assert.Equal((Row(rows, 22).X - 48, Row(rows, 22).Y - 48), (b.X, b.Y));
         var northernCross = Assert.Single(station.Outposts, o => o.LioRow == 24);
         Assert.Equal(24, northernCross.LioRow);
+        Assert.InRange(northernCross.X, Row(rows, 24).X - 750f, Row(rows, 24).X + 750f);
+        Assert.InRange(northernCross.Y, Row(rows, 24).Y - 750f, Row(rows, 24).Y + 750f);
+        Assert.NotEqual((Row(rows, 24).X - 48f, Row(rows, 24).Y - 48f), (northernCross.X, northernCross.Y));
     }
 
     [RequiresOriginalAssetsFact]
@@ -206,6 +209,17 @@ public sealed class LioSitePinsTests
         Assert.Throws<OriginalDataFormatException>(() => Parse("5,v22,49,TradingPostA,4448,20848,0,0,0,-3"));
         Assert.Throws<OriginalDataFormatException>(() => Parse("99,v23,49,TradingPostA,4448,20848,0,0,0,-3"));
         Assert.Throws<OriginalDataFormatException>(() => Parse("5,v23,49"));
+    }
+
+    [Fact]
+    public void Parse_RejectsMixedValidAndInvalidType_WithoutMutatingInput()
+    {
+        // A valid first line does not rescue an invalid second line; the input bytes are unchanged.
+        var input = Encoding.Latin1.GetBytes(
+            "5,v23,49,TradingPostA,4448,20848,0,0,0,-3\n99,v23,50,TradingPostB,28112,7616,0,0,0,-3");
+        var before = input.ToArray();
+        Assert.Throws<OriginalDataFormatException>(() => OriginalLio.Parse(input, "Rogue.lio"));
+        Assert.Equal(before, input);
     }
 
     [RequiresOriginalAssetsFact]
