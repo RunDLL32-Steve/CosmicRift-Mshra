@@ -1,5 +1,9 @@
 # Changelog
 
+## RT-F160 Scrap Credits multi-unit acceptance — December 31, 2026
+
+-   RT-F160: 3 Wreckage traded at a Trading Post pay exactly 900 (3 x 300 from ITM row 90 f[31]) in one completion, with no `2008` or credit-item `19` left in the inventory; the shipped station has no `StationGood` id `19` and raw item 19 (mass 0, buy 0, sell -1) is pinned via the asset-gated catalog. Tests only; no production code changed. Evidence: `tests/Unit/Trading/ScrapCreditsAcceptanceTests.cs`, plan [rt-f160.md](server/RogueTrader.Trading/plan.d/rt-f160.md). Registry is now 397/35/362.
+
 ## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
 
 -   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/34/363. RT-F054 Hyper Beacon lifecycle stays open.
