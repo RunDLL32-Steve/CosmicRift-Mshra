@@ -11,9 +11,9 @@ public sealed class OriginalLioSoundTests
 {
     private static IReadOnlyList<OriginalLioSound> Rows() => OriginalLioSound.LoadRogue(OriginalAssets.Root!);
 
-    private static OriginalLioSound Expected(int row, int id, string name, int x, int y, int width, int height) =>
+    private static OriginalLioSound Expected(int row, int id, string name, int x, int y, int width, int height, int trailingField = 0) =>
         new(row, id, name, x, y, width, height, 0, -3, -1, 1000, true, 0, 0, 0, 500, -1, "None", "None",
-            0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0);
+            0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0, trailingField);
 
     private static string[] SoundFields()
     {
@@ -54,9 +54,9 @@ public sealed class OriginalLioSoundTests
         {
             Assert.Equal((0, -3, -1, 1000, true, 0, 0, 0, 500, -1), (r.RelativeId, r.HuntFrequency, r.Frequency, r.PlayOdds,
                 r.IsTriggeredOnEntry, r.TriggerDelay, r.SoundVolume, r.MinPlayerCount, r.MaxPlayerCount, r.InactiveFrame));
-            Assert.Equal(("None", "None", 0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0),
+            Assert.Equal(("None", "None", 0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0, 0),
                 (r.SoundGfxBlobName, r.SoundGfxBlobId, r.LightPermutation, r.PaletteOffset, r.Hue, r.Saturation, r.Value,
-                    r.AnimationTime, r.SoundBlobName, r.SoundBlobId, r.Simultaneous));
+                    r.AnimationTime, r.SoundBlobName, r.SoundBlobId, r.Simultaneous, r.TrailingField));
         });
     }
 
@@ -120,18 +120,59 @@ public sealed class OriginalLioSoundTests
     }
 
     [Fact]
-    public void From_TrailingFieldIsEnforcedButNotDecodedAndLimitsAsWritten()
+    public void From_TrailingFieldIsPreservedRawAndLimitsAsWritten()
     {
-        // Merged RT-F297/F298 shape: the emulator reads nothing at f[29], so rows differing only there
-        // decode to the same record; the 30-field count is still enforced (see From_RejectsWrongFieldCount).
+        // f[29] is preserved verbatim as a raw int (no meaning assigned), so rows differing only there
+        // decode to different records; the 30-field count is still enforced (see From_RejectsWrongFieldCount).
         var withZero = SoundFrom(SoundFields());
+        Assert.Equal(0, withZero.TrailingField);
         var f = SoundFields();
         f[OriginalLioSound.FTrailingField] = "7";
         f[OriginalLioSound.FMinPlayerCount] = "500";
         f[OriginalLioSound.FMaxPlayerCount] = "-1";
         var s = SoundFrom(f);
-        Assert.Equal(withZero with { MinPlayerCount = 500, MaxPlayerCount = -1 }, s);
+        Assert.Equal(withZero with { MinPlayerCount = 500, MaxPlayerCount = -1, TrailingField = 7 }, s);
+        Assert.Equal(7, s.TrailingField);
+        Assert.NotEqual(withZero, s);
         Assert.Equal((500, -1), (s.MinPlayerCount, s.MaxPlayerCount)); // no clamping, no limit interpretation
+        var negative = SoundFields();
+        negative[OriginalLioSound.FTrailingField] = "-5";
+        Assert.Equal(-5, SoundFrom(negative).TrailingField);
+    }
+
+    [Fact]
+    public void From_NonIntegerTrailingField_Throws()
+    {
+        var f = SoundFields();
+        f[OriginalLioSound.FTrailingField] = "loud";
+        Assert.Throws<OriginalDataFormatException>(() => SoundFrom(f));
+    }
+
+    [Fact]
+    public void From_DecodesSyntheticRowWithTrailingField42()
+    {
+        var f = SoundFields();
+        f[2] = "901"; f[3] = "\"SyntheticSound\"";
+        f[4] = "11"; f[5] = "22"; f[6] = "33"; f[7] = "44"; f[8] = "5"; f[9] = "-7";
+        f[10] = "7"; f[11] = "250"; f[12] = "0"; f[13] = "9"; f[14] = "33"; f[15] = "-1"; f[16] = "999"; f[17] = "-5";
+        f[18] = "GfxName"; f[19] = "gfxId";
+        for (var i = 20; i <= 25; i++) f[i] = (i - 18).ToString();
+        f[26] = "BlobName"; f[27] = "blobId"; f[28] = "8"; f[29] = "42";
+        Assert.Equal(new OriginalLioSound(1, 901, "SyntheticSound", 11, 22, 33, 44, 5, -7,
+            7, 250, false, 9, 33, -1, 999, -5, "GfxName", "gfxId", 2, 3, 4, 5, 6, 7,
+            "BlobName", "blobId", 8, 42), SoundFrom(f));
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void PinnedAmbientRows63And64_DecodeTheirOwnValues()
+    {
+        var rows = Rows();
+        Assert.Equal(new OriginalLioSound(63, 88, "AmbientA", 27006, 20942, 300, 400, 0, -3, -1, 1000, true, 0, 0, 0, 500, -1,
+            "GraziWeapons", "GraziBigMine", 0, 0, 0, 0, 0, 0, "SFAmbient", "space_radio_lp", 0, 0),
+            Assert.Single(rows, r => r.Row == 63));
+        Assert.Equal(new OriginalLioSound(64, 89, "AmbientB", 26558, 19438, 300, 400, 0, -3, -1, 1000, true, 0, 0, 0, 500, -1,
+            "GraziWeapons", "GraziBigMine", 0, 0, 0, 0, 0, 0, "SFAmbient", "ambience_lp", 0, 0),
+            Assert.Single(rows, r => r.Row == 64));
     }
 
     [Fact]
@@ -177,6 +218,7 @@ public sealed class OriginalLioSoundTests
     public void From_RejectsNullRow()
     {
         Assert.Throws<ArgumentNullException>(() => OriginalLioSound.From(null!));
+        Assert.Throws<ArgumentNullException>(() => OriginalLioSound.FromLio(null!));
     }
 
     [Fact]

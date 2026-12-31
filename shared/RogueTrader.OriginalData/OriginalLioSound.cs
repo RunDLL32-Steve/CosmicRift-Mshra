@@ -2,11 +2,11 @@ namespace RogueTrader.OriginalData;
 
 /// <summary>
 /// One LIO type 7 (Sound) row of the pinned Rogue.lio (RT-F297/F298 row 12 and RT-F329–RT-F334 rows 43–48),
-/// every field the emulator reads (f[10]..f[28]). Field order and meaning follow <c>LioInfo.Sound.cs</c> at
-/// bb97579 (RECONSTRUCTED, as in <see cref="OriginalLioKind"/>). The emulator reads only through f[28]
-/// (<see cref="Simultaneous"/>); f[29] is an unparsed trailing field (0 in all 15 pinned rows), so this reader
-/// enforces the 30-field count but exposes no name or value for f[29] (<see cref="FTrailingField"/> names its
-/// index only). Values are kept raw: no playback, trigger-radius or entry semantics are implied, and the box
+/// every field the emulator reads (f[10]..f[28]) plus the trailing f[29] preserved raw. Field order and
+/// meaning follow <c>LioInfo.Sound.cs</c> at bb97579 (RECONSTRUCTED, as in <see cref="OriginalLioKind"/>).
+/// The emulator reads only through f[28] (<see cref="Simultaneous"/>); f[29] is an unparsed trailing field
+/// (0 in all 15 pinned rows), exposed here only as the raw int <see cref="TrailingField"/> with no assigned
+/// meaning. Values are kept raw: no playback, trigger-radius or entry semantics are implied, and the box
 /// (X/Y/Width/Height) is not a docking boundary, trigger region, or safe zone.
 /// </summary>
 public sealed record OriginalLioSound(
@@ -15,12 +15,12 @@ public sealed record OriginalLioSound(
     int MinPlayerCount, int MaxPlayerCount, int InactiveFrame,
     string SoundGfxBlobName, string SoundGfxBlobId,
     int LightPermutation, int PaletteOffset, int Hue, int Saturation, int Value, int AnimationTime,
-    string SoundBlobName, string SoundBlobId, int Simultaneous)
+    string SoundBlobName, string SoundBlobId, int Simultaneous, int TrailingField)
 {
     /// <summary>LIO type number of a sound row.</summary>
     public const int LioType = 7;
 
-    /// <summary>Total field count of a sound row in the pinned file (f[0]..f[29]); f[29] is enforced but not decoded.</summary>
+    /// <summary>Total field count of a sound row in the pinned file (f[0]..f[29]).</summary>
     public const int FieldCount = 30;
 
     public const int FFrequency = 10, FPlayOdds = 11, FIsTriggeredOnEntry = 12, FTriggerDelay = 13, FSoundVolume = 14,
@@ -45,7 +45,7 @@ public sealed record OriginalLioSound(
             r.Value(FSoundGfxBlobName), r.Value(FSoundGfxBlobId),
             r.Int(FLightPermutation).Value, r.Int(FPaletteOffset).Value, r.Int(FHue).Value, r.Int(FSaturation).Value,
             r.Int(FValue).Value, r.Int(FAnimationTime).Value,
-            r.Value(FSoundBlobName), r.Value(FSoundBlobId), r.Int(FSimultaneous).Value);
+            r.Value(FSoundBlobName), r.Value(FSoundBlobId), r.Int(FSimultaneous).Value, r.Int(FTrailingField).Value);
     }
 
     /// <summary>Every sound row of the LIO rows, in file order.</summary>

@@ -2,7 +2,7 @@
 
 ## Dock Sound LIO pins — December 30, 2026
 
--   RT-F329–RT-F334: LIO/Rogue.lio rows 43–48 (Northern Cross DockD, Cassandra Dock, YankeeDockA–D) are pinned exactly through `OriginalLioSound`, decoding type 7 fields f[10]..f[28] with emulator (bb97579) labels only; f[29] is enforced at the 30-field count but not decoded (merged RT-F297/F298 shape). No playback, docking or trigger behaviour. Registry is now 397/35/362.
+-   RT-F329–RT-F334: LIO/Rogue.lio rows 43–48 (Northern Cross DockD, Cassandra Dock, YankeeDockA–D) are pinned exactly through `OriginalLioSound`, decoding type 7 fields f[10]..f[28] with emulator (bb97579) labels only; f[29] is preserved raw as `TrailingField` with no assigned meaning. No playback, docking or trigger behaviour. Registry is now 397/35/362.
 
 ## Original zone on this PC — December 30, 2026
 

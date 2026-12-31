@@ -41,7 +41,7 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 
 ## Next
 
-RT-F329–RT-F334 are pinned (card 207): LIO/Rogue.lio type 7 Sound rows 43–48 decoded by `OriginalLioSound` (f[10]..f[28] emulator labels only, f[29] enforced at the 30-field count but not decoded, box not a docking boundary). The `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`). Other type-7 rows stay open.
+RT-F329–RT-F334 are pinned (card 207): LIO/Rogue.lio type 7 Sound rows 43–48 decoded by `OriginalLioSound` (f[10]..f[28] emulator labels only, f[29] preserved raw as `TrailingField` with no assigned meaning, box not a docking boundary). The `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`). Other type-7 rows stay open.
 
 The original zone can be entered locally with [start-local-original.ps1](scripts/compatibility/plan.d/local-original-zone.md), using the modern FreeInfantry 1.59 client with no public server. Use it to look up original behaviour as RECONSTRUCTED evidence. RT-F380/F384/F387/F393 stay open; desktop use still needs the owner present.
 
