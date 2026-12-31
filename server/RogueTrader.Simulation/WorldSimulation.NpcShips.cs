@@ -43,7 +43,7 @@ public sealed partial class WorldSimulation
             if (!seen.Add(slot.Ship.Id))
                 throw new ArgumentException($"Duplicate NPC ship id '{slot.Ship.Id}'.", nameof(npcShips));
         }
-        _npcShips = npcShips.ToArray();
+        _npcShips = Array.AsReadOnly(npcShips.ToArray());
     }
 
     /// <summary>

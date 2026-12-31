@@ -1,6 +1,6 @@
 # Original feature master checklist projection
 
-397 entries;33 scoped completions,364 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
+397 entries;34 scoped completions,363 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
 
 -   [ ] RT-F001 - [Asp](FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](FEATURE_CATALOG.md#rt-f002)
@@ -293,7 +293,7 @@
 -   [x] RT-F289 - [LNebula2](FEATURE_CATALOG.md#rt-f289)
 -   [x] RT-F290 - [Planets - Moon1](FEATURE_CATALOG.md#rt-f290)
 -   [x] RT-F291 - [Planets - Moon0](FEATURE_CATALOG.md#rt-f291)
--   [ ] RT-F292 - [Cold Harbor SpawnA](FEATURE_CATALOG.md#rt-f292)
+-   [x] RT-F292 - [Cold Harbor SpawnA](FEATURE_CATALOG.md#rt-f292)
 -   [x] RT-F293 - [Northern CrossA](FEATURE_CATALOG.md#rt-f293)
 -   [x] RT-F294 - [Northern CrossB](FEATURE_CATALOG.md#rt-f294)
 -   [x] RT-F295 - [Northern CrossC](FEATURE_CATALOG.md#rt-f295)

@@ -31,14 +31,14 @@ public sealed class OriginalWarpField293F296Tests
         var map = TestWorld.RogueMap;
         (int LioRow, int LioX, int LioY, float X, float Y, int Width, int Height, int RelativeId, int HuntFrequency, int WarpGroup, WarpFieldMode Mode, int ModeParameter) Expected(int row, int lioX, int lioY, float x, float y, int w, int h, int relative, int group, WarpFieldMode mode, int param) =>
             (row, lioX, lioY, x, y, w, h, relative, -3, group, mode, param);
-        var actual = new[]
+        var expectedRows = new[]
         {
             Expected(7, 26176, 2976, 26128f, 2928f, 100, 80, 0, 0, WarpFieldMode.SpecificTeam, 1),
             Expected(8, 26176, 3616, 26128f, 3568f, 100, 80, 0, 0, WarpFieldMode.SpecificTeam, 1),
             Expected(9, 26496, 3296, 26448f, 3248f, 80, 100, 0, 0, WarpFieldMode.SpecificTeam, 1),
             Expected(10, 0, 0, -48f, -48f, 250, 250, 10, 10, WarpFieldMode.Anybody, 0),
         };
-        foreach (var expected in actual)
+        foreach (var expected in expectedRows)
         {
             var field = map.WarpFields.Single(f => f.LioRow == expected.LioRow);
             Assert.Equal(expected, (field.LioRow, field.LioX, field.LioY, field.X, field.Y, field.Width, field.Height, field.RelativeId, field.HuntFrequency, field.WarpGroup, field.Mode, field.ModeParameter));
