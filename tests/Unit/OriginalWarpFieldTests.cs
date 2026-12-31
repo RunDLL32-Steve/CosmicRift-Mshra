@@ -26,6 +26,8 @@ public sealed class OriginalWarpFieldTests
         Assert.Equal(new OriginalWarpField(10, 8, "HyperBuoyWarp", 0, 0, 250, 250, 10, -3, 0, 500, 0, 500, 10, OriginalWarpMode.Anybody, 0, ""), rows[10]);
         Assert.Equal(new OriginalWarpField(27, 56, "RandomHyperJump", 16576, 14608, 15000, 15000, 0, -3, 0, 500, 0, 500, 9, OriginalWarpMode.Anybody, 0, ""), rows[27]);
         Assert.Equal(new OriginalWarpField(28, 57, "DeepSpaceWarpA", 16832, 15888, 10000, 10000, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.Unassigned, 0, ""), rows[28]);
+        Assert.Equal(new OriginalWarpField(29, 58, "CassandraA", 25888, 21376, 350, 300, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 2, ""), rows[29]);
+        Assert.Equal(new OriginalWarpField(30, 61, "YankeeStationA", 6896, 27072, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""), rows[30]);
     }
 
     [RequiresOriginalAssetsFact]
