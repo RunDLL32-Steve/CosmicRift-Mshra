@@ -2,7 +2,7 @@
 
 ## RT-F292 Cold Harbor SpawnA closeout — December 30, 2026
 
--   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/25/372.
+-   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/30/367.
 
 ## Original zone on this PC — December 30, 2026
 
