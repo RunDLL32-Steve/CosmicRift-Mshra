@@ -75,6 +75,25 @@ public sealed class StationProfileSessionTests
             Assert.Contains(station.SitesOffering(SiteServices.Store), s => s.StationId == team.HomeStationId);
     }
 
+    [Fact]
+    public void ShippedRepairDockA_MatchesLioRow36Derivation()
+    {
+        var station = LoadStation();
+        var site = Assert.Single(station.ServiceSites, s => s.StationId == "repair_dock_a");
+        Assert.Single(station.ServiceSites, s => s.LioRow == 36);
+        Assert.Single(station.ServiceSites, s => s.Name == "Repair Dock A");
+        Assert.Single(station.SitesOffering(SiteServices.Repair), s => s.StationId == "repair_dock_a");
+        Assert.Equal(("repair_dock_a", "Repair Dock A", SiteServices.Repair, 1760f, 2976f, 250f, 36),
+            (site.StationId, site.Name, site.Service, site.X, site.Y, site.DockRadius, site.LioRow));
+        // LIO row 36 is (1808, 3024); the shipped site is that point minus the 48-pixel LVL offset.
+        Assert.Equal((1808 - 48, 3024 - 48), ((int)site.X, (int)site.Y));
+
+        // Repeated load returns the same shipped site.
+        var again = Assert.Single(LoadStation().ServiceSites, s => s.StationId == "repair_dock_a");
+        Assert.Equal((site.Name, site.Service, site.X, site.Y, site.DockRadius, site.LioRow),
+            (again.Name, again.Service, again.X, again.Y, again.DockRadius, again.LioRow));
+    }
+
     private static async Task<StationProfileSession> OpenAsync(IProfileRepository? repo = null, StationDefinition? station = null)
     {
         var session = new StationProfileSession(repo ?? new InMemoryProfileRepository(), station ?? LoadStation(), "starter_interceptor", TestCargo.Capacity);

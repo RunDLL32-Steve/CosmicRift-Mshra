@@ -610,6 +610,39 @@ public sealed class StationProfileSession
                 new Dictionary<string, int>()), ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Stable transaction id for one NPC ship kill: the same sector instance, sequence and NPC ship always give the same id, so a
+    /// retried or replayed grant is recognised as a duplicate and paid once, while the same NPC ship in a later sector instance
+    /// is a new kill. The distinct <c>npckill</c> kind keeps NPC ids from colliding with sector-target <c>kill</c> ids.
+    /// </summary>
+    public static string NpcKillTransactionId(string sectorInstanceId, long sequence, string npcShipId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sectorInstanceId);
+        ArgumentException.ThrowIfNullOrEmpty(npcShipId);
+        ArgumentOutOfRangeException.ThrowIfNegative(sequence);
+        // Length-prefix the string components: raw hyphen joining would let e.g. ("a-1", 2, "b") and
+        // ("a", 1, "2-b") produce the same identity and suppress a legitimate second grant.
+        return StableId("npckill", $"{sectorInstanceId.Length}:{sectorInstanceId}|{sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{npcShipId.Length}:{npcShipId}");
+    }
+
+    /// <summary>
+    /// Pays <see cref="KillReward"/> for an NPC ship the player destroyed (M2-14, same NEW reading of the raw [Cash] KillReward
+    /// as sector targets). Returns null when nothing is owed: no credits configured or another ship made the kill. Retry with
+    /// the same arguments after a refusal; the stable id makes the grant idempotent across retries, reloads and relaunches.
+    /// </summary>
+    public Task<TransactionResult?> GrantKillRewardAsync(string sectorInstanceId, NpcKill kill, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sectorInstanceId);
+        ArgumentNullException.ThrowIfNull(kill);
+        var profileId = RequireProfile();
+        if (KillReward.Credits <= 0 || kill.KillerShipId != WorldSimulation.PlayerShipId) return Task.FromResult<TransactionResult?>(null);
+        return GrantAsync();
+
+        async Task<TransactionResult?> GrantAsync() => await _processor.GrantRewardAsync(new TransactionContext(profileId, StationAccessVerified: false),
+            new GrantRewardRequest(NpcKillTransactionId(sectorInstanceId, kill.Sequence, kill.NpcShipId), profileId, $"npckill:{kill.NpcShipId}", KillReward.Credits,
+                new Dictionary<string, int>()), ct).ConfigureAwait(false);
+    }
+
     /// <summary>Stable transaction id for one pilot's payout from one pilot-versus-pilot kill: world instance, kill tick, victim and payee.</summary>
     public static string PilotKillTransactionId(string worldInstanceId, long tick, string victimId, string payeeId)
     {

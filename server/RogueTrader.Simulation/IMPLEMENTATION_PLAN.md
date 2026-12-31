@@ -17,6 +17,7 @@ The prototype uses explicit world units, seconds and radians from the [NEW/provi
 Queue M3 generic extraction and its local verification/review status are recorded in [plan.d/m3.md](plan.d/m3.md); it does not complete original mining. Shared server-owned deposit extraction (M3-08) is in [plan.d/m3-08.md](plan.d/m3-08.md) — NEW/provisional, not RT-F042 acceptance.
 
 -   **Done (in-process, NEW/provisional) — M3-04:** `WorldSimulation.AddJoinedShip` / `TickJoined` / `JoinedShips` (multi-ship sessions, see [server plan](../RogueTrader.Server/IMPLEMENTATION_PLAN.md)): joined ships step in join order with per-ship inputs, shared projectile/mining stepping; `Player` is untouched. Not transport/auth/combat acceptance.
+-   **Done (in-process, NEW/provisional) — M3-07:** joined ships are projectile/blast hit candidates via `ApplyDamage`/`ShieldRule.Hit`; `CombatEvents` (Hit/Kill/Respawn) and 60-tick `WarpResolver` respawn at definition maxima. See [Server plan.d/m3-07.md](../RogueTrader.Server/plan.d/m3-07.md).
 
 ## Outstanding original behavior work
 
