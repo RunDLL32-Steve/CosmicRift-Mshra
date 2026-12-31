@@ -1,6 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 34 scoped completions, 363 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 36 scoped completions, 361 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+
+Heavy Mass Driver and DeathRay weapon acceptance — December 31, 2026: shipped station weapon 1035 (ITM row 94) and Null Kill Station (VEH 405) cannon 1037 (row 95) pinned against the shipped derived data, including `UpgradeRefusal` hull eligibility and the absence of 1037 from the station offers (`tests/Unit/Trading/HeavyMassDriverDeathRayAcceptanceTests.cs`, plan [rt-f164-f165.md](../../server/RogueTrader.Trading/plan.d/rt-f164-f165.md)). Tests only; no production code changed; RT-F164–RT-F165 ticked, registry 397/36/361.
 
 Northern Cross and HyperBuoyWarp warp pins — December 30, 2026: LIO/Rogue.lio rows 7–10 are pinned exactly through `OriginalWarpField.LoadRogue`, with derived centres (LIO minus 48) on the shipped Rogue map and group 0 / group 10 `WarpResolver`/`TeamEntry.Recall` behaviour (`tests/Unit/OriginalWarpField293F296Tests.cs`, plan [rt-f293-f296.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f293-f296.md)). No production code changed; RT-F293–RT-F296 ticked, registry 397/28/369 at that commit. RT-F054 Hyper Beacon/buoy lifecycle stays open.
 

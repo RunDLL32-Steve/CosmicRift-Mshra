@@ -1,5 +1,9 @@
 # Changelog
 
+## Heavy Mass Driver and DeathRay weapon acceptance — December 31, 2026
+
+-   RT-F164–RT-F165: shipped station weapon 1035 (ITM/Rogue_mp.itm row 94) and Null Kill Station (VEH 405) cannon 1037 (row 95) are pinned against the shipped derived data, including `UpgradeRefusal` hull eligibility for fresh profiles and the absence of 1037 from the station offers. Tests only; no production code changed. Registry is now 397/36/361.
+
 ## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
 
 -   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/34/363. RT-F054 Hyper Beacon lifecycle stays open.

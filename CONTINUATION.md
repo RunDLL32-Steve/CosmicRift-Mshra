@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 34 scoped completions, 363 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 36 scoped completions, 361 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
@@ -40,6 +40,8 @@ The testbed now sells original guns, energy bombs, beam weapons, missile launche
 C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified and merged**. All 89 pinned archives / 1,262 members were actually checked; the full unit run passed 1,043, failed zero and skipped five unrelated key supplementals. Decoder 10/10, staging 4/4 and foundational integrity 46/46 passed. The [contract](docs/original-research/C1_BLO_READER_CONTRACT.md) and [dated log](docs/development-log/2026-11-02-c1-blo-reader.md) define the evidence and boundaries. No extraction, pixels, reference resolution, native/gameplay verification or feature completion follows; 397/22/375 unchanged. PR 116 merged November 3, 2026.
 
 ## Next
+
+RT-F164–RT-F165 are accepted (card 329): Heavy Mass Driver station weapon 1035 and DeathRay Null Kill Station (VEH 405) cannon 1037 pinned against the shipped derived data in `tests/Unit/Trading/HeavyMassDriverDeathRayAcceptanceTests.cs` (plan [rt-f164-f165.md](server/RogueTrader.Trading/plan.d/rt-f164-f165.md)). Tests only; no production code changed.
 
 RT-F293–RT-F296 are pinned (card 198): LIO/Rogue.lio warp rows 7–10 (Northern CrossA/B/C, HyperBuoyWarp) with derived centres LIO minus 48, and group 0 / group 10 resolver and recall behaviour. No production code changed; RT-F054 Hyper Beacon/buoy lifecycle stays open and the `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`).
 
