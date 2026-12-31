@@ -13,7 +13,7 @@ public sealed class OriginalLioSoundTests
 
     private static OriginalLioSound Expected(int row, int id, string name, int x, int y, int width, int height) =>
         new(row, id, name, x, y, width, height, 0, -3, -1, 1000, true, 0, 0, 0, 500, -1, "None", "None",
-            0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0, 0);
+            0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0);
 
     private static string[] SoundFields()
     {
@@ -54,9 +54,9 @@ public sealed class OriginalLioSoundTests
         {
             Assert.Equal((0, -3, -1, 1000, true, 0, 0, 0, 500, -1), (r.RelativeId, r.HuntFrequency, r.Frequency, r.PlayOdds,
                 r.IsTriggeredOnEntry, r.TriggerDelay, r.SoundVolume, r.MinPlayerCount, r.MaxPlayerCount, r.InactiveFrame));
-            Assert.Equal(("None", "None", 0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0, 0),
+            Assert.Equal(("None", "None", 0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0),
                 (r.SoundGfxBlobName, r.SoundGfxBlobId, r.LightPermutation, r.PaletteOffset, r.Hue, r.Saturation, r.Value,
-                    r.AnimationTime, r.SoundBlobName, r.SoundBlobId, r.Simultaneous, r.TrailingField));
+                    r.AnimationTime, r.SoundBlobName, r.SoundBlobId, r.Simultaneous));
         });
     }
 
@@ -120,25 +120,30 @@ public sealed class OriginalLioSoundTests
     }
 
     [Fact]
-    public void From_PreservesTrailingFieldUnreadAndLimitsAsWritten()
+    public void From_TrailingFieldIsEnforcedButNotDecodedAndLimitsAsWritten()
     {
+        // Merged RT-F297/F298 shape: the emulator reads nothing at f[29], so rows differing only there
+        // decode to the same record; the 30-field count is still enforced (see From_RejectsWrongFieldCount).
+        var withZero = SoundFrom(SoundFields());
         var f = SoundFields();
         f[OriginalLioSound.FTrailingField] = "7";
         f[OriginalLioSound.FMinPlayerCount] = "500";
         f[OriginalLioSound.FMaxPlayerCount] = "-1";
         var s = SoundFrom(f);
-        Assert.Equal(7, s.TrailingField);
+        Assert.Equal(withZero with { MinPlayerCount = 500, MaxPlayerCount = -1 }, s);
         Assert.Equal((500, -1), (s.MinPlayerCount, s.MaxPlayerCount)); // no clamping, no limit interpretation
     }
 
     [Fact]
-    public void From_CleansQuotedStringsLikeGetQuotedString()
+    public void From_QuotedStringsKeepTheirInteriorVerbatim()
     {
+        // Merged RT-F297/F298 shape: quoted interiors are kept as written (unlike the emulator's
+        // GetQuotedString trim); the pinned file's values carry no padding.
         var f = SoundFields();
         f[OriginalLioSound.FSoundBlobName] = "\"  SFAmbient  \"";
         f[OriginalLioSound.FSoundGfxBlobName] = "None"; // unquoted also accepted, as in the file
         var s = SoundFrom(f);
-        Assert.Equal("SFAmbient", s.SoundBlobName);
+        Assert.Equal("  SFAmbient  ", s.SoundBlobName);
         Assert.Equal("None", s.SoundGfxBlobName);
     }
 

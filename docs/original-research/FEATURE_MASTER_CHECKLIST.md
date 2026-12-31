@@ -1,6 +1,6 @@
 # Original feature master checklist projection
 
-397 entries;30 scoped completions,367 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
+397 entries;35 scoped completions,362 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
 
 -   [ ] RT-F001 - [Asp](FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](FEATURE_CATALOG.md#rt-f002)
@@ -288,11 +288,11 @@
 -   [ ] RT-F284 - [Manufactory - Munitions](FEATURE_CATALOG.md#rt-f284)
 -   [ ] RT-F285 - [Manufactory - Defense](FEATURE_CATALOG.md#rt-f285)
 -   [ ] RT-F286 - [Spectator](FEATURE_CATALOG.md#rt-f286)
--   [ ] RT-F287 - [Planets - Jupiter](FEATURE_CATALOG.md#rt-f287)
--   [ ] RT-F288 - [Planets - Mars](FEATURE_CATALOG.md#rt-f288)
--   [ ] RT-F289 - [LNebula2](FEATURE_CATALOG.md#rt-f289)
--   [ ] RT-F290 - [Planets - Moon1](FEATURE_CATALOG.md#rt-f290)
--   [ ] RT-F291 - [Planets - Moon0](FEATURE_CATALOG.md#rt-f291)
+-   [x] RT-F287 - [Planets - Jupiter](FEATURE_CATALOG.md#rt-f287)
+-   [x] RT-F288 - [Planets - Mars](FEATURE_CATALOG.md#rt-f288)
+-   [x] RT-F289 - [LNebula2](FEATURE_CATALOG.md#rt-f289)
+-   [x] RT-F290 - [Planets - Moon1](FEATURE_CATALOG.md#rt-f290)
+-   [x] RT-F291 - [Planets - Moon0](FEATURE_CATALOG.md#rt-f291)
 -   [ ] RT-F292 - [Cold Harbor SpawnA](FEATURE_CATALOG.md#rt-f292)
 -   [ ] RT-F293 - [Northern CrossA](FEATURE_CATALOG.md#rt-f293)
 -   [ ] RT-F294 - [Northern CrossB](FEATURE_CATALOG.md#rt-f294)

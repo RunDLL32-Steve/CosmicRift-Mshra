@@ -1,8 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 30 scoped completions, 367 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 35 scoped completions, 362 open.** No original feature or milestone acceptance flag changed in this documentation audit.
 
-Dock Sound LIO pins — December 30, 2026: LIO/Rogue.lio rows 43–48 are pinned exactly through `OriginalLioSound` (`tests/Unit/OriginalLioSoundTests.cs`, plan [rt-f329-f334.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f329-f334.md)): f[10]..f[28] as emulator labels only, f[29] raw unread, box not a docking boundary. RT-F329–RT-F334 ticked, registry 397/30/367; other type-7 rows stay open.
+Dock Sound LIO pins — December 30, 2026: LIO/Rogue.lio rows 43–48 are pinned exactly through `OriginalLioSound` (`tests/Unit/OriginalLioSoundTests.cs`, plan [rt-f329-f334.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f329-f334.md)): f[10]..f[28] as emulator labels only, f[29] enforced at the 30-field count but not decoded (merged RT-F297/F298 shape), box not a docking boundary. RT-F329–RT-F334 ticked, registry 397/35/362; other type-7 rows stay open.
 
 Original zone on this PC — December 30, 2026: [start and stop scripts](../../scripts/compatibility/plan.d/local-original-zone.md) run the original zone, a login server and a local-only client copy; joining and the ship picker were observed ([dated evidence](2026-12-30-local-original-zone.md)). What the client shows is RECONSTRUCTED evidence, and no feature box is ticked.
 
