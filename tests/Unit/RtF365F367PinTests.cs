@@ -17,7 +17,7 @@ public sealed class RtF365F367PinTests
     private static MineralFieldCatalog ShippedMinerals() => MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json"));
     private static DefenseSatelliteCatalog ShippedDefense() => DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json"));
 
-    // Raw field indexes kept by both loaders: f[4..22] and f[24..27] (f[23] is empty and not exposed).
+    // Raw field indexes kept by both loaders: f[4..22] and f[24..27]. f[23] is not in Raw or F(int): empty for mineral rows, the Announcement text for mold rows.
     private static readonly int[] RawIndexes = [.. Enumerable.Range(4, 19), 24, 25, 26, 27];
 
     private static void AssertRaw(IReadOnlyList<OriginalInt> raw, int[] expected)
