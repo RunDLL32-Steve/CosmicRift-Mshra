@@ -263,6 +263,7 @@ public sealed class StationProfileSession
         if (Station.Weapons.FirstOrDefault(w => w.Id == upgradeId) is { } weapon) return WeaponRefusal(profile, weapon);
         var upgrade = Station.Upgrades.FirstOrDefault(u => u.Id == upgradeId);
         if (profile is null || upgrade is null || profile.Upgrades.Contains(upgradeId)) return RejectionReason.None;
+        if (upgrade.Hulls.Count > 0 && !upgrade.Hulls.Contains(profile.ShipHullId ?? "")) return RejectionReason.WeaponNotForHull;
         if (upgrade.Effect == UpgradeEffect.None) return RejectionReason.UpgradeHasNoEffect;
         var active = UpgradeEffects.Active(Station, profile.Upgrades.Append(upgradeId));
         return active.Any(u => u.Id == upgradeId) ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;

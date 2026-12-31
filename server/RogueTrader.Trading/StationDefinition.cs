@@ -185,6 +185,12 @@ public sealed record StationUpgrade(string Id, string Name, long Price)
     public int MaxAllowed { get; init; }
     public UpgradeEffect Effect { get; init; } = UpgradeEffect.None;
     public string EffectBasis { get; init; } = "";
+    /// <summary>
+    /// The hulls that can carry it (ITM f[5] skill logic, RECONSTRUCTED/NEW for upgrades: the emulator never applies utility
+    /// fields; the reading follows the weapon precedent). Empty means unrestricted: armour and callers built without a hull
+    /// catalog leave it empty.
+    /// </summary>
+    public IReadOnlyList<string> Hulls { get; init; } = [];
 }
 
 /// <summary>

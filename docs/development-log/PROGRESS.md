@@ -1,6 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 34 scoped completions, 363 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 37 scoped completions, 360 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+
+Upgrade hull eligibility — December 31, 2026: Advanced Moltor Core, Bio Repellor Pods and Hyper Capacitor now carry ITM f[5] hull lists (`StationUpgrade.Hulls`, derived with `OriginalWeaponBuilder.HullsFor`) enforced in `StationProfileSession.UpgradeRefusal`; `data/stations/trading_outpost.json` regenerated and `UpgradeHullEligibility328Tests` passes. RECONSTRUCTED/NEW reading, see [rt-f161-f163.md](../../server/RogueTrader.Trading/plan.d/rt-f161-f163.md). RT-F161–RT-F163 ticked, registry 397/37/360.
 
 Northern Cross and HyperBuoyWarp warp pins — December 30, 2026: LIO/Rogue.lio rows 7–10 are pinned exactly through `OriginalWarpField.LoadRogue`, with derived centres (LIO minus 48) on the shipped Rogue map and group 0 / group 10 `WarpResolver`/`TeamEntry.Recall` behaviour (`tests/Unit/OriginalWarpField293F296Tests.cs`, plan [rt-f293-f296.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f293-f296.md)). No production code changed; RT-F293–RT-F296 ticked, registry 397/28/369 at that commit. RT-F054 Hyper Beacon/buoy lifecycle stays open.
 

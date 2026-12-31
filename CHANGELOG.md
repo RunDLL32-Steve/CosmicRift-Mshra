@@ -1,5 +1,9 @@
 # Changelog
 
+## Upgrade hull eligibility — December 31, 2026
+
+-   RT-F161–RT-F163: Advanced Moltor Core, Bio Repellor Pods and Hyper Capacitor now carry their ITM f[5] hull lists and `UpgradeRefusal` refuses hulls outside them (`WeaponNotForHull`). RECONSTRUCTED/NEW reading; `data/stations/trading_outpost.json` regenerated. Registry is now 397/37/360.
+
 ## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
 
 -   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/34/363. RT-F054 Hyper Beacon lifecycle stays open.

@@ -94,9 +94,9 @@ public sealed class StationProfileSessionTests
             (again.Name, again.Service, again.X, again.Y, again.DockRadius, again.LioRow));
     }
 
-    private static async Task<StationProfileSession> OpenAsync(IProfileRepository? repo = null, StationDefinition? station = null)
+    private static async Task<StationProfileSession> OpenAsync(IProfileRepository? repo = null, StationDefinition? station = null, string hull = "starter_interceptor")
     {
-        var session = new StationProfileSession(repo ?? new InMemoryProfileRepository(), station ?? LoadStation(), "starter_interceptor", TestCargo.Capacity);
+        var session = new StationProfileSession(repo ?? new InMemoryProfileRepository(), station ?? LoadStation(), hull, TestCargo.Capacity);
         Assert.True((await session.OpenOrCreateAsync(Profile)).Succeeded);
         return session;
     }
@@ -155,8 +155,8 @@ public sealed class StationProfileSessionTests
         Assert.Equal((10000L, (long?)7500), (boosters.Price, boosters.Sell));
         Assert.Equal((long?)0, armour.Sell); // every original armour resells for 0 credits (legal 0-credit sale)
         var repo = new InMemoryProfileRepository();
-        await repo.CreateAsync(PlayerProfile.CreateNew(Profile, 30000, "starter_interceptor")); // NEW fixture wallet
-        var session = await OpenAsync(repo, station);
+        await repo.CreateAsync(PlayerProfile.CreateNew(Profile, 30000, "2011")); // Excelsior: SuperBoosters' f[5] excludes the Asp starter hull (RT-F161–F163 gating)
+        var session = await OpenAsync(repo, station, hull: "2011");
         var wallet = session.Profile!.Wallet;
         Assert.Equal(TransactionStatus.Applied, (await session.BuyUpgradeAsync(boosters.Id, station.X, station.Y)).Status);
         Assert.Equal(TransactionStatus.Applied, (await session.BuyUpgradeAsync(armour.Id, station.X, station.Y)).Status);
@@ -270,7 +270,7 @@ public sealed class StationProfileSessionTests
     public async Task StationServices_OutsideDockRadius_AreRefused()
     {
         var station = LoadStation();
-        var session = await OpenAsync(station: station);
+        var session = await OpenAsync(station: station, hull: station.Upgrades[0].Hulls[0]); // eligible hull, so the dock check is what refuses
         var trade = station.Trades[0];
         await Give(session, trade.InputItemId, 2);
         var before = session.Profile;
@@ -312,7 +312,7 @@ public sealed class StationProfileSessionTests
     public async Task Upgrade_ThatWouldNotBecomeActive_IsRefusedWithoutCharge()
     {
         var station = LoadStation();
-        var session = await OpenAsync(station: station);
+        var session = await OpenAsync(station: station, hull: "2011"); // Super AfterBurners' f[5] excludes the Asp starter hull (RT-F161–F163 gating)
         var trade = station.Trades.OrderByDescending(t => t.CreditsPerUnit).First();
         for (var round = 0; round < 3; round++) // 9,000 credits; the hold takes 20 units at a time
         {
