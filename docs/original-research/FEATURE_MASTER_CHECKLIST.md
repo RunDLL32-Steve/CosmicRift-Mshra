@@ -1,6 +1,6 @@
 # Original feature master checklist projection
 
-397 entries;24 scoped completions,373 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
+397 entries;30 scoped completions,367 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
 
 -   [ ] RT-F001 - [Asp](FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](FEATURE_CATALOG.md#rt-f002)
@@ -330,12 +330,12 @@
 -   [ ] RT-F326 - [Northern Cross DockA](FEATURE_CATALOG.md#rt-f326)
 -   [ ] RT-F327 - [Northern Cross DockB](FEATURE_CATALOG.md#rt-f327)
 -   [ ] RT-F328 - [Northern Cross DockC](FEATURE_CATALOG.md#rt-f328)
--   [ ] RT-F329 - [Northern Cross DockD](FEATURE_CATALOG.md#rt-f329)
--   [ ] RT-F330 - [Cassandra Dock](FEATURE_CATALOG.md#rt-f330)
--   [ ] RT-F331 - [YankeeDockA](FEATURE_CATALOG.md#rt-f331)
--   [ ] RT-F332 - [YankeeDockB](FEATURE_CATALOG.md#rt-f332)
--   [ ] RT-F333 - [YankeeDockC](FEATURE_CATALOG.md#rt-f333)
--   [ ] RT-F334 - [YankeeDockD](FEATURE_CATALOG.md#rt-f334)
+-   [x] RT-F329 - [Northern Cross DockD](FEATURE_CATALOG.md#rt-f329)
+-   [x] RT-F330 - [Cassandra Dock](FEATURE_CATALOG.md#rt-f330)
+-   [x] RT-F331 - [YankeeDockA](FEATURE_CATALOG.md#rt-f331)
+-   [x] RT-F332 - [YankeeDockB](FEATURE_CATALOG.md#rt-f332)
+-   [x] RT-F333 - [YankeeDockC](FEATURE_CATALOG.md#rt-f333)
+-   [x] RT-F334 - [YankeeDockD](FEATURE_CATALOG.md#rt-f334)
 -   [ ] RT-F335 - [MeteorShowerB](FEATURE_CATALOG.md#rt-f335)
 -   [ ] RT-F336 - [Global Tellerium SpawnE](FEATURE_CATALOG.md#rt-f336)
 -   [ ] RT-F337 - [Global Tellerium SpawnF](FEATURE_CATALOG.md#rt-f337)

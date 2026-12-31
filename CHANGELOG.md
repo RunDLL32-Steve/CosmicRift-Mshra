@@ -1,5 +1,9 @@
 # Changelog
 
+## Dock Sound LIO pins — December 30, 2026
+
+-   RT-F329–RT-F334: LIO/Rogue.lio rows 43–48 (Northern Cross DockD, Cassandra Dock, YankeeDockA–D) are pinned exactly through `OriginalLioSound`, decoding type 7 fields f[10]..f[28] with emulator (bb97579) labels only and preserving f[29] raw unread. No playback, docking or trigger behaviour. Registry is now 397/30/367.
+
 ## Original zone on this PC — December 30, 2026
 
 -   NEW: `scripts/compatibility/start-local-original.ps1` starts the original Rogue Trader zone, our own login server and a local-only copy of your installed FreeInfantry client. `stop-local-original.ps1` stops them, and `-Clean` removes the copy. No public server or Steam is used, and no game file is in the repository. No feature box is ticked.
