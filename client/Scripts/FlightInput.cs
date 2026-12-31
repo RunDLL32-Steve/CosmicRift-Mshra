@@ -13,6 +13,9 @@ public static class FlightInput
         new("flight_reverse", "Reverse thrust", [Key.S, Key.Down]),
         new("flight_left", "Rotate left", [Key.A, Key.Left]),
         new("flight_right", "Rotate right", [Key.D, Key.Right]),
+        // NEW local defaults; the archived keys.txt names the actions but not their physical keys.
+        new("flight_strafe_left", "Strafe left", [Key.Q]),
+        new("flight_strafe_right", "Strafe right", [Key.E]),
         new("flight_fire", "Primary weapon", [Key.Space]),
         new("flight_bomb", "Fire bomb", [Key.B]), // NEW key: no original binding for the bomb slot is known
         new("flight_missile", "Fire missile", [Key.N]), // NEW key, for the same reason
@@ -80,7 +83,8 @@ public static class FlightInput
         LayMine: Input.IsActionPressed(MineAction),
         Bomb: Input.IsActionPressed("flight_bomb"),
         Missile: Input.IsActionPressed("flight_missile"),
-        Defense: Input.IsActionPressed(DefenseAction));
+        Defense: Input.IsActionPressed(DefenseAction),
+        Strafe: Input.GetAxis("flight_strafe_left", "flight_strafe_right"));
 
     /// <summary>True when <paramref name="key"/> is bound to any action in <see cref="Bindings"/>.</summary>
     public static bool IsBound(Key key) => Bindings.Any(binding =>

@@ -89,6 +89,24 @@ public sealed class UpgradeEffectsTests
     }
 
     [Fact]
+    public void EngineUpgradesLeaveSideThrustUnchanged()
+    {
+        // Policy recorded for the review of #124 (R1-3, NEW): side thrust is its own VEH field and no source ties an upgrade to it.
+        var station = Station();
+        var ship = new ShipDefinition { Physics = new ShipPhysics { ForwardThrust = 16870, ReverseThrust = 16870, StrafeThrust = 8250 } };
+        ship = ship with { Terrains = [new ShipTerrainFlight { Terrain = 9, Physics = ship.Physics with { StrafeThrust = 5620 } }] };
+        var engines = station.Upgrades.Where(u => u.Effect.ForwardThrust > 0).ToList();
+        Assert.NotEmpty(engines);
+        foreach (var engine in engines)
+        {
+            var upgraded = UpgradeEffects.Apply(ship, station, [engine.Id]);
+            Assert.True(upgraded.Physics.ForwardThrust > ship.Physics.ForwardThrust, engine.Name);
+            Assert.Equal(8250, upgraded.Physics.StrafeThrust);
+            Assert.Equal(5620, upgraded.TerrainFlight(9)!.Physics.StrafeThrust);
+        }
+    }
+
+    [Fact]
     public void SpeedAndEngineUpgrades_ScaleTheShiftBoostToo()
     {
         // Review R1-2 on #120: an upgraded ship must never boost slower or weaker than it flies.

@@ -1,6 +1,6 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 29 scoped completions, 368 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 30 scoped completions, 367 open.** No original feature or milestone acceptance flag changed in this documentation audit.
 
 Original zone on this PC — December 30, 2026: [start and stop scripts](../../scripts/compatibility/plan.d/local-original-zone.md) run the original zone, a login server and a local-only client copy; joining and the ship picker were observed ([dated evidence](2026-12-30-local-original-zone.md)). What the client shows is RECONSTRUCTED evidence, and no feature box is ticked.
 
@@ -13,6 +13,8 @@ Beam weapons, missiles and the Missile Manufactory — December 24, 2026: home s
 Armour and damage types — November 8, 2026: weapons carry their original hull damage type and the nine armours protect from ITM f[52..57] in the emulator's ignore-then-reduce order ([dated evidence](2026-11-08-armour-damage-types.md)). RT-F041 stays open (percent unit, Remove Armor flow, native check); 397/22/375 unchanged.
 
 Selected hull sprite correction — November 4, 2026: the client binds player artwork using the selected canonical vehicle ID, with the existing fallback for unmapped hulls. The [dated evidence](2026-11-04-selected-hull-sprite.md) records all twelve atlas bindings and picker/Hangar/reload/reopen checks in an isolated profile at world tick 0. Published as [PR 123](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/123); independent checks reproduce the binding and author sprint is SPRINT_VALID. Final exact-head review/CI/merge gates remain pending; original hull, banking and milestone acceptance stays open.
+
+G10 F7/K3 bounded local strafing — November 4, 2026: twelve original hulls derive terrain-0 lateral acceleration 82.5 px/s² from pinned VEH field 207 through the emulator reading, while the legacy Interceptor remains zero. Q/E are NEW conflict-safe remappable defaults; replay v8 records a float axis and v2 to v7 load zero. Focused acceptance evidence and remaining native gaps are in the [dated item log](2026-11-04-g10-f7-strafing.md). RT-F026/027/028 and G10 native parity remain open.
 
 ## C1 local raw-reader checkpoint — November 2, 2026
 

@@ -212,15 +212,11 @@ public sealed class DefensiveWeaponTests
     }
 
     [Fact]
-    public void ARecordingKeepsTheKey_AndAVersionSixFileRefusesIt()
+    public void ARecordingKeepsTheKey()
     {
         var bytes = new SimulationRecording(60, [Fire], [], 1).ToBytes();
         Assert.Equal(Fire, Assert.Single(SimulationRecording.FromBytes(bytes).Inputs));
-        bytes[4] = 6;
-        Assert.Throws<InvalidDataException>(() => SimulationRecording.FromBytes(bytes));
-        var older = new SimulationRecording(60, [new ShipInput(0, 0, false, Missile: true)], [], 1).ToBytes();
-        older[4] = 6;
-        Assert.True(Assert.Single(SimulationRecording.FromBytes(older).Inputs).Missile);
+        // Versions 6 and 7: ReplayHarnessTests.HistoricalVersionsReadZeroStrafeAndReplayOnTheSameCatalog and AVersionSevenDefensiveShotReadsWithNoStrafe_AndVersionEightKeepsBoth.
     }
 
     [Fact]
