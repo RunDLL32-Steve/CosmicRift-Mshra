@@ -1,6 +1,6 @@
 # Original feature master checklist projection
 
-397 entries;34 scoped completions,363 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
+397 entries;37 scoped completions,360 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
 
 -   [ ] RT-F001 - [Asp](FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](FEATURE_CATALOG.md#rt-f002)
@@ -366,9 +366,9 @@
 -   [ ] RT-F362 - [YankeeDefStatC](FEATURE_CATALOG.md#rt-f362)
 -   [ ] RT-F363 - [Global Iron SpawnA](FEATURE_CATALOG.md#rt-f363)
 -   [ ] RT-F364 - [Global Iron SpawnB](FEATURE_CATALOG.md#rt-f364)
--   [ ] RT-F365 - [Global Iron SpawnC](FEATURE_CATALOG.md#rt-f365)
--   [ ] RT-F366 - [Solar Mold Spawn](FEATURE_CATALOG.md#rt-f366)
--   [ ] RT-F367 - [MoldSporeSpawn](FEATURE_CATALOG.md#rt-f367)
+-   [x] RT-F365 - [Global Iron SpawnC](FEATURE_CATALOG.md#rt-f365)
+-   [x] RT-F366 - [Solar Mold Spawn](FEATURE_CATALOG.md#rt-f366)
+-   [x] RT-F367 - [MoldSporeSpawn](FEATURE_CATALOG.md#rt-f367)
 -   [ ] RT-F368 - [Original Keystroke Listing](FEATURE_CATALOG.md#rt-f368)
 -   [ ] RT-F369 - [Original Command Listing](FEATURE_CATALOG.md#rt-f369)
 -   [x] RT-F370 - [Original Messaging System](FEATURE_CATALOG.md#rt-f370)

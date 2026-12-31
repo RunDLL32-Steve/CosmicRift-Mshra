@@ -1,5 +1,9 @@
 # Changelog
 
+## Global Iron SpawnC, Solar Mold Spawn and MoldSporeSpawn pins — December 31, 2026
+
+-   RT-F365–RT-F367: LIO/Rogue.lio rows 79–81 (Global Iron SpawnC, Solar Mold Spawn, MoldSporeSpawn) are pinned field-by-field, raw through `OriginalMineralSpawns` / `OriginalSolarMoldSpawns` and shipped through `MineralFieldCatalog` / `DefenseSatelliteCatalog` (LIO minus 48, delays x6). Tests only; no production code changed. Registry is now 397/37/360. RT-F062 prizes/explosions stay open.
+
 ## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
 
 -   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/34/363. RT-F054 Hyper Beacon lifecycle stays open.

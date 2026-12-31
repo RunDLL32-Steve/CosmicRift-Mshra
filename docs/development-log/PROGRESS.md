@@ -1,6 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 34 scoped completions, 363 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 37 scoped completions, 360 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+
+Global Iron SpawnC, Solar Mold Spawn and MoldSporeSpawn pins — December 31, 2026: LIO/Rogue.lio rows 79–81 are pinned field-by-field through `OriginalMineralSpawns.Load` / `OriginalSolarMoldSpawns.Load` and the shipped `MineralFieldCatalog` / `DefenseSatelliteCatalog` (LIO minus 48, f[11]/f[12] x6; `tests/Unit/RtF365F367PinTests.cs`, 15 passed, 0 skipped, plan [rt-f365-f367.md](../../server/RogueTrader.Trading/plan.d/rt-f365-f367.md)). No production code changed; RT-F365–RT-F367 ticked, registry 397/37/360. RT-F062 prizes/explosions stay open.
 
 Northern Cross and HyperBuoyWarp warp pins — December 30, 2026: LIO/Rogue.lio rows 7–10 are pinned exactly through `OriginalWarpField.LoadRogue`, with derived centres (LIO minus 48) on the shipped Rogue map and group 0 / group 10 `WarpResolver`/`TeamEntry.Recall` behaviour (`tests/Unit/OriginalWarpField293F296Tests.cs`, plan [rt-f293-f296.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f293-f296.md)). No production code changed; RT-F293–RT-F296 ticked, registry 397/28/369 at that commit. RT-F054 Hyper Beacon/buoy lifecycle stays open.
 

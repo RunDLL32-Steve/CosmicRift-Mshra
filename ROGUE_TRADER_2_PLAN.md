@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;34 scoped completions,363 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;37 scoped completions,360 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1518,9 +1518,9 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F362 - [YankeeDefStatC](docs/original-research/FEATURE_CATALOG.md#rt-f362)
 -   [ ] RT-F363 - [Global Iron SpawnA](docs/original-research/FEATURE_CATALOG.md#rt-f363)
 -   [ ] RT-F364 - [Global Iron SpawnB](docs/original-research/FEATURE_CATALOG.md#rt-f364)
--   [ ] RT-F365 - [Global Iron SpawnC](docs/original-research/FEATURE_CATALOG.md#rt-f365)
--   [ ] RT-F366 - [Solar Mold Spawn](docs/original-research/FEATURE_CATALOG.md#rt-f366)
--   [ ] RT-F367 - [MoldSporeSpawn](docs/original-research/FEATURE_CATALOG.md#rt-f367)
+-   [x] RT-F365 - [Global Iron SpawnC](docs/original-research/FEATURE_CATALOG.md#rt-f365)
+-   [x] RT-F366 - [Solar Mold Spawn](docs/original-research/FEATURE_CATALOG.md#rt-f366)
+-   [x] RT-F367 - [MoldSporeSpawn](docs/original-research/FEATURE_CATALOG.md#rt-f367)
 -   [ ] RT-F368 - [Original Keystroke Listing](docs/original-research/FEATURE_CATALOG.md#rt-f368)
 -   [ ] RT-F369 - [Original Command Listing](docs/original-research/FEATURE_CATALOG.md#rt-f369)
 -   [x] RT-F370 - [Original Messaging System](docs/original-research/FEATURE_CATALOG.md#rt-f370)
