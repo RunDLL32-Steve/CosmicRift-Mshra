@@ -2,24 +2,27 @@ using RogueTrader.OriginalData;
 
 namespace RogueTrader.UnitTests;
 
+/// <summary>Blind pins for LIO/Rogue.lio warp rows 31 (YankeeStationB) and 32 (YankeeStationC).</summary>
 public sealed class OriginalWarpFieldYankeePinsTests
 {
     private static IReadOnlyList<OriginalWarpField> Rows() => OriginalWarpField.LoadRogue(OriginalAssets.Root!);
 
-    private static OriginalWarpField ExpectedB() => new(31, 62, "YankeeStationB", 6640, 27328, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, "");
-
-    private static OriginalWarpField ExpectedC() => new(32, 63, "YankeeStationC", 6896, 27584, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, "");
-
     [RequiresOriginalAssetsFact]
     public void YankeeStationB_Row31_MatchesFullRecord()
     {
-        Assert.Equal(ExpectedB(), Rows().Single(r => r.Row == 31));
+        var rows = Rows();
+        Assert.Equal(
+            new OriginalWarpField(31, 62, "YankeeStationB", 6640, 27328, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""),
+            rows.Single(r => r.Row == 31));
     }
 
     [RequiresOriginalAssetsFact]
     public void YankeeStationC_Row32_MatchesFullRecord()
     {
-        Assert.Equal(ExpectedC(), Rows().Single(r => r.Row == 32));
+        var rows = Rows();
+        Assert.Equal(
+            new OriginalWarpField(32, 63, "YankeeStationC", 6896, 27584, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""),
+            rows.Single(r => r.Row == 32));
     }
 
     [RequiresOriginalAssetsFact]
@@ -37,9 +40,10 @@ public sealed class OriginalWarpFieldYankeePinsTests
     [RequiresOriginalAssetsFact]
     public void GroupZero_TeamThree_HoldsRows30_31_32_56()
     {
-        var group0 = OriginalWarpGroup.Group(Rows()).Single(g => g.Id == 0);
-        Assert.Contains(Rows().Single(r => r.Row == 31), group0.Fields);
-        Assert.Contains(Rows().Single(r => r.Row == 32), group0.Fields);
+        var groups = OriginalWarpGroup.Group(Rows());
+        var group0 = groups.Single(g => g.Id == 0);
+        Assert.Contains(group0.Fields, f => f.Row == 31);
+        Assert.Contains(group0.Fields, f => f.Row == 32);
         var byTeam = group0.Fields
             .Where(f => f.Mode == OriginalWarpMode.SpecificTeam)
             .GroupBy(f => f.ModeParameter)
@@ -50,15 +54,17 @@ public sealed class OriginalWarpFieldYankeePinsTests
     [RequiresOriginalAssetsFact]
     public void YankeeBAndC_ShareTeamAndCountsButDifferBy256InPosition()
     {
-        var rows = Rows().ToDictionary(r => r.Row);
-        var b = rows[31];
-        var c = rows[32];
-        Assert.Equal(ExpectedB(), b);
-        Assert.Equal(ExpectedC(), c);
+        var rows = Rows();
+        var b = rows.Single(r => r.Row == 31);
+        var c = rows.Single(r => r.Row == 32);
+
+        Assert.Equal((31, 62, "YankeeStationB", 6640, 27328), (b.Row, b.Id, b.Name, b.X, b.Y));
+        Assert.Equal((32, 63, "YankeeStationC", 6896, 27584), (c.Row, c.Id, c.Name, c.X, c.Y));
         Assert.Equal(256, c.X - b.X);
         Assert.Equal(256, c.Y - b.Y);
         Assert.Equal(1, c.Row - b.Row);
         Assert.Equal(1, c.Id - b.Id);
+
         Assert.Equal(b.Width, c.Width);
         Assert.Equal(b.Height, c.Height);
         Assert.Equal(b.RelativeId, c.RelativeId);
@@ -71,46 +77,55 @@ public sealed class OriginalWarpFieldYankeePinsTests
         Assert.Equal(b.Mode, c.Mode);
         Assert.Equal(b.ModeParameter, c.ModeParameter);
         Assert.Equal(b.SkillLogic, c.SkillLogic);
+
+        // Identical apart from the differing identity/position fields.
+        Assert.Equal(b with { Row = c.Row, Id = c.Id, Name = c.Name, X = c.X, Y = c.Y }, c);
     }
 
     [RequiresOriginalAssetsFact]
     public void Rows31And32_UseRawLioPositionNotShiftedBy48()
     {
-        var rows = Rows().ToDictionary(r => r.Row);
-        Assert.Equal((6640, 27328), (rows[31].X, rows[31].Y));
-        Assert.Equal((6896, 27584), (rows[32].X, rows[32].Y));
-        Assert.NotEqual((6592, 27280), (rows[31].X, rows[31].Y));
-        Assert.NotEqual((6848, 27536), (rows[32].X, rows[32].Y));
-        Assert.Equal(48, 6640 - 6592);
-        Assert.Equal(48, 27328 - 27280);
-        Assert.Equal(48, 6896 - 6848);
-        Assert.Equal(48, 27584 - 27536);
+        var rows = Rows();
+        var b = rows.Single(r => r.Row == 31);
+        var c = rows.Single(r => r.Row == 32);
+
+        Assert.Equal((6640, 27328), (b.X, b.Y));
+        Assert.Equal((6896, 27584), (c.X, c.Y));
+        Assert.NotEqual((6592, 27280), (b.X, b.Y));
+        Assert.NotEqual((6848, 27536), (c.X, c.Y));
+        Assert.NotEqual((6592, 27280), (c.X, c.Y));
+        Assert.NotEqual((6848, 27536), (b.X, b.Y));
     }
 
     [RequiresOriginalAssetsFact]
     public void MissingAssetsRoot_ThrowsAssetIntegrityException_AndValidReloadIsUnchanged()
     {
-        var missing = Path.Combine(Path.GetTempPath(), "glimmer-blind-247-missing-" + Guid.NewGuid().ToString("N"));
+        var missing = Path.Combine(Path.GetTempPath(), "cosmicrift-missing-assets-" + Guid.NewGuid().ToString("N"));
         Assert.False(Directory.Exists(missing));
+        Assert.False(File.Exists(missing));
+
         var ex = Assert.Throws<AssetIntegrityException>(() => OriginalWarpField.LoadRogue(missing));
         Assert.Equal(AssetIntegrityFailure.Missing, ex.Failure);
         Assert.Equal("LIO/Rogue.lio", ex.RelativePath);
-        Assert.False(Directory.Exists(missing));
-        var rows = Rows().ToDictionary(r => r.Row);
-        Assert.Equal(ExpectedB(), rows[31]);
-        Assert.Equal(ExpectedC(), rows[32]);
+
+        var rows = Rows();
+        Assert.Equal(
+            new OriginalWarpField(31, 62, "YankeeStationB", 6640, 27328, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""),
+            rows.Single(r => r.Row == 31));
+        Assert.Equal(
+            new OriginalWarpField(32, 63, "YankeeStationC", 6896, 27584, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""),
+            rows.Single(r => r.Row == 32));
     }
 
     [RequiresOriginalAssetsFact]
     public void NullAssetsRoot_ThrowsArgumentNullException_AndValidReloadIsUnchanged()
     {
         Assert.Throws<ArgumentNullException>(() => OriginalWarpField.LoadRogue(null!));
-        var rows = Rows().ToDictionary(r => r.Row);
-        Assert.Equal(62, rows[31].Id);
-        Assert.Equal("YankeeStationB", rows[31].Name);
-        Assert.Equal((6640, 27328), (rows[31].X, rows[31].Y));
-        Assert.Equal(63, rows[32].Id);
-        Assert.Equal("YankeeStationC", rows[32].Name);
-        Assert.Equal((6896, 27584), (rows[32].X, rows[32].Y));
+
+        var rows = Rows();
+        var b = rows.Single(r => r.Row == 31);
+        var c = rows.Single(r => r.Row == 32);
+        Assert.Equal((31, 62, "YankeeStationB", 6640, 27328), (b.Row, b.Id, b.Name, b.X, b.Y));
+        Assert.Equal((32, 63, "YankeeStationC", 6896, 27584), (c.Row, c.Id, c.Name, c.X, c.Y));
     }
 }
