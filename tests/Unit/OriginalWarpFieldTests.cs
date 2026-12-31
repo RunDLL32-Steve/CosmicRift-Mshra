@@ -28,6 +28,8 @@ public sealed class OriginalWarpFieldTests
         Assert.Equal(new OriginalWarpField(28, 57, "DeepSpaceWarpA", 16832, 15888, 10000, 10000, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.Unassigned, 0, ""), rows[28]);
         Assert.Equal(new OriginalWarpField(29, 58, "CassandraA", 25888, 21376, 350, 300, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 2, ""), rows[29]);
         Assert.Equal(new OriginalWarpField(30, 61, "YankeeStationA", 6896, 27072, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""), rows[30]);
+        Assert.Equal(new OriginalWarpField(31, 62, "YankeeStationB", 6640, 27328, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""), rows[31]);
+        Assert.Equal(new OriginalWarpField(32, 63, "YankeeStationC", 6896, 27584, 100, 100, 0, -3, 0, 500, 0, 500, 0, OriginalWarpMode.SpecificTeam, 3, ""), rows[32]);
     }
 
     [RequiresOriginalAssetsFact]
