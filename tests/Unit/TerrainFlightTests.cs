@@ -160,6 +160,35 @@ public sealed class TerrainFlightTests
         Assert.True(open.Player.Energy < open.Player.Definition.Reactor.MaximumEnergy);
     }
 
+    [Theory]
+    [InlineData((byte)9, 1f)]
+    [InlineData((byte)10, -1f)]
+    [InlineData((byte)15, 1f)]
+    public void StrafeInADockUsesTheTerrainsForceAndPaysItsFriction(byte terrain, float axis)
+    {
+        const float heading = 0.7f;
+        var world = World(Hull("original_asp.json"), Map(terrain), heading: heading);
+        var flight = world.Player.Definition.TerrainFlight(terrain)!;
+        var keep = WorldSimulation.TerrainSpeedRetainedPerTick(flight);
+        Assert.Equal(56.2f, flight.Physics.StrafeThrust / flight.Physics.Mass, 3); // raw 15 here, 22 in open space
+        Assert.True(keep < 1);
+        var right = new Vector2(-MathF.Sin(heading), MathF.Cos(heading));
+
+        world.Tick(new ShipInput(0, 0, false, Strafe: axis));
+        TestWorld.Near(right * (axis * 56.2f / WorldSimulation.TickRate * keep), world.Player.Velocity, 0.0001f);
+
+        // Held long enough, it settles where friction takes what the thrust adds, still straight to the side.
+        TestWorld.Tick(world, 900, new ShipInput(0, 0, false, Strafe: axis));
+        TestWorld.Near(right * (axis * 56.2f / WorldSimulation.TickRate * keep / (1 - keep)), world.Player.Velocity, 0.01f);
+
+        // A dock whose strafe force is large still holds the ship to the dock's top speed.
+        var strong = Hull("original_asp.json");
+        strong = strong with { Terrains = [flight with { Physics = flight.Physics with { StrafeThrust = 10_000_000 } }] };
+        var capped = World(strong, Map(terrain), heading: heading);
+        capped.Tick(new ShipInput(0, 0, false, Strafe: axis));
+        TestWorld.Near(right * (axis * flight.Physics.MaximumSpeed), capped.Player.Velocity, 0.01f);
+    }
+
     [Fact]
     public void TheShipKeepsItsOwnDefinitionAfterADockTick()
     {
@@ -217,6 +246,13 @@ public sealed class TerrainFlightTests
         Rejects(asp with { Terrains = [dock with { Physics = dock.Physics with { Mass = 50 } }] });
         Rejects(asp with { Terrains = [dock with { FrictionPerTenMilliseconds = -0.01f }] });
         Rejects(asp with { Terrains = [dock with { FrictionPerTenMilliseconds = 0.1f }] });
+        foreach (var force in new[] { -1f, float.NaN, float.PositiveInfinity })
+            Rejects(asp with { Terrains = [dock with { Physics = dock.Physics with { StrafeThrust = force } }] });
+        // Finite on its own, but force / mass overflows.
+        var light = asp with { Physics = asp.Physics with { Mass = 0.5f }, Hyper = null };
+        var lightDock = dock with { Physics = dock.Physics with { Mass = 0.5f } };
+        _ = new GameCatalog(light with { Terrains = [lightDock] }, Weapon(asp), new SectorDefinition());
+        Rejects(light with { Terrains = [lightDock with { Physics = lightDock.Physics with { StrafeThrust = float.MaxValue } }] });
         Rejects(asp with { Terrains = [dock with { Hyper = asp.Hyper! with { MaximumSpeed = 1000 } }] });
         _ = new GameCatalog(asp, Weapon(asp), new SectorDefinition());
     }

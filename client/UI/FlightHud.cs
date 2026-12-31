@@ -105,14 +105,18 @@ public partial class FlightHud : CanvasLayer
         mission.AddChild(keyListing);
 
         var bottom = Panel();
+        bottom.Name = "ControlHintPanel";
         bottom.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
         bottom.OffsetLeft = 22;
         bottom.OffsetRight = -22;
-        bottom.OffsetTop = -58;
+        bottom.OffsetTop = -76;
         bottom.OffsetBottom = -20;
         root.AddChild(bottom);
-        _controls = Label("", 13, Muted);
+        _controls = Label("", 12, Muted);
+        _controls.Name = "ControlHint";
         bottom.AddChild(_controls);
+        _controls.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _controls.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _controls.HorizontalAlignment = HorizontalAlignment.Center;
         _controls.VerticalAlignment = VerticalAlignment.Center;
 
@@ -257,12 +261,13 @@ public partial class FlightHud : CanvasLayer
         _menu.AddChild(shade);
         var box = Panel();
         box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        box.OffsetLeft = -290;
-        box.OffsetRight = 290;
-        box.OffsetTop = -345;
-        box.OffsetBottom = 345;
+        box.OffsetLeft = -450;
+        box.OffsetRight = 450;
+        box.OffsetTop = -350;
+        box.OffsetBottom = 350;
         _menu.AddChild(box);
         var column = Column(box);
+        column.AddThemeConstantOverride("separation", 3);
         column.AddChild(Label("FLIGHT PAUSED", 26, TextColor));
         column.AddChild(Label("CONTROLS", 13, Teal));
         _bindingHint = Label("Click a binding, then press a new key. Changes save automatically.", 13, Muted);
@@ -369,7 +374,7 @@ public partial class FlightHud : CanvasLayer
     {
         foreach (var binding in FlightInput.Bindings)
             if (_bindingButtons.TryGetValue(binding.Action, out var button)) button.Text = FlightInput.Display(binding.Action);
-        _controls.Text = $"{FlightInput.Display("flight_forward")} thrust   ·   {FlightInput.Display("flight_reverse")} reverse   ·   {FlightInput.Display("flight_left")} / {FlightInput.Display("flight_right")} turn   ·   {FlightInput.Display("flight_fire")} fire   ·   {FlightInput.Display("flight_reset")} reset   ·   {FlightInput.Display("station_dock")} dock   ·   {FlightInput.Display(FlightInput.MapAction)} map   ·   {FlightInput.Display(FlightInput.HyperJumpAction)} hyper jump   ·   {FlightInput.Display(FlightInput.HyperRecallAction)} recall   ·   {FlightInput.Display("flight_pause")} controls";
+        _controls.Text = $"{FlightInput.Display("flight_forward")} thrust   ·   {FlightInput.Display("flight_reverse")} reverse   ·   {FlightInput.Display("flight_left")} / {FlightInput.Display("flight_right")} turn   ·   {FlightInput.Display("flight_strafe_left")} / {FlightInput.Display("flight_strafe_right")} strafe   ·   {FlightInput.Display("flight_fire")} fire   ·   {FlightInput.Display("flight_reset")} reset   ·   {FlightInput.Display("station_dock")} dock   ·   {FlightInput.Display(FlightInput.MapAction)} map   ·   {FlightInput.Display(FlightInput.HyperJumpAction)} hyper jump   ·   {FlightInput.Display(FlightInput.HyperRecallAction)} recall   ·   {FlightInput.Display("flight_pause")} controls";
     }
 
     private static ProgressBar Meter(VBoxContainer parent, string caption, Color color)

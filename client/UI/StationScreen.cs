@@ -40,6 +40,8 @@ public partial class StationScreen : CanvasLayer
     /// <summary>The pilot pressed FLY on an owned ship in the Hangar.</summary>
     public event Action<string>? SwitchShipRequested;
     public event Action? CloseRequested;
+    /// <summary>The pilot asked for the next site in range (structures built close together).</summary>
+    public event Action? NextSiteRequested;
 
     private readonly StationDefinition _station;
     private Label _credits = null!;
@@ -55,6 +57,7 @@ public partial class StationScreen : CanvasLayer
     private VBoxContainer _hulls = null!;
     private VBoxContainer _hangar = null!;
     private Label _title = null!;
+    private Button _nextSite = null!;
     private string _service = SiteServices.Store;
     private string _siteName;
     private string? _siteId;
@@ -128,8 +131,24 @@ public partial class StationScreen : CanvasLayer
         column.AddChild(_status);
         var close = FlightHud.Button("UNDOCK  /  ESC");
         close.Name = "StationClose";
+        close.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         close.Pressed += () => CloseRequested?.Invoke();
-        column.AddChild(close);
+        _nextSite = FlightHud.Button("");
+        _nextSite.Name = "StationNextSite";
+        _nextSite.Visible = false;
+        _nextSite.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _nextSite.Pressed += () => NextSiteRequested?.Invoke();
+        var bottom = new HBoxContainer();
+        bottom.AddChild(_nextSite);
+        bottom.AddChild(close);
+        column.AddChild(bottom);
+    }
+
+    /// <summary>Offers the next site in range by name; null when the open one is the only one.</summary>
+    public void SetNextSite(string? name)
+    {
+        _nextSite.Visible = name is not null;
+        _nextSite.Text = name is null ? "" : $"GO TO {name.ToUpperInvariant()}";
     }
 
     /// <summary>The pages a site of <paramref name="service"/> offers, the first one shown when docking.</summary>

@@ -304,6 +304,23 @@ public sealed class DisablingWeaponTests
         Assert.NotEqual(velocity, world.Player.Velocity);
     }
 
+    [Theory]
+    [InlineData(BioPulse, 30)]
+    [InlineData(Disabler, 180)]
+    public void SideThrustStopsWithTheThrust(string id, int ticks)
+    {
+        var world = World(Weapon(id), 290);
+        world.ApplyPlayerDefinition(world.Player.Definition with { Physics = world.Player.Definition.Physics with { StrafeThrust = 8250 } });
+        FireAndExplode(world);
+        Assert.Equal(world.TickNumber + 1 + ticks, world.Player.ThrustOffUntil);
+        var velocity = world.Player.Velocity;
+        var aside = new ShipInput(0, 0, false, Strafe: 1);
+        TestWorld.Tick(world, ticks, aside);
+        Assert.Equal(velocity, world.Player.Velocity);
+        world.Tick(aside);
+        Assert.NotEqual(velocity, world.Player.Velocity);
+    }
+
     [Fact]
     public void ASecondHitStartsTheTimeAnew()
     {

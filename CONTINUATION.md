@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 35 scoped completions, 362 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 40 scoped completions, 357 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
@@ -43,15 +43,19 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 
 RT-F329–RT-F334 are pinned (card 207): LIO/Rogue.lio type 7 Sound rows 43–48 decoded by `OriginalLioSound` (f[10]..f[28] emulator labels only, f[29] preserved raw as `TrailingField` with no assigned meaning, box not a docking boundary). The `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`). Other type-7 rows stay open.
 
+RT-F293–RT-F296 are pinned (card 198): LIO/Rogue.lio warp rows 7–10 (Northern CrossA/B/C, HyperBuoyWarp) with derived centres LIO minus 48, and group 0 / group 10 resolver and recall behaviour. No production code changed; RT-F054 Hyper Beacon/buoy lifecycle stays open and the `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`).
+
 The original zone can be entered locally with [start-local-original.ps1](scripts/compatibility/plan.d/local-original-zone.md), using the modern FreeInfantry 1.59 client with no public server. Use it to look up original behaviour as RECONSTRUCTED evidence. RT-F380/F384/F387/F393 stay open; desktop use still needs the owner present.
 
-RT-F287–RT-F291 typed data pin landed: `OriginalParallax` reads the five LIO/Rogue.lio type 9 rows with raw f[10]..f[20] preserved and uninterpreted (see `shared/RogueTrader.OriginalData/plan.d/rt-f287-f291.md`); rendering, sprite resolution and parallax motion (RT-F066) stay open. Registry is now 397/35/362.
+RT-F287–RT-F291 typed data pin landed: `OriginalParallax` reads the five LIO/Rogue.lio type 9 rows with raw f[10]..f[20] preserved and uninterpreted (see `shared/RogueTrader.OriginalData/plan.d/rt-f287-f291.md`); rendering, sprite resolution and parallax motion (RT-F066) stay open. Registry is now 397/40/357.
 
 Selected-hull sprite correction merged as [PR 123](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/123). All twelve canonical vehicle IDs now select their own atlas, and legacy/unmapped hulls retain the geometric fallback. Evidence: [dated evidence](docs/development-log/2026-11-04-selected-hull-sprite.md) and [client item plan](client/plan.d/selected-hull-sprite.md); do not count this binding fix as original hull/pose parity or change 397/22/375.
 
 C7 [PR 117](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/117) is merged; scoped library acceptance is verified. Live integration and master M3 remain open. C1 is merged in [PR 116](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/116); do not reclaim its raw reader or close RT-F023/RT-F069 from raw byte access.
 
 G9 is CLAIMED / in progress on `claim/g9-dependency-checkpoint`; the [ledger](scripts/original-assets/plan.d/g9.md) indexes accepted dated evidence and remaining scope. Current [initialized reset-input observation](docs/development-log/2026-10-19-g9-reset-input-observation.md) captures the selected standalone initialized object before newArena; use the [branch log](docs/development-log/cloud/claim-g9-dependency-checkpoint.md) and its current PR for live workflow status. PR85 conditional lifecycle source and PR76 selected catalog are accepted dated history. Follow that live workflow record before selecting remaining G9 work from the ledger; preserve earlier accepted results; native consumers/gameplay/full closure and original feature boxes stay open,397/22/375/raw609/eight unchanged. No claim release or M5 work follows.
+
+G10 F7/K3 local strafe is in review as [PR 124](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/124), reworked on December 31, 2026 on current main: all twelve original hulls strafe in open space, docks and trade zones, Q/E are NEW rebindable defaults, and replay version 8 stores the axis. See the [dated evidence](docs/development-log/2026-11-04-g10-f7-strafing.md) and [design](docs/architecture/G10_F7_STRAFING.md). Network input and native comparison remain open, and so do RT-F026/027/028.
 
 Queue M3 generic mining merged in [PR 60](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/60) at `1037592dc48991d61ccc8900374b1f371da58368` after independent exact-head review and successful Windows CI; see [local evidence](docs/development-log/2026-10-18-m3-mining.md). The generic slice is completed queue history; do not reclaim it. Original RT-F042 remains open. Next integration remains M8 client input/HUD and the original equipment/spawn/evaluator bindings after their dependencies are validated. Mining intent is not carried by the current Protocol codec; transport integration remains outside M3.
 
