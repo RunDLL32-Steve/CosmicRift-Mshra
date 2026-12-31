@@ -245,6 +245,67 @@ public sealed class OriginalLevelTests
         }
     }
 
+    [RequiresOriginalAssetsFact]
+    public void RepairDockA_LioRow36_MatchesGoldenPin()
+    {
+        var lio = OriginalLio.LoadRogue(OriginalAssets.Root!);
+        var row = Assert.Single(lio, r => r.Row == 36);
+        Assert.Single(lio, r => r.Name == "RepairDockA");
+        Assert.Single(lio, r => r.Id == 67);
+        Assert.Equal((OriginalLioKind.Hide, "v23", 67, "RepairDockA", 1808, 3024, 0, 0, 0, -3),
+            (row.Kind, row.Version, row.Id, row.Name, row.X, row.Y, row.Width, row.Height, row.RelativeId, row.HuntFrequency));
+        Assert.Equal("5", row.Record.Value(0));
+        Assert.Equal(28, row.Record.FieldCount);
+        Assert.Equal(18, row.TypeFields.Count);
+        Assert.Equal(new[] { "1", "0", "0", "0", "0", "500", "0", "99999", "1", "-1", "-407", "0", "0", "", "0", "0", "0", "0" },
+            row.Record.Fields.Skip(10).Select(f => f.Value).ToArray());
+        foreach (var (index, expected) in new[] { (10, 1), (11, 0), (12, 0), (13, 0), (14, 0), (15, 500), (16, 0), (17, 99999), (18, 1), (19, -1), (20, -407), (21, 0), (22, 0), (24, 0), (25, 0), (26, 0), (27, 0) })
+            Assert.Equal(expected, row.Record.Int(index).Value);
+        Assert.Equal("", row.Record.Value(23));
+        // f[20] = -407 is the RepairDock vehicle actor OriginalStationBuilder selects on; no tail meaning is decoded here.
+        Assert.Equal(-407, row.Record.Int(20).Value);
+
+        // Repeated load returns the same pinned row, not a mutated or reordered copy.
+        var again = Assert.Single(OriginalLio.LoadRogue(OriginalAssets.Root!), r => r.Row == 36);
+        Assert.Equal((row.Kind, row.Version, row.Id, row.Name, row.X, row.Y, row.Record.FieldCount),
+            (again.Kind, again.Version, again.Id, again.Name, again.X, again.Y, again.Record.FieldCount));
+        Assert.Equal(row.Record.Fields.Skip(10).Select(f => f.Value).ToArray(),
+            again.Record.Fields.Skip(10).Select(f => f.Value).ToArray());
+    }
+
+    [RequiresOriginalLevelFact]
+    public void RepairDockA_PointLandsOnTerrain9()
+    {
+        var row = Assert.Single(OriginalLio.LoadRogue(OriginalAssets.Root!), r => r.Row == 36);
+        var (tx, ty) = Rogue.Value.CollisionGrid.TileAtPixel(row.X, row.Y);
+        Assert.Equal(9, Rogue.Value.CollisionGrid.TerrainAt(tx, ty));
+        Assert.False(Rogue.Value.CollisionGrid.IsBlocked(tx, ty));
+    }
+
+    [Fact]
+    public void SyntheticLio_MixedDuplicateAndInvalidRowsAreHandledExplicitly()
+    {
+        const string golden = "5,v23,67,\"RepairDockA\",1808,3024,0,0,0,-3,     1,0,0,0, 0,500,0,99999, 1,-1,-407, 0,0,,0,0, 0,0";
+        const string other = "5,v23,11,\"RefineryA\",10752,624,0,0,0,-3,     1,0,0,0, 0,500,0,99999, 1,-1,-400, 0,0,,0,0, 0,0";
+        // A second row with the same name but a different id: Parse keeps both, it does not merge or reject duplicates.
+        const string duplicateName = "5,v23,68,\"RepairDockA\",27616,1904,0,0,0,-3,     1,0,0,0, 0,500,0,99999, 1,-1,-407, 0,0,,0,0, 0,0";
+        var rows = OriginalLio.Parse(Encoding.Latin1.GetBytes(golden + "\r\n" + other + "\r\n" + duplicateName + "\r\n"), "t.lio");
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(2, rows.Count(r => r.Name == "RepairDockA"));
+        Assert.Equal(new[] { 67, 11, 68 }, rows.Select(r => r.Id).ToArray());
+        Assert.Equal(1, rows.Count(r => r.Record.Int(20).Value == -400));
+
+        // Mixed valid + invalid rows fail the whole parse; the parser does not skip the bad row.
+        Assert.Throws<OriginalDataFormatException>(() => OriginalLio.Parse(
+            Encoding.Latin1.GetBytes(golden + "\r\n11,v23,1,\"x\",0,0,0,0,0,0\r\n"), "t.lio"));
+        Assert.Throws<OriginalDataFormatException>(() => OriginalLio.Parse(
+            Encoding.Latin1.GetBytes("5,v25,67,\"RepairDockA\",1808,3024,0,0,0,-3\r\n"), "t.lio"));
+        Assert.Throws<OriginalDataFormatException>(() => OriginalLio.Parse(
+            Encoding.Latin1.GetBytes("5,v23,67,\"RepairDockA\",1808,3024\r\n"), "t.lio"));
+        Assert.Throws<OriginalDataFormatException>(() => OriginalLio.Parse(
+            Encoding.Latin1.GetBytes("5,v23,67,\"RepairDockA\",zero,3024,0,0,0,-3\r\n"), "t.lio"));
+    }
+
     // ---------- canonical LIO/Rogue.lio ----------
 
     [RequiresOriginalAssetsFact]
