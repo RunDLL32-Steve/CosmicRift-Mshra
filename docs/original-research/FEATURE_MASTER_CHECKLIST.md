@@ -1,6 +1,6 @@
 # Original feature master checklist projection
 
-397 entries;34 scoped completions,363 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
+397 entries;40 scoped completions,357 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
 
 -   [ ] RT-F001 - [Asp](FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](FEATURE_CATALOG.md#rt-f002)
@@ -360,12 +360,12 @@
 -   [ ] RT-F356 - [NorthernDefSatC](FEATURE_CATALOG.md#rt-f356)
 -   [ ] RT-F357 - [CassandraDefSatA](FEATURE_CATALOG.md#rt-f357)
 -   [ ] RT-F358 - [CassandraDefSatB](FEATURE_CATALOG.md#rt-f358)
--   [ ] RT-F359 - [CassandraDefSatC](FEATURE_CATALOG.md#rt-f359)
--   [ ] RT-F360 - [YankeeDefStatA](FEATURE_CATALOG.md#rt-f360)
--   [ ] RT-F361 - [YankeeDefStatB](FEATURE_CATALOG.md#rt-f361)
--   [ ] RT-F362 - [YankeeDefStatC](FEATURE_CATALOG.md#rt-f362)
--   [ ] RT-F363 - [Global Iron SpawnA](FEATURE_CATALOG.md#rt-f363)
--   [ ] RT-F364 - [Global Iron SpawnB](FEATURE_CATALOG.md#rt-f364)
+-   [x] RT-F359 - [CassandraDefSatC](FEATURE_CATALOG.md#rt-f359)
+-   [x] RT-F360 - [YankeeDefStatA](FEATURE_CATALOG.md#rt-f360)
+-   [x] RT-F361 - [YankeeDefStatB](FEATURE_CATALOG.md#rt-f361)
+-   [x] RT-F362 - [YankeeDefStatC](FEATURE_CATALOG.md#rt-f362)
+-   [x] RT-F363 - [Global Iron SpawnA](FEATURE_CATALOG.md#rt-f363)
+-   [x] RT-F364 - [Global Iron SpawnB](FEATURE_CATALOG.md#rt-f364)
 -   [ ] RT-F365 - [Global Iron SpawnC](FEATURE_CATALOG.md#rt-f365)
 -   [ ] RT-F366 - [Solar Mold Spawn](FEATURE_CATALOG.md#rt-f366)
 -   [ ] RT-F367 - [MoldSporeSpawn](FEATURE_CATALOG.md#rt-f367)
