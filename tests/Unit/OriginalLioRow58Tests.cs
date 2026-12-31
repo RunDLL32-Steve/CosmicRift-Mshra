@@ -60,7 +60,7 @@ public sealed class OriginalLioRow58Tests
     }
 
     [Fact]
-    public void SyntheticDuplicateRows_AreBothKept()
+    public void SyntheticDuplicateLioRows_AreBothKept()
     {
         var rows = OriginalLio.Parse(Encoding.Latin1.GetBytes(Row58 + "\r\n" + Row58), "t.lio");
         Assert.Equal(2, rows.Count);

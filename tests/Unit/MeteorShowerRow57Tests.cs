@@ -46,7 +46,7 @@ public sealed class MeteorShowerRow57Tests
     }
 
     [Fact]
-    public void SyntheticDuplicateRows_AreBothKept()
+    public void SyntheticDuplicateMeteorRows_AreBothKept()
     {
         var rows = OriginalMeteorShowerSpawns.FromRecords(RawRecordReader.Parse(Row57 + "\r\n" + Row57, "t.lio"));
         Assert.Equal(2, rows.Count);
