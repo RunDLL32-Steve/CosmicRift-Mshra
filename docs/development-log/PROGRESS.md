@@ -1,6 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 34 scoped completions, 363 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 40 scoped completions, 357 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+
+Dock Sound LIO pins — December 30, 2026: LIO/Rogue.lio rows 43–48 are pinned exactly through `OriginalLioSound` (`tests/Unit/OriginalLioSoundTests.cs`, plan [rt-f329-f334.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f329-f334.md)): f[10]..f[28] as emulator labels only, f[29] preserved raw as `TrailingField` with no assigned meaning, box not a docking boundary. RT-F329–RT-F334 ticked, registry 397/40/357; other type-7 rows stay open.
 
 Northern Cross and HyperBuoyWarp warp pins — December 30, 2026: LIO/Rogue.lio rows 7–10 are pinned exactly through `OriginalWarpField.LoadRogue`, with derived centres (LIO minus 48) on the shipped Rogue map and group 0 / group 10 `WarpResolver`/`TeamEntry.Recall` behaviour (`tests/Unit/OriginalWarpField293F296Tests.cs`, plan [rt-f293-f296.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f293-f296.md)). No production code changed; RT-F293–RT-F296 ticked, registry 397/28/369 at that commit. RT-F054 Hyper Beacon/buoy lifecycle stays open.
 

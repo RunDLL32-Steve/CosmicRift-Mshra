@@ -1,12 +1,16 @@
 # Changelog
 
+## Dock Sound LIO pins — December 30, 2026
+
+-   RT-F329–RT-F334: LIO/Rogue.lio rows 43–48 (Northern Cross DockD, Cassandra Dock, YankeeDockA–D) are pinned exactly through `OriginalLioSound`, decoding type 7 fields f[10]..f[28] with emulator (bb97579) labels only; f[29] is preserved raw as `TrailingField` with no assigned meaning. No playback, docking or trigger behaviour. Registry is now 397/40/357.
+
 ## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
 
--   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/34/363. RT-F054 Hyper Beacon lifecycle stays open.
+-   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/40/357. RT-F054 Hyper Beacon lifecycle stays open.
 
 ## RT-F292 Cold Harbor SpawnA closeout — December 30, 2026
 
--   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/30/367.
+-   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/40/357.
 
 ## Original zone on this PC — December 30, 2026
 
