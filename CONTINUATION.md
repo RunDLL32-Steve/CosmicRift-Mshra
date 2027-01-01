@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 46 scoped completions, 351 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 49 scoped completions, 348 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
@@ -41,7 +41,9 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 
 ## Next
 
-RT-F359–RT-F364 are pinned (card 213): LIO/Rogue.lio rows 73–78 (CassandraDefSatC, YankeeDefStatA/B/C, Global Iron SpawnA/B) per-row, raw and shipped. No production code changed; operational interpretation stays pending. Registry is now 397/46/351.
+RT-F365–RT-F367 are pinned (card 214): LIO/Rogue.lio rows 79–81 (Global Iron SpawnC, Solar Mold Spawn, MoldSporeSpawn) field-by-field, raw and shipped (LIO minus 48, delays x6) in `tests/Unit/RtF365F367PinTests.cs`; no production code changed. RT-F062 prizes/explosions stay open.
+
+RT-F359–RT-F364 are pinned (card 213): LIO/Rogue.lio rows 73–78 (CassandraDefSatC, YankeeDefStatA/B/C, Global Iron SpawnA/B) per-row, raw and shipped. No production code changed; operational interpretation stays pending. Registry is now 397/49/348.
 
 RT-F329–RT-F334 are pinned (card 207): LIO/Rogue.lio type 7 Sound rows 43–48 decoded by `OriginalLioSound` (f[10]..f[28] emulator labels only, f[29] preserved raw as `TrailingField` with no assigned meaning, box not a docking boundary). The `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`). Other type-7 rows stay open.
 

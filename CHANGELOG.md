@@ -1,8 +1,12 @@
 # Changelog
 
+## Global Iron SpawnC, Solar Mold Spawn and MoldSporeSpawn pins — December 31, 2026
+
+-   RT-F365–RT-F367: LIO/Rogue.lio rows 79–81 (Global Iron SpawnC, Solar Mold Spawn, MoldSporeSpawn) are pinned field-by-field, raw through `OriginalMineralSpawns` / `OriginalSolarMoldSpawns` and shipped through `MineralFieldCatalog` / `DefenseSatelliteCatalog` (LIO minus 48, delays x6). Tests only; no production code changed. Registry is now 397/49/348. RT-F062 prizes/explosions stay open.
+
 ## Cassandra/Yankee defense satellites and Global Iron spawns pins — December 31, 2026
 
--   RT-F359–RT-F364: LIO/Rogue.lio rows 73–78 (CassandraDefSatC, YankeeDefStatA/B/C and Global Iron SpawnA/B) are pinned per-row, raw and shipped (LIO minus 48, delays x6). Tests only; no production code changed. Registry is now 397/46/351. Operational interpretation stays pending.
+-   RT-F359–RT-F364: LIO/Rogue.lio rows 73–78 (CassandraDefSatC, YankeeDefStatA/B/C and Global Iron SpawnA/B) are pinned per-row, raw and shipped (LIO minus 48, delays x6). Tests only; no production code changed. Registry is now 397/49/348. Operational interpretation stays pending.
 
 ## Dock Sound LIO pins — December 30, 2026
 
