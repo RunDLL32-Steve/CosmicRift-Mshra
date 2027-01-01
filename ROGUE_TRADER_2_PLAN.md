@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;40 scoped completions,357 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;46 scoped completions,351 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1482,12 +1482,12 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F326 - [Northern Cross DockA](docs/original-research/FEATURE_CATALOG.md#rt-f326)
 -   [ ] RT-F327 - [Northern Cross DockB](docs/original-research/FEATURE_CATALOG.md#rt-f327)
 -   [ ] RT-F328 - [Northern Cross DockC](docs/original-research/FEATURE_CATALOG.md#rt-f328)
--   [ ] RT-F329 - [Northern Cross DockD](docs/original-research/FEATURE_CATALOG.md#rt-f329)
--   [ ] RT-F330 - [Cassandra Dock](docs/original-research/FEATURE_CATALOG.md#rt-f330)
--   [ ] RT-F331 - [YankeeDockA](docs/original-research/FEATURE_CATALOG.md#rt-f331)
--   [ ] RT-F332 - [YankeeDockB](docs/original-research/FEATURE_CATALOG.md#rt-f332)
--   [ ] RT-F333 - [YankeeDockC](docs/original-research/FEATURE_CATALOG.md#rt-f333)
--   [ ] RT-F334 - [YankeeDockD](docs/original-research/FEATURE_CATALOG.md#rt-f334)
+-   [x] RT-F329 - [Northern Cross DockD](docs/original-research/FEATURE_CATALOG.md#rt-f329)
+-   [x] RT-F330 - [Cassandra Dock](docs/original-research/FEATURE_CATALOG.md#rt-f330)
+-   [x] RT-F331 - [YankeeDockA](docs/original-research/FEATURE_CATALOG.md#rt-f331)
+-   [x] RT-F332 - [YankeeDockB](docs/original-research/FEATURE_CATALOG.md#rt-f332)
+-   [x] RT-F333 - [YankeeDockC](docs/original-research/FEATURE_CATALOG.md#rt-f333)
+-   [x] RT-F334 - [YankeeDockD](docs/original-research/FEATURE_CATALOG.md#rt-f334)
 -   [ ] RT-F335 - [MeteorShowerB](docs/original-research/FEATURE_CATALOG.md#rt-f335)
 -   [ ] RT-F336 - [Global Tellerium SpawnE](docs/original-research/FEATURE_CATALOG.md#rt-f336)
 -   [ ] RT-F337 - [Global Tellerium SpawnF](docs/original-research/FEATURE_CATALOG.md#rt-f337)

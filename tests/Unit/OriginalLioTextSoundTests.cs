@@ -21,7 +21,7 @@ public sealed class OriginalLioTextSoundTests
 
     private static OriginalLioSound ExpectedColdHarborDockSound(int row = 12) =>
         new(row, 10, "ColdHarborDock", 1719, 1799, 100, 200, 0, -3,
-            -1, 1000, true, 0, 0, 0, 500, -1, "None", "None", 0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0);
+            -1, 1000, true, 0, 0, 0, 500, -1, "None", "None", 0, 0, 0, 0, 0, 0, "SFAmbient", "docking_proceedure", 0, 0);
 
     [RequiresOriginalAssetsFact]
     public void Text_Rogue_HasSixRows_OfThirteenFields()
@@ -99,17 +99,20 @@ public sealed class OriginalLioTextSoundTests
         Assert.Throws<OriginalDataFormatException>(() => OriginalLioSound.From(LioRow(line)));
 
     [Fact]
-    public void Sound_TrailingField29_IsEnforcedButNotDecoded()
+    public void Sound_TrailingField29_IsPreservedRaw()
     {
-        // Two rows differing only in f[29] decode to the same record: f[29] is not exposed.
+        // f[29] is preserved verbatim as a raw int with no assigned meaning: rows differing only in
+        // f[29] decode to records differing only in TrailingField; the 30-field count is still enforced.
         var withZero = OriginalLioSound.From(LioRow(ColdHarborDockSound, 12));
         var withSeven = OriginalLioSound.From(LioRow(ColdHarborDockSound.Replace("\"docking_proceedure\",0,0", "\"docking_proceedure\",0,7"), 12));
-        Assert.Equal(withZero, withSeven);
-        // No property carries an f[29] value: the decoded surface is exactly f[0]..f[28].
+        Assert.Equal(0, withZero.TrailingField);
+        Assert.Equal(7, withSeven.TrailingField);
+        Assert.Equal(withZero with { TrailingField = 7 }, withSeven);
+        Assert.NotEqual(withZero, withSeven);
         var expected = new[] { "Row", "Id", "Name", "X", "Y", "Width", "Height", "RelativeId", "HuntFrequency", "Frequency", "PlayOdds",
             "IsTriggeredOnEntry", "TriggerDelay", "SoundVolume", "MinPlayerCount", "MaxPlayerCount", "InactiveFrame",
             "SoundGfxBlobName", "SoundGfxBlobId", "LightPermutation", "PaletteOffset", "Hue", "Saturation", "Value",
-            "AnimationTime", "SoundBlobName", "SoundBlobId", "Simultaneous" };
+            "AnimationTime", "SoundBlobName", "SoundBlobId", "Simultaneous", "TrailingField" };
         var actual = typeof(OriginalLioSound).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name);
         Assert.Equal(expected.OrderBy(n => n, StringComparer.Ordinal), actual.OrderBy(n => n, StringComparer.Ordinal));
     }
