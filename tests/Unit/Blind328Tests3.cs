@@ -4,9 +4,9 @@ using RogueTrader.Trading;
 
 namespace RogueTrader.UnitTests.Trading;
 
-public sealed class Blind328By7aaf86ed2
+public sealed class Blind328By6c5f866c2
 {
-    private static StationDefinition StationWith(params StationUpgrade[] upgrades) => new()
+    private static StationDefinition Synthetic(params StationUpgrade[] upgrades) => new()
     {
         StationId = "synthetic",
         Name = "Test",
@@ -16,58 +16,41 @@ public sealed class Blind328By7aaf86ed2
         Upgrades = upgrades,
     };
 
-    private static StationUpgrade MoltorCore() => new("20", "Advanced Moltor Core", 20000)
+    private static StationUpgrade Up(string id, long price, int held, string[] hulls, UpgradeEffect? effect = null) => new(id, id, price)
     {
-        Family = "Power Mods",
-        HeldCategory = 12,
-        Sell = 15000,
-        Hulls = ["2005", "2006", "2008", "2009"],
-        Effect = new UpgradeEffect { ExtraEnergy = 100, ExtraEnergyPerSecond = 25 },
+        HeldCategory = held,
+        Hulls = hulls,
+        Effect = effect ?? UpgradeEffect.None,
     };
 
-    private static StationUpgrade BioRepellor() => new("21", "Bio Repellor Pods", 15000)
-    {
-        Family = "Thruster Mods",
-        HeldCategory = 13,
-        Sell = 11000,
-        Hulls = ["2004", "2010"],
-        Effect = new UpgradeEffect { RotationSpeed = 0.15f, ExtraEnergyPerSecond = -1.5f },
-    };
+    private static PlayerProfile Seed(string? hull, params string[] owned) =>
+        PlayerProfile.CreateNew("pilot", 20000, hull) with
+        {
+            Upgrades = ImmutableSortedSet.Create(StringComparer.Ordinal, owned),
+        };
 
-    private static StationUpgrade HyperCapacitor() => new("22", "Hyper Capacitor", 20000)
-    {
-        Family = "Power Mods",
-        HeldCategory = 12,
-        Sell = 15000,
-        Hulls = ["2003", "2008", "2012"],
-        Effect = new UpgradeEffect { ExtraEnergy = 400 },
-    };
-
-    private static async Task<StationProfileSession> OpenAsync(StationDefinition station, string? hull, long wallet = 20000, IEnumerable<string>? owned = null)
+    private static async Task<StationProfileSession> OpenSeededAsync(StationDefinition station, PlayerProfile seed)
     {
         var repo = new InMemoryProfileRepository();
-        var profile = PlayerProfile.CreateNew("pilot", wallet, hull);
-        if (owned is not null)
-            profile = profile with { Upgrades = ImmutableSortedSet.CreateRange<string>(StringComparer.Ordinal, owned) };
-        Assert.Equal(ProfileSaveStatus.Saved, (await repo.CreateAsync(profile)).Status);
-        var session = new StationProfileSession(repo, station, hull, TestCargo.Capacity);
-        Assert.True((await session.OpenOrCreateAsync("pilot")).Succeeded);
+        Assert.Equal(ProfileSaveStatus.Saved, (await repo.CreateAsync(seed)).Status);
+        var session = new StationProfileSession(repo, station, seed.ShipHullId, TestCargo.Capacity);
+        Assert.True((await session.OpenOrCreateAsync(seed.ProfileId)).Succeeded);
         return session;
     }
 
     private static void AssertUnchanged(StationProfileSession session, long wallet, params string[] owned)
     {
-        var profile = session.Profile;
-        Assert.NotNull(profile);
-        Assert.Equal(wallet, profile!.Wallet);
+        var profile = session.Profile!;
+        Assert.Equal(wallet, profile.Wallet);
+        Assert.Equal(new HashSet<string>(owned, StringComparer.Ordinal), new HashSet<string>(profile.Upgrades, StringComparer.Ordinal));
         Assert.Equal(0L, profile.Revision);
-        Assert.Equal(owned.OrderBy(x => x, StringComparer.Ordinal).ToArray(), profile.Upgrades.OrderBy(x => x, StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
     public async Task Refusal_HyperCapacitor_ForEligibleRavager_IsNone()
     {
-        var session = await OpenAsync(StationWith(HyperCapacitor()), "2012");
+        var station = Synthetic(Up("22", 20000, 12, ["2003", "2008", "2012"], new UpgradeEffect { ExtraEnergy = 400 }));
+        var session = await OpenSeededAsync(station, Seed("2012"));
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("22"));
         AssertUnchanged(session, 20000);
     }
@@ -75,7 +58,8 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_HyperCapacitor_ForIneligibleAsp_IsWeaponNotForHull()
     {
-        var session = await OpenAsync(StationWith(HyperCapacitor()), "2002");
+        var station = Synthetic(Up("22", 20000, 12, ["2003", "2008", "2012"], new UpgradeEffect { ExtraEnergy = 400 }));
+        var session = await OpenSeededAsync(station, Seed("2002"));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("22"));
         AssertUnchanged(session, 20000);
     }
@@ -83,13 +67,8 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_HullCheck_RunsBeforeNoEffectCheck()
     {
-        var upgrade = new StationUpgrade("99", "No Effect", 100)
-        {
-            HeldCategory = 13,
-            Hulls = ["2005"],
-            Effect = UpgradeEffect.None,
-        };
-        var session = await OpenAsync(StationWith(upgrade), "2000");
+        var station = Synthetic(Up("99", 100, 13, ["2005"]));
+        var session = await OpenSeededAsync(station, Seed("2000"));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("99"));
         AssertUnchanged(session, 20000);
     }
@@ -97,7 +76,10 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_HullCheck_RunsBeforeSlotCheck()
     {
-        var session = await OpenAsync(StationWith(MoltorCore(), HyperCapacitor()), "2000", owned: ["20"]);
+        var station = Synthetic(
+            Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }),
+            Up("22", 20000, 12, ["2003", "2008", "2012"], new UpgradeEffect { ExtraEnergy = 400 }));
+        var session = await OpenSeededAsync(station, Seed("2000", "20"));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("22"));
         AssertUnchanged(session, 20000, "20");
     }
@@ -105,7 +87,10 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_EligibleHyperCapacitor_IsSlotHeld_WhenMoltorCoreOwned()
     {
-        var session = await OpenAsync(StationWith(MoltorCore(), HyperCapacitor()), "2008", owned: ["20"]);
+        var station = Synthetic(
+            Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }),
+            Up("22", 20000, 12, ["2003", "2008", "2012"], new UpgradeEffect { ExtraEnergy = 400 }));
+        var session = await OpenSeededAsync(station, Seed("2008", "20"));
         Assert.Equal(RejectionReason.UpgradeSlotHeld, session.UpgradeRefusal("22"));
         AssertUnchanged(session, 20000, "20");
     }
@@ -113,7 +98,10 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_BioRepellor_IsNone_WhenOtherCategoryOwned()
     {
-        var session = await OpenAsync(StationWith(HyperCapacitor(), BioRepellor()), "2010", owned: ["22"]);
+        var station = Synthetic(
+            Up("22", 20000, 12, ["2003", "2008", "2012"], new UpgradeEffect { ExtraEnergy = 400 }),
+            Up("21", 15000, 13, ["2004", "2010"], new UpgradeEffect { RotationSpeed = 0.15f }));
+        var session = await OpenSeededAsync(station, Seed("2010", "22"));
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("21"));
         AssertUnchanged(session, 20000, "22");
     }
@@ -121,13 +109,8 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_EmptyHulls_IsUnrestrictedForAnyHull()
     {
-        var upgrade = new StationUpgrade("30", "Unrestricted", 100)
-        {
-            HeldCategory = 13,
-            Hulls = [],
-            Effect = new UpgradeEffect { ExtraEnergy = 1 },
-        };
-        var session = await OpenAsync(StationWith(upgrade), "2000");
+        var station = Synthetic(Up("30", 100, 13, [], new UpgradeEffect { ExtraEnergy = 1 }));
+        var session = await OpenSeededAsync(station, Seed("2000"));
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("30"));
         AssertUnchanged(session, 20000);
     }
@@ -135,7 +118,8 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_AlreadyOwned_IsNone_EvenForIneligibleHull()
     {
-        var session = await OpenAsync(StationWith(MoltorCore()), "2000", owned: ["20"]);
+        var station = Synthetic(Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }));
+        var session = await OpenSeededAsync(station, Seed("2000", "20"));
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("20"));
         AssertUnchanged(session, 20000, "20");
     }
@@ -143,7 +127,8 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_UnknownUpgradeId_IsNone()
     {
-        var session = await OpenAsync(StationWith(MoltorCore()), "2005");
+        var station = Synthetic(Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }));
+        var session = await OpenSeededAsync(station, Seed("2005"));
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("9999"));
         AssertUnchanged(session, 20000);
     }
@@ -151,7 +136,8 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public void Refusal_BeforeProfileOpens_IsNone()
     {
-        var session = new StationProfileSession(new InMemoryProfileRepository(), StationWith(MoltorCore()), "2005", TestCargo.Capacity);
+        var station = Synthetic(Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }));
+        var session = new StationProfileSession(new InMemoryProfileRepository(), station, "2005", TestCargo.Capacity);
         Assert.Null(session.Profile);
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("20"));
         Assert.Null(session.Profile);
@@ -160,38 +146,30 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_NullShipHull_IsWeaponNotForHull()
     {
-        var session = await OpenAsync(StationWith(MoltorCore()), null);
+        var station = Synthetic(Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }));
+        var session = await OpenSeededAsync(station, Seed(null));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("20"));
-        var profile = session.Profile;
-        Assert.NotNull(profile);
-        Assert.Null(profile!.ShipHullId);
         AssertUnchanged(session, 20000);
+        Assert.Null(session.Profile!.ShipHullId);
     }
 
     [Fact]
     public async Task Refusal_SeparatorHullId_IsWeaponNotForHull()
     {
-        var session = await OpenAsync(StationWith(MoltorCore()), "2005|2006");
+        var station = Synthetic(Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }));
+        var session = await OpenSeededAsync(station, Seed("2005|2006"));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("20"));
         AssertUnchanged(session, 20000);
+        Assert.Equal("2005|2006", session.Profile!.ShipHullId);
     }
 
     [Fact]
     public async Task Refusal_DuplicateUpgradeId_FirstEntryWins()
     {
-        var first = new StationUpgrade("20", "First", 20000)
-        {
-            HeldCategory = 12,
-            Hulls = ["2005"],
-            Effect = new UpgradeEffect { ExtraEnergy = 100 },
-        };
-        var second = new StationUpgrade("20", "Second", 9999)
-        {
-            HeldCategory = 12,
-            Hulls = [],
-            Effect = new UpgradeEffect { ExtraEnergy = 1 },
-        };
-        var session = await OpenAsync(StationWith(first, second), "2006");
+        var station = Synthetic(
+            Up("20", 20000, 12, ["2005"], new UpgradeEffect { ExtraEnergy = 100 }),
+            Up("20", 9999, 12, [], new UpgradeEffect { ExtraEnergy = 1 }));
+        var session = await OpenSeededAsync(station, Seed("2006"));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("20"));
         AssertUnchanged(session, 20000);
     }
@@ -199,7 +177,8 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task BuyUpgrade_IneligibleHull_IsRefusedWithoutCharge()
     {
-        var session = await OpenAsync(StationWith(MoltorCore()), "2000");
+        var station = Synthetic(Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }));
+        var session = await OpenSeededAsync(station, Seed("2000"));
         var result = await session.BuyUpgradeAsync("20", 0, 0);
         Assert.Equal(TransactionStatus.Rejected, result.Status);
         Assert.Equal(RejectionReason.WeaponNotForHull, result.Reason);
@@ -209,13 +188,12 @@ public sealed class Blind328By7aaf86ed2
     [Fact]
     public async Task Refusal_SurvivesReload_ForIneligibleHull()
     {
-        var session = await OpenAsync(StationWith(MoltorCore()), "2000");
+        var station = Synthetic(Up("20", 20000, 12, ["2005", "2006", "2008", "2009"], new UpgradeEffect { ExtraEnergy = 100 }));
+        var session = await OpenSeededAsync(station, Seed("2000"));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("20"));
         Assert.True((await session.ReloadAsync()).Succeeded);
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("20"));
-        var profile = session.Profile;
-        Assert.NotNull(profile);
-        Assert.Equal("2000", profile!.ShipHullId);
+        Assert.Equal("2000", session.Profile!.ShipHullId);
         AssertUnchanged(session, 20000);
     }
 }
