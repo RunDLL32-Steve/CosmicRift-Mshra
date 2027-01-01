@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;40 scoped completions,357 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;46 scoped completions,351 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1512,12 +1512,12 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F356 - [NorthernDefSatC](docs/original-research/FEATURE_CATALOG.md#rt-f356)
 -   [ ] RT-F357 - [CassandraDefSatA](docs/original-research/FEATURE_CATALOG.md#rt-f357)
 -   [ ] RT-F358 - [CassandraDefSatB](docs/original-research/FEATURE_CATALOG.md#rt-f358)
--   [ ] RT-F359 - [CassandraDefSatC](docs/original-research/FEATURE_CATALOG.md#rt-f359)
--   [ ] RT-F360 - [YankeeDefStatA](docs/original-research/FEATURE_CATALOG.md#rt-f360)
--   [ ] RT-F361 - [YankeeDefStatB](docs/original-research/FEATURE_CATALOG.md#rt-f361)
--   [ ] RT-F362 - [YankeeDefStatC](docs/original-research/FEATURE_CATALOG.md#rt-f362)
--   [ ] RT-F363 - [Global Iron SpawnA](docs/original-research/FEATURE_CATALOG.md#rt-f363)
--   [ ] RT-F364 - [Global Iron SpawnB](docs/original-research/FEATURE_CATALOG.md#rt-f364)
+-   [x] RT-F359 - [CassandraDefSatC](docs/original-research/FEATURE_CATALOG.md#rt-f359)
+-   [x] RT-F360 - [YankeeDefStatA](docs/original-research/FEATURE_CATALOG.md#rt-f360)
+-   [x] RT-F361 - [YankeeDefStatB](docs/original-research/FEATURE_CATALOG.md#rt-f361)
+-   [x] RT-F362 - [YankeeDefStatC](docs/original-research/FEATURE_CATALOG.md#rt-f362)
+-   [x] RT-F363 - [Global Iron SpawnA](docs/original-research/FEATURE_CATALOG.md#rt-f363)
+-   [x] RT-F364 - [Global Iron SpawnB](docs/original-research/FEATURE_CATALOG.md#rt-f364)
 -   [ ] RT-F365 - [Global Iron SpawnC](docs/original-research/FEATURE_CATALOG.md#rt-f365)
 -   [ ] RT-F366 - [Solar Mold Spawn](docs/original-research/FEATURE_CATALOG.md#rt-f366)
 -   [ ] RT-F367 - [MoldSporeSpawn](docs/original-research/FEATURE_CATALOG.md#rt-f367)

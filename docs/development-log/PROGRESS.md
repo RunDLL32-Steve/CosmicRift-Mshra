@@ -1,6 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 40 scoped completions, 357 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 46 scoped completions, 351 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+
+Cassandra/Yankee defense satellites and Global Iron spawns pins — December 31, 2026: LIO/Rogue.lio rows 73–78 are pinned per-row through `OriginalDefenseSatellites.Load` / `OriginalMineralSpawns.Load` and the shipped `defense_satellites.json` / `mineral_spawns.json` (`tests/Unit/OriginalDefenseSatelliteRows73To76PinTests.cs`, `tests/Unit/Trading/OriginalIronSpawnRows77To78PinTests.cs`, plan [rt-f359-f364.md](../../server/RogueTrader.Trading/plan.d/rt-f359-f364.md)). No production code changed; RT-F359–RT-F364 ticked for the scoped pin, registry 397/46/351. Operational interpretation stays pending.
 
 Dock Sound LIO pins — December 30, 2026: LIO/Rogue.lio rows 43–48 are pinned exactly through `OriginalLioSound` (`tests/Unit/OriginalLioSoundTests.cs`, plan [rt-f329-f334.md](../../shared/RogueTrader.OriginalData/plan.d/rt-f329-f334.md)): f[10]..f[28] as emulator labels only, f[29] preserved raw as `TrailingField` with no assigned meaning, box not a docking boundary. RT-F329–RT-F334 ticked, registry 397/40/357; other type-7 rows stay open.
 
