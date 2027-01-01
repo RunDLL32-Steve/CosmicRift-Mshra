@@ -373,13 +373,25 @@ public sealed class StationDefinition
         var stores = Ids(SiteServices.Store);
         // Built structures price their services under the id of their kind; a ship is only docked there while one stands.
         string[] WithBuilt(string service) => [.. Ids(service), .. Structures.Where(s => s.Service == service).Select(s => s.SiteId)];
+        // Duplicate upgrade/weapon ids are first-match, as every lookup of one (UpgradeRefusal, UpgradeResale) uses
+        // FirstOrDefault: keep the first priced entry for the id and drop later ones, so a station with a repeated
+        // id still builds its price table instead of refusing the whole station. The price table itself still
+        // refuses a repeated id when a caller adds prices directly.
+        static IEnumerable<(string Id, long Price)> FirstById(IEnumerable<(string Id, long Price)> prices)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in prices)
+                if (seen.Add(entry.Id)) yield return entry;
+        }
         var table = new StationPriceTable(WithBuilt(SiteServices.Trade), Goods.Select(g =>
                 (g.Id, g.Buy, Trades.FirstOrDefault(t => t.InputItemId == g.Id) is { } trade ? trade.CreditsPerUnit : g.Sell)))
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
             .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
             // A raw buy of 0 means "cannot be bought" (emulator: buyPrice == 0 returns), so a free upgrade is never offered.
-            .WithUpgradePrices(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price)).Concat(Weapons.Select(w => (w.Id, w.Price))), stores)
-            .WithUpgradeSellPrices(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell))).Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value)), stores)
+            .WithUpgradePrices(FirstById(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price))
+                .Concat(Weapons.Select(w => (w.Id, w.Price)))), stores)
+            .WithUpgradeSellPrices(FirstById(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell)))
+                .Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value))), stores)
             .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
             .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)).Concat(Ammunition.Select(a => (a.Id, (long?)a.Buy, (long?)a.Sell)))
                 .Concat(Structures.Where(s => s.Buy > 0).Select(s => (s.Id, (long?)s.Buy, (long?)s.Sell)))

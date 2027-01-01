@@ -179,11 +179,10 @@ public sealed class Blind328Byd2f98dbc2
             Hulls = ["2005"],
             Effect = new UpgradeEffect { ExtraEnergy = 100 },
         };
-        // Second entry priced 0: two positive prices for id "20" are refused by StationPriceTable
-        // ("Duplicate upgrade price") in the session constructor, before UpgradeRefusal can run.
-        // Price 0 entries are not priced, so this isolates the FirstOrDefault lookup; the hull
-        // expectation is unchanged (second entry's empty Hulls would be unrestricted).
-        var second = new StationUpgrade("20", "Second", 0)
+        // Both entries positively priced: CreatePriceTable keeps the first priced entry per id,
+        // so the session constructs and the FirstOrDefault lookup uses the first entry; the
+        // second entry's empty Hulls would be unrestricted.
+        var second = new StationUpgrade("20", "Second", 9999)
         {
             HeldCategory = 12,
             Hulls = [],
@@ -192,6 +191,26 @@ public sealed class Blind328Byd2f98dbc2
         var session = await OpenSeededAsync(Synthetic(first, second), "2006");
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("20"));
         AssertUnchanged(session, hull: "2006");
+    }
+
+    [Fact]
+    public async Task Refusal_DuplicateUpgradeId_FirstEntryWins_ForEligibleHull()
+    {
+        var first = new StationUpgrade("20", "First", 20000)
+        {
+            HeldCategory = 12,
+            Hulls = ["2005"],
+            Effect = new UpgradeEffect { ExtraEnergy = 100 },
+        };
+        var second = new StationUpgrade("20", "Second", 9999)
+        {
+            HeldCategory = 12,
+            Hulls = ["2006"],
+            Effect = new UpgradeEffect { ExtraEnergy = 1 },
+        };
+        var session = await OpenSeededAsync(Synthetic(first, second), "2005");
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("20"));
+        AssertUnchanged(session, hull: "2005");
     }
 
     [Fact]
