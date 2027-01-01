@@ -2,15 +2,23 @@
 
 ## RT-F160 Scrap Credits multi-unit acceptance — December 31, 2026
 
--   RT-F160: 3 Wreckage traded at a Trading Post pay exactly 900 (3 x 300 from ITM row 90 f[31]) in one completion, with no `2008` or credit-item `19` left in the inventory; the shipped station has no `StationGood` id `19` and raw item 19 (mass 0, buy 0, sell -1) is pinned via the asset-gated catalog. Tests only; no production code changed. Evidence: `tests/Unit/Trading/ScrapCreditsAcceptanceTests.cs`, plan [rt-f160.md](server/RogueTrader.Trading/plan.d/rt-f160.md). Registry is now 397/35/362.
+-   RT-F160: 3 Wreckage traded at a Trading Post pay exactly 900 (3 x 300 from ITM row 90 f[31]) in one completion, with no `2008` or credit-item `19` left in the inventory; the shipped station has no `StationGood` id `19` and raw item 19 (mass 0, buy 0, sell -1) is pinned via the asset-gated catalog. Tests only; no production code changed. Evidence: `tests/Unit/Trading/ScrapCreditsAcceptanceTests.cs`, plan [rt-f160.md](server/RogueTrader.Trading/plan.d/rt-f160.md). Registry is now 397/47/350.
+
+## Cassandra/Yankee defense satellites and Global Iron spawns pins — December 31, 2026
+
+-   RT-F359–RT-F364: LIO/Rogue.lio rows 73–78 (CassandraDefSatC, YankeeDefStatA/B/C and Global Iron SpawnA/B) are pinned per-row, raw and shipped (LIO minus 48, delays x6). Tests only; no production code changed. Registry is now 397/46/351. Operational interpretation stays pending.
+
+## Dock Sound LIO pins — December 30, 2026
+
+-   RT-F329–RT-F334: LIO/Rogue.lio rows 43–48 (Northern Cross DockD, Cassandra Dock, YankeeDockA–D) are pinned exactly through `OriginalLioSound`, decoding type 7 fields f[10]..f[28] with emulator (bb97579) labels only; f[29] is preserved raw as `TrailingField` with no assigned meaning. No playback, docking or trigger behaviour. Registry is now 397/40/357.
 
 ## Northern Cross and HyperBuoyWarp warp pins — December 30, 2026
 
--   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/34/363. RT-F054 Hyper Beacon lifecycle stays open.
+-   RT-F293–RT-F296: LIO/Rogue.lio rows 7–10 (Northern CrossA/B/C and HyperBuoyWarp) are pinned exactly, with their derived map centres (LIO minus 48) and the group 0 / group 10 warp resolver and Hyper Recall behaviour. Tests only; no production code changed. Registry is now 397/40/357. RT-F054 Hyper Beacon lifecycle stays open.
 
 ## RT-F292 Cold Harbor SpawnA closeout — December 30, 2026
 
--   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/30/367.
+-   RT-F292 is ticked on existing verified evidence only: no new decoding or behaviour. `OriginalWarpFieldTests` (8 passed) pins LIO/Rogue.lio row 6 exactly, group 0 / team 0, and CFG [WarpGroup] InitialEntry=0; `OriginalMapTests.CommittedSector_MatchesPinnedOriginals` (1 passed) pins the row-6 sector spawn and team spawns 6, 7, 29, 30. Evidence is recorded in `shared/RogueTrader.OriginalData/plan.d/rt-f292.md`; registry is now 397/40/357.
 
 ## Original zone on this PC — December 30, 2026
 
