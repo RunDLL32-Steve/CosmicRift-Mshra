@@ -189,6 +189,34 @@ public sealed class PilotKillRewardsTests
     }
 
     [Fact]
+    public void PilotKillTransactionId_IsStableBoundedAndDistinctForHyphenShiftedParts()
+    {
+        var id = StationProfileSession.PilotKillTransactionId;
+        Assert.Equal("pilotkill-5:world|99|6:victim|10:f051-pilot", id("world", 99, "victim", "f051-pilot"));
+        Assert.NotEqual(id("w", 1, "a-b", "c"), id("w", 1, "a", "b-c"));
+        Assert.NotEqual(id("w-1", 2, "v", "p"), id("w", 1, "2-v", "p"));
+        var longId = id(new string('w', 32), 1, new string('v', 64), new string('p', 64));
+        Assert.True(longId.Length <= ProfileInvariants.MaxTransactionIdLength);
+        Assert.Equal(longId, id(new string('w', 32), 1, new string('v', 64), new string('p', 64)));
+        Assert.NotEqual(longId, id(new string('w', 32), 1, new string('v', 63) + "u", new string('p', 64)));
+    }
+
+    [Fact]
+    public async Task PayoutsWhoseIdsDifferOnlyInWhereAHyphenFalls_AreBothPaid()
+    {
+        var session = await OpenAsync(new InMemoryProfileRepository());
+        var start = session.Profile!.Wallet;
+        var payout = new PilotKillPayout("f051-pilot", 100, 0, 0, 0);
+
+        var first = await session.GrantPilotKillPayoutAsync("w-1", 2, "v", payout);
+        var second = await session.GrantPilotKillPayoutAsync("w", 1, "2-v", payout);
+
+        Assert.Equal((TransactionStatus.Applied, false), (first!.Status, first.IsReplay));
+        Assert.Equal((TransactionStatus.Applied, false), (second!.Status, second.IsReplay));
+        Assert.Equal(start + 200, session.Profile.Wallet);
+    }
+
+    [Fact]
     public async Task APayoutForAnotherPilot_IsRefused_AndEachMatchingPayoutAppliesOnceAndReplaysOnce()
     {
         var repo = new InMemoryProfileRepository();

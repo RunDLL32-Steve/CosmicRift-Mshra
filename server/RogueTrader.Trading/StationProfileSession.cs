@@ -579,8 +579,14 @@ public sealed class StationProfileSession
         ArgumentException.ThrowIfNullOrEmpty(sectorInstanceId);
         ArgumentException.ThrowIfNullOrEmpty(targetId);
         ArgumentOutOfRangeException.ThrowIfNegative(wave);
-        return StableId("kill", $"{sectorInstanceId}-{wave}-{targetId}");
+        return StableId("kill", $"{Part(sectorInstanceId)}|{wave.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{Part(targetId)}");
     }
+
+    /// <summary>
+    /// One text part of a kill id with its length in front: joining raw parts with hyphens would let e.g. ("a-1", 2, "b") and
+    /// ("a", 1, "2-b") produce the same id and suppress a legitimate second grant.
+    /// </summary>
+    private static string Part(string value) => $"{value.Length}:{value}";
 
     private static string StableId(string kind, string identity)
     {
@@ -617,9 +623,7 @@ public sealed class StationProfileSession
         ArgumentException.ThrowIfNullOrEmpty(sectorInstanceId);
         ArgumentException.ThrowIfNullOrEmpty(npcShipId);
         ArgumentOutOfRangeException.ThrowIfNegative(sequence);
-        // Length-prefix the string components: raw hyphen joining would let e.g. ("a-1", 2, "b") and
-        // ("a", 1, "2-b") produce the same identity and suppress a legitimate second grant.
-        return StableId("npckill", $"{sectorInstanceId.Length}:{sectorInstanceId}|{sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{npcShipId.Length}:{npcShipId}");
+        return StableId("npckill", $"{Part(sectorInstanceId)}|{sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{Part(npcShipId)}");
     }
 
     /// <summary>
@@ -647,7 +651,7 @@ public sealed class StationProfileSession
         ArgumentException.ThrowIfNullOrEmpty(victimId);
         ArgumentException.ThrowIfNullOrEmpty(payeeId);
         ArgumentOutOfRangeException.ThrowIfNegative(tick);
-        return StableId("pilotkill", $"{worldInstanceId}-{tick.ToString(System.Globalization.CultureInfo.InvariantCulture)}-{victimId}-{payeeId}");
+        return StableId("pilotkill", $"{Part(worldInstanceId)}|{tick.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{Part(victimId)}|{Part(payeeId)}");
     }
 
     /// <summary>
