@@ -374,24 +374,31 @@ public sealed class StationDefinition
         // Built structures price their services under the id of their kind; a ship is only docked there while one stands.
         string[] WithBuilt(string service) => [.. Ids(service), .. Structures.Where(s => s.Service == service).Select(s => s.SiteId)];
         // Duplicate upgrade/weapon ids are first-match, as every lookup of one (UpgradeRefusal, UpgradeResale) uses
-        // FirstOrDefault: keep the first priced entry for the id and drop later ones, so a station with a repeated
-        // id still builds its price table instead of refusing the whole station. The price table itself still
+        // FirstOrDefault: deduplicate on the raw entries before any price or sell filter and keep the first raw
+        // entry for the id, so a station with a repeated id still builds its price table instead of refusing the
+        // whole station. A first entry priced 0 (not buyable) or with a null sell (not sellable) therefore
+        // blocks the later entries for that id, matching the first-match lookups. The price table itself still
         // refuses a repeated id when a caller adds prices directly.
-        static IEnumerable<(string Id, long Price)> FirstById(IEnumerable<(string Id, long Price)> prices)
+        static IEnumerable<(string Id, long Price)> FirstRawBuyPrice(IEnumerable<(string Id, long Price, bool Offered)> entries)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var entry in prices)
-                if (seen.Add(entry.Id)) yield return entry;
+            foreach (var (id, price, offered) in entries)
+                if (seen.Add(id) && offered) yield return (id, price);
+        }
+        static IEnumerable<(string Id, long Price)> FirstRawSellPrice(IEnumerable<(string Id, long? Sell)> entries)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (id, sell) in entries)
+                if (seen.Add(id) && sell is { } value) yield return (id, value);
         }
         var table = new StationPriceTable(WithBuilt(SiteServices.Trade), Goods.Select(g =>
                 (g.Id, g.Buy, Trades.FirstOrDefault(t => t.InputItemId == g.Id) is { } trade ? trade.CreditsPerUnit : g.Sell)))
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
             .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
             // A raw buy of 0 means "cannot be bought" (emulator: buyPrice == 0 returns), so a free upgrade is never offered.
-            .WithUpgradePrices(FirstById(Upgrades.Where(u => u.Price > 0).Select(u => (u.Id, u.Price))
-                .Concat(Weapons.Select(w => (w.Id, w.Price)))), stores)
-            .WithUpgradeSellPrices(FirstById(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell)))
-                .Where(u => u.Sell is not null).Select(u => (u.Id, u.Sell!.Value))), stores)
+            .WithUpgradePrices(FirstRawBuyPrice(Upgrades.Select(u => (u.Id, u.Price, u.Price > 0))
+                .Concat(Weapons.Select(w => (w.Id, w.Price, true)))), stores)
+            .WithUpgradeSellPrices(FirstRawSellPrice(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell)))), stores)
             .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
             .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)).Concat(Ammunition.Select(a => (a.Id, (long?)a.Buy, (long?)a.Sell)))
                 .Concat(Structures.Where(s => s.Buy > 0).Select(s => (s.Id, (long?)s.Buy, (long?)s.Sell)))

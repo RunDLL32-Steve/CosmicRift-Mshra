@@ -265,6 +265,54 @@ public sealed class UpgradeHullEligibility328Tests
         Assert.Equal(new[] { "a", "c" }, UpgradeEffects.Active(station, ["a", "b", "c"]).Select(u => u.Id));
     }
 
+    [Fact]
+    public async Task DuplicateUpgradeId_FirstRawEntryWins_WhenFirstIsUnpriced()
+    {
+        var station = SyntheticStation(
+            new StationUpgrade("20", "First", 0) { HeldCategory = 12, Hulls = [], Sell = 111, Effect = new UpgradeEffect { ExtraEnergy = 100 } },
+            new StationUpgrade("20", "Second", 20_000) { HeldCategory = 12, Hulls = ["2006"], Sell = 5000, Effect = new UpgradeEffect { ExtraEnergy = 1 } });
+        var prices = station.CreatePriceTable();
+        Assert.False(prices.TryGetUpgradePrice(station.StationId, "20", out _));
+        Assert.True(prices.TryGetUpgradeSellPrice(station.StationId, "20", out var resale));
+        Assert.Equal(111L, resale);
+        // The first raw entry is unrestricted, so the gated second entry does not refuse hull 2000.
+        var session = await OpenInHullAsync(station, "2000");
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("20"));
+        Assert.Equal(111L, session.UpgradeResale("20"));
+    }
+
+    [Fact]
+    public async Task DuplicateUpgradeId_FirstRawEntryWins_WhenFirstHasNullSell()
+    {
+        var station = SyntheticStation(
+            new StationUpgrade("20", "First", 20_000) { HeldCategory = 12, Hulls = ["2005"], Effect = new UpgradeEffect { ExtraEnergy = 100 } },
+            new StationUpgrade("20", "Second", 9_999) { HeldCategory = 12, Hulls = [], Sell = 5000, Effect = new UpgradeEffect { ExtraEnergy = 1 } });
+        var prices = station.CreatePriceTable();
+        Assert.True(prices.TryGetUpgradePrice(station.StationId, "20", out var price));
+        Assert.Equal(20_000L, price);
+        Assert.False(prices.TryGetUpgradeSellPrice(station.StationId, "20", out _));
+        var ineligible = await OpenInHullAsync(station, "2006");
+        Assert.Equal(RejectionReason.WeaponNotForHull, ineligible.UpgradeRefusal("20"));
+        Assert.Null(ineligible.UpgradeResale("20"));
+        var eligible = await OpenInHullAsync(station, "2005", profileId: "f161-eligible");
+        Assert.Equal(RejectionReason.None, eligible.UpgradeRefusal("20"));
+    }
+
+    [Fact]
+    public async Task DuplicateUpgradeId_FirstRawEntryWins_WhenSecondIsUnpriced()
+    {
+        var station = SyntheticStation(
+            new StationUpgrade("20", "First", 20_000) { HeldCategory = 12, Hulls = ["2005"], Sell = 15_000, Effect = new UpgradeEffect { ExtraEnergy = 100 } },
+            new StationUpgrade("20", "Second", 0) { HeldCategory = 12, Hulls = [], Effect = new UpgradeEffect { ExtraEnergy = 1 } });
+        var prices = station.CreatePriceTable();
+        Assert.True(prices.TryGetUpgradePrice(station.StationId, "20", out var price));
+        Assert.Equal(20_000L, price);
+        Assert.True(prices.TryGetUpgradeSellPrice(station.StationId, "20", out var resale));
+        Assert.Equal(15_000L, resale);
+        Assert.Equal(RejectionReason.WeaponNotForHull, (await OpenInHullAsync(station, "2006")).UpgradeRefusal("20"));
+        Assert.Equal(RejectionReason.None, (await OpenInHullAsync(station, "2005", profileId: "f161-second-unpriced")).UpgradeRefusal("20"));
+    }
+
     [RequiresOriginalAssetsFact]
     public void BuiltHulls_AreIndependentBetweenBuilds()
     {
