@@ -1,6 +1,6 @@
 # Repository implementation index
 
-Authority: [master §18](ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Startup: [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), [CONTINUATION.md](CONTINUATION.md). Current registry: **397 feature entries, 36 scoped completions, 361 open**.
+Authority: [master §18](ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Startup: [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), [CONTINUATION.md](CONTINUATION.md). Current registry: **397 feature entries, 48 scoped completions, 349 open**.
 
 Purpose: index implemented source and its acceptance boundaries. Use [docs/README.md](docs/README.md) to navigate architecture, research, current evidence and archives; use [TASK_QUEUE.md](TASK_QUEUE.md) for separate task briefs.
 
