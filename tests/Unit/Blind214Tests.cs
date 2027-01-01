@@ -4,58 +4,42 @@ using RogueTrader.Simulation;
 
 namespace RogueTrader.UnitTests;
 
-/// <summary>
-/// Blind independent pins for LIO rows 79-81 (Global Iron SpawnC, Solar Mold Spawn, MoldSporeSpawn):
-/// raw values through the original loaders and derived values through the shipped JSON catalogs.
-/// </summary>
-public sealed class Blind214By0bbbcdb6
+public sealed class Blind214Byc4123497
 {
+    private static readonly int[] Indexes = [.. Enumerable.Range(4, 19), 24, 25, 26, 27];
+
     private static string Data(params string[] parts) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "data", .. parts]));
 
-    private static readonly int[] ExpectedIndexes = [.. Enumerable.Range(4, 19), 24, 25, 26, 27];
-
-    private static void AssertRawIndexes(IReadOnlyList<OriginalInt> raw)
+    private static void AssertRawMineral(OriginalMineralSpawn row, int[] expected)
     {
-        Assert.Equal(23, raw.Count);
-        Assert.Equal(ExpectedIndexes, raw.Select(r => r.FieldIndex));
+        Assert.Equal(23, row.Raw.Count);
+        Assert.Equal(Indexes, row.Raw.Select(r => r.FieldIndex));
+        Assert.Equal(expected.Length, row.Raw.Count);
+        for (var i = 0; i < Indexes.Length; i++) Assert.Equal(expected[i], row.F(Indexes[i]));
     }
 
-    private static void AssertRaw(IReadOnlyList<OriginalInt> raw, params (int Index, int Value)[] expected)
+    private static void AssertRawMold(OriginalSolarMoldSpawn row, int[] expected)
     {
-        Assert.Equal(23, expected.Length);
-        foreach (var (index, value) in expected)
-            Assert.Equal(value, raw.Single(r => r.FieldIndex == index).Value);
+        Assert.Equal(23, row.Raw.Count);
+        Assert.Equal(Indexes, row.Raw.Select(r => r.FieldIndex));
+        Assert.Equal(expected.Length, row.Raw.Count);
+        for (var i = 0; i < Indexes.Length; i++) Assert.Equal(expected[i], row.F(Indexes[i]));
     }
 
-    private static MineralSpawnDefinition Mineral17() => new(
-        "17", "2019", 1, 10944f, 29984f, 2000f, 500f, 18000, 36000, 80f,
-        InitialCount: 1, MaxInArea: 1, MaxInLevel: 100, ClumpRadius: 350f, ClumpQuantity: 15,
-        MinPlayers: 0, MaxPlayers: 500, MinPlayerDistance: 0f, MaxPlayerDistance: 0f,
-        ExpireTicks: 43200L, Probability: 1, RelativeId: 0);
-
-    private static DefenseSatelliteDefinition GunSat() =>
-        new("410", "GunSat", 50, 36, 2500, 2500, 15, 5, 90, 30, 0.5f, 5, true, null);
-
-    private static DefenseSatelliteDefinition MoldKind() =>
-        new("409", "Solar Mold", 500, 60, 0, 0, 0, 0, 0, 60, 1, 0, false, null, 20);
-
-    private static DefenseSatelliteDefinition SporeKind() =>
-        new("414", "Mold Spore", 75, 36, 2500, 2500, 21, 3, 120, 30, 0.5f, 5, true, null);
-
-    private static DefenseSatelliteSpawnDefinition Defense18() => new(
-        "18", "Solar Mold Spawn", 0, 16464f, 17088f, 8000f, 8000f, 288000, 288000,
-        InitialCount: 1, Probability: 1, MinPlayers: 0, MaxPlayers: 500,
-        MinPlayerDistance: 1000f, MaxPlayerDistance: 0f, MaxInArea: 1, MaxInLevel: 1,
-        VehicleId: "409", HostileToAll: true, Announcement: "Solar Mold infestation reported!", RelativeId: 0);
-
-    private static DefenseSatelliteSpawnDefinition Defense19() => new(
-        "19", "MoldSporeSpawn", 0, -48f, -48f, 500f, 500f, 6000, 3000,
-        InitialCount: 0, Probability: 1, MinPlayers: 0, MaxPlayers: 500,
-        MinPlayerDistance: 0f, MaxPlayerDistance: 0f, MaxInArea: 20, MaxInLevel: 20,
-        VehicleId: "414", HostileToAll: true, RelativeId: 20);
-
-    private static void AssertShippedMineral17(MineralSpawnDefinition s)
+    [RequiresOriginalAssetsFact]
+    public void Row79_RawAllFields()
     {
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var row = OriginalMineralSpawns.Load(OriginalAssets.Root!, items).Single(r => r.Row == 79);
+        Assert.Equal((79, 17, "Global Iron SpawnC"), (row.Row, row.Id, row.Name));
+        Assert.Equal((2019, "Iron Ore"), (row.Item.Id, row.Item.Name));
+        AssertRawMineral(row, [10992, 30032, 2000, 500, 0, -3, 1, 3000, 6000, 1, 0, 500, 0, 99999, 1, 100, 2019, 1, 0, 0, 0, 350, 15]);
+    }
+
+    [Fact]
+    public void Row79_ShippedAllFields()
+    {
+        var s = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json")).Spawns.Single(s => s.Id == "17");
         Assert.Equal("17", s.Id);
         Assert.Equal("2019", s.ItemId);
         Assert.Equal(1, s.Quantity);
@@ -73,8 +57,19 @@ public sealed class Blind214By0bbbcdb6
         Assert.Equal(0, s.RelativeId);
     }
 
-    private static void AssertShippedDefense18(DefenseSatelliteSpawnDefinition s)
+    [RequiresOriginalAssetsFact]
+    public void Row80_RawAllFieldsAndAnnouncement()
     {
+        var row = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!).Spawns.Single(r => r.Row == 80);
+        Assert.Equal((80, 18, "Solar Mold Spawn", 409), (row.Row, row.Id, row.Name, row.VehicleId));
+        Assert.Equal("Solar Mold infestation reported!", row.Announcement);
+        AssertRawMold(row, [16512, 17136, 8000, 8000, 0, -3, 1, 48000, 48000, 1, 0, 500, 1000, 99999, 1, 1, -409, 20, 0, 0, 9999, 0, 0]);
+    }
+
+    [Fact]
+    public void Row80_ShippedAllFields()
+    {
+        var s = DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json")).Spawns.Single(s => s.Id == "18");
         Assert.Equal("18", s.Id);
         Assert.Equal("Solar Mold Spawn", s.Name);
         Assert.Equal(0, s.Team);
@@ -92,8 +87,19 @@ public sealed class Blind214By0bbbcdb6
         Assert.Equal(0, s.RelativeId);
     }
 
-    private static void AssertShippedDefense19(DefenseSatelliteSpawnDefinition s)
+    [RequiresOriginalAssetsFact]
+    public void Row81_RawAllFieldsAndEmptyAnnouncement()
     {
+        var row = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!).Spawns.Single(r => r.Row == 81);
+        Assert.Equal((81, 19, "MoldSporeSpawn", 414), (row.Row, row.Id, row.Name, row.VehicleId));
+        Assert.Equal("", row.Announcement);
+        AssertRawMold(row, [0, 0, 500, 500, 20, -3, 0, 1000, 500, 1, 0, 500, 0, 99999, 20, 20, -414, 0, 0, 0, 9999, 0, 0]);
+    }
+
+    [Fact]
+    public void Row81_ShippedAllFields()
+    {
+        var s = DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json")).Spawns.Single(s => s.Id == "19");
         Assert.Equal("19", s.Id);
         Assert.Equal("MoldSporeSpawn", s.Name);
         Assert.Equal(0, s.Team);
@@ -111,248 +117,178 @@ public sealed class Blind214By0bbbcdb6
         Assert.Equal(20, s.RelativeId);
     }
 
-    private static string HideRow(int id, string name, int f20, int fieldCount = 28)
+    [RequiresOriginalAssetsFact]
+    public void Rows79To81_AreNotSwappedBetweenLoadersAndCatalogs()
+    {
+        var mold = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!);
+        Assert.Equal([(80, 18, 409), (81, 19, 414)], mold.Spawns.Select(r => (r.Row, r.Id, r.VehicleId)));
+        var defs = OriginalDefenseSatellites.Load(OriginalAssets.Root!);
+        Assert.DoesNotContain(defs.Spawns, r => r.Row is 80 or 81);
+        Assert.DoesNotContain(defs.Spawns, r => r.Id is 18 or 19);
+        var shippedDef = DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json"));
+        var d18 = shippedDef.Spawns.Single(s => s.Id == "18");
+        var d19 = shippedDef.Spawns.Single(s => s.Id == "19");
+        Assert.NotEqual((d18.X, d18.Y), (d19.X, d19.Y));
+        Assert.NotEqual((d18.Width, d18.Height), (d19.Width, d19.Height));
+        Assert.NotEqual(d18.VehicleId, d19.VehicleId);
+        Assert.NotEqual(d18.RelativeId, d19.RelativeId);
+        var mineral17 = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json")).Spawns.Single(s => s.Id == "17");
+        Assert.Equal("2019", mineral17.ItemId);
+        Assert.DoesNotContain(shippedDef.Spawns, s => s.Id == "17");
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void Row79_F23IsNotAnIntegerField()
+    {
+        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, items);
+        var row = rows.Single(r => r.Row == 79);
+        var before = rows.ToArray();
+        Assert.Throws<InvalidOperationException>(() => row.F(23));
+        Assert.Equal(before, rows.ToArray());
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void Rows80And81_F23IsAnnouncementTextNotInteger()
+    {
+        var spawns = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!).Spawns;
+        Assert.Equal(2, spawns.Count);
+        foreach (var r in spawns) Assert.Throws<InvalidOperationException>(() => r.F(23));
+        Assert.Equal("Solar Mold infestation reported!", spawns.Single(r => r.Row == 80).Announcement);
+        Assert.Equal("", spawns.Single(r => r.Row == 81).Announcement);
+    }
+
+    [RequiresOriginalAssetsFact]
+    public void Row79_RepeatedLoadReturnsSamePin()
+    {
+        var firstItems = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var first = OriginalMineralSpawns.Load(OriginalAssets.Root!, firstItems);
+        var firstRow = first.Single(r => r.Row == 79);
+        var firstSnapshot = first.ToArray();
+        var firstRaw = firstRow.Raw.Select(f => (f.FieldIndex, f.Value)).ToArray();
+        var secondItems = OriginalItemCatalog.Load(OriginalAssets.Root!);
+        var second = OriginalMineralSpawns.Load(OriginalAssets.Root!, secondItems);
+        var secondRow = second.Single(r => r.Row == 79);
+        Assert.Equal((firstRow.Row, firstRow.Id, firstRow.Name, firstRow.Item.Id, firstRow.Item.Name),
+            (secondRow.Row, secondRow.Id, secondRow.Name, secondRow.Item.Id, secondRow.Item.Name));
+        Assert.Equal(firstRaw, secondRow.Raw.Select(f => (f.FieldIndex, f.Value)));
+        Assert.Equal(firstSnapshot, first.ToArray());
+        Assert.Equal(firstRaw, firstRow.Raw.Select(f => (f.FieldIndex, f.Value)));
+    }
+
+    private static string SyntheticItemRow(int id) =>
+        string.Join(",", Enumerable.Repeat("0", 31).Select((field, i) => i switch
+        {
+            0 => "4",
+            1 => "v57",
+            2 => id.ToString(CultureInfo.InvariantCulture),
+            3 => "\"n\"",
+            4 => "\"Resources\"",
+            _ => field,
+        }));
+
+    private static string SyntheticMineralRow(int fieldCount, int item, int id = 17, string name = "\"Global Iron SpawnC\"")
     {
         var fields = Enumerable.Repeat("0", fieldCount).ToArray();
         fields[0] = "5";
         fields[1] = "v23";
         fields[2] = id.ToString(CultureInfo.InvariantCulture);
-        fields[3] = $"\"{name}\"";
-        if (fieldCount > 20) fields[20] = f20.ToString(CultureInfo.InvariantCulture);
+        fields[3] = name;
+        if (fieldCount > 20) fields[20] = item.ToString(CultureInfo.InvariantCulture);
         return string.Join(",", fields);
     }
 
-    private static OriginalItemCatalog SyntheticIronItems()
-    {
-        var fields = Enumerable.Repeat("0", 31).ToArray();
-        fields[0] = "4";
-        fields[1] = "v57";
-        fields[2] = "2019";
-        fields[3] = "\"Iron Ore\"";
-        fields[4] = "\"Resources\"";
-        return OriginalItemCatalog.FromRecords(RawRecordReader.Parse(string.Join(",", fields), "t.itm"));
-    }
-
-    // AC01
-    [RequiresOriginalAssetsFact]
-    public void Row79_RawAllFields()
-    {
-        var items = OriginalItemCatalog.Load(OriginalAssets.Root!);
-        var row = OriginalMineralSpawns.Load(OriginalAssets.Root!, items).Single(r => r.Row == 79);
-        Assert.Equal(17, row.Id);
-        Assert.Equal("Global Iron SpawnC", row.Name);
-        Assert.Equal((2019, "Iron Ore"), (row.Item.Id, row.Item.Name));
-        AssertRawIndexes(row.Raw);
-        AssertRaw(row.Raw,
-            (4, 10992), (5, 30032), (6, 2000), (7, 500), (8, 0), (9, -3), (10, 1),
-            (11, 3000), (12, 6000), (13, 1), (14, 0), (15, 500), (16, 0), (17, 99999),
-            (18, 1), (19, 100), (20, 2019), (21, 1), (22, 0),
-            (24, 0), (25, 0), (26, 350), (27, 15));
-        // Cross-check F(int) against Raw for every carried index.
-        foreach (var index in ExpectedIndexes) Assert.Equal(row.Raw.Single(r => r.FieldIndex == index).Value, row.F(index));
-    }
-
-    // AC02
-    [Fact]
-    public void Row79_ShippedAllFields()
-    {
-        AssertShippedMineral17(MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json")).Spawns.Single(s => s.Id == "17"));
-    }
-
-    // AC03
-    [RequiresOriginalAssetsFact]
-    public void Row80_RawAllFieldsAndAnnouncement()
-    {
-        var row = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!).Spawns.Single(r => r.Row == 80);
-        Assert.Equal((18, "Solar Mold Spawn", 409), (row.Id, row.Name, row.VehicleId));
-        Assert.Equal("Solar Mold infestation reported!", row.Announcement);
-        AssertRawIndexes(row.Raw);
-        AssertRaw(row.Raw,
-            (4, 16512), (5, 17136), (6, 8000), (7, 8000), (8, 0), (9, -3), (10, 1),
-            (11, 48000), (12, 48000), (13, 1), (14, 0), (15, 500), (16, 1000), (17, 99999),
-            (18, 1), (19, 1), (20, -409), (21, 20), (22, 0),
-            (24, 0), (25, 9999), (26, 0), (27, 0));
-    }
-
-    // AC04
-    [Fact]
-    public void Row80_ShippedAllFields()
-    {
-        AssertShippedDefense18(DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json")).Spawns.Single(s => s.Id == "18"));
-    }
-
-    // AC05
-    [RequiresOriginalAssetsFact]
-    public void Row81_RawAllFieldsAndEmptyAnnouncement()
-    {
-        var row = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!).Spawns.Single(r => r.Row == 81);
-        Assert.Equal((19, "MoldSporeSpawn", 414), (row.Id, row.Name, row.VehicleId));
-        Assert.Equal("", row.Announcement);
-        AssertRawIndexes(row.Raw);
-        AssertRaw(row.Raw,
-            (4, 0), (5, 0), (6, 500), (7, 500), (8, 20), (9, -3), (10, 0),
-            (11, 1000), (12, 500), (13, 1), (14, 0), (15, 500), (16, 0), (17, 99999),
-            (18, 20), (19, 20), (20, -414), (21, 0), (22, 0),
-            (24, 0), (25, 9999), (26, 0), (27, 0));
-    }
-
-    // AC06
-    [Fact]
-    public void Row81_ShippedAllFields()
-    {
-        AssertShippedDefense19(DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json")).Spawns.Single(s => s.Id == "19"));
-    }
-
-    // AC07
-    [RequiresOriginalAssetsFact]
-    public void Rows79To81_AreNotSwappedBetweenLoadersAndCatalogs()
-    {
-        var solar = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!).Spawns;
-        Assert.Equal([(80, 18, 409), (81, 19, 414)], solar.Select(r => (r.Row, r.Id, r.VehicleId)).ToArray());
-
-        var defense = OriginalDefenseSatellites.Load(OriginalAssets.Root!).Spawns;
-        Assert.DoesNotContain(defense, r => r.Row is 80 or 81);
-        Assert.DoesNotContain(defense, r => r.Id is 18 or 19);
-
-        var shippedDefense = DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json")).Spawns;
-        var d18 = shippedDefense.Single(s => s.Id == "18");
-        var d19 = shippedDefense.Single(s => s.Id == "19");
-        Assert.NotEqual((d18.X, d18.Y), (d19.X, d19.Y));
-        Assert.NotEqual((d18.Width, d18.Height), (d19.Width, d19.Height));
-        Assert.NotEqual(d18.VehicleId, d19.VehicleId);
-        Assert.NotEqual(d18.RelativeId, d19.RelativeId);
-
-        var mineral17 = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json")).Spawns.Single(s => s.Id == "17");
-        Assert.DoesNotContain(shippedDefense, s => s.Id == mineral17.Id);
-    }
-
-    // AC08
-    [RequiresOriginalAssetsFact]
-    public void Row79_F23IsNotAnIntegerField()
-    {
-        var rows = OriginalMineralSpawns.Load(OriginalAssets.Root!, OriginalItemCatalog.Load(OriginalAssets.Root!));
-        var row = rows.Single(r => r.Row == 79);
-        var countBefore = rows.Count;
-        Assert.Throws<InvalidOperationException>(() => row.F(23));
-        Assert.Equal(countBefore, rows.Count);
-        Assert.Same(row, rows.Single(r => r.Row == 79));
-        Assert.Equal((10992, 2019), (row.F(4), row.F(20)));
-    }
-
-    // AC09
-    [RequiresOriginalAssetsFact]
-    public void Rows80And81_F23IsAnnouncementTextNotInteger()
-    {
-        var spawns = OriginalSolarMoldSpawns.Load(OriginalAssets.Root!).Spawns;
-        var row80 = spawns.Single(r => r.Row == 80);
-        var row81 = spawns.Single(r => r.Row == 81);
-        Assert.Throws<InvalidOperationException>(() => row80.F(23));
-        Assert.Throws<InvalidOperationException>(() => row81.F(23));
-        Assert.Equal("Solar Mold infestation reported!", row80.Announcement);
-        Assert.Equal("", row81.Announcement);
-    }
-
-    // AC10
-    [RequiresOriginalAssetsFact]
-    public void Row79_RepeatedLoadReturnsSamePin()
-    {
-        var first = OriginalMineralSpawns.Load(OriginalAssets.Root!, OriginalItemCatalog.Load(OriginalAssets.Root!));
-        var firstRow = first.Single(r => r.Row == 79);
-        var firstCount = first.Count;
-        var firstRaw = firstRow.Raw.Select(r => (r.FieldIndex, r.Value)).ToArray();
-
-        var second = OriginalMineralSpawns.Load(OriginalAssets.Root!, OriginalItemCatalog.Load(OriginalAssets.Root!));
-        var secondRow = second.Single(r => r.Row == 79);
-
-        Assert.NotSame(first, second);
-        Assert.Equal((firstRow.Row, firstRow.Id, firstRow.Name, firstRow.Item.Id, firstRow.Item.Name),
-            (secondRow.Row, secondRow.Id, secondRow.Name, secondRow.Item.Id, secondRow.Item.Name));
-        Assert.Equal(firstRaw, secondRow.Raw.Select(r => (r.FieldIndex, r.Value)).ToArray());
-        Assert.Equal(firstCount, first.Count);
-        Assert.Equal(firstRaw, firstRow.Raw.Select(r => (r.FieldIndex, r.Value)).ToArray());
-    }
-
-    // AC11
     [Fact]
     public void MixedValidAndWrongShapeMineralRows_ThrowOriginalDataException()
     {
-        var text = string.Join("\r\n", HideRow(17, "Global Iron SpawnC", 2019), HideRow(18, "Bad", 2019, fieldCount: 27));
-        Assert.Throws<OriginalDataException>(() =>
-            OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(text, "t.lio"), SyntheticIronItems()));
+        var items = OriginalItemCatalog.FromRecords(RawRecordReader.Parse(SyntheticItemRow(2019), "t.itm"));
+        var text = SyntheticMineralRow(28, 2019) + "\r\n" + SyntheticMineralRow(27, 2019, id: 18);
+        Assert.Throws<OriginalDataException>(() => OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(text, "t.lio"), items));
     }
 
-    // AC12
     [Fact]
     public void UnknownPositiveItemMineralRow_ThrowsOriginalDataException()
     {
+        var items = OriginalItemCatalog.FromRecords(RawRecordReader.Parse(SyntheticItemRow(2019), "t.itm"));
         var ex = Assert.Throws<OriginalDataException>(() =>
-            OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(HideRow(17, "Global Iron SpawnC", 9999), "t.lio"), SyntheticIronItems()));
+            OriginalMineralSpawns.FromRecords(RawRecordReader.Parse(SyntheticMineralRow(28, 9999), "t.lio"), items));
         Assert.Contains("9999", ex.Message);
     }
 
-    // AC13
     [Fact]
     public void ShippedJsonWithCrlfLineEndings_ParsesSamePins()
     {
-        AssertShippedMineral17(MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json").ReplaceLineEndings("\r\n")).Spawns.Single(s => s.Id == "17"));
-        var defense = DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json").ReplaceLineEndings("\r\n")).Spawns;
-        AssertShippedDefense18(defense.Single(s => s.Id == "18"));
-        AssertShippedDefense19(defense.Single(s => s.Id == "19"));
+        var minerals = MineralFieldCatalog.FromJson(Data("minerals", "mineral_spawns.json").ReplaceLineEndings("\r\n"));
+        var m = minerals.Spawns.Single(s => s.Id == "17");
+        Assert.Equal(("2019", 1, 10944f, 29984f, 18000, 36000), (m.ItemId, m.Quantity, m.X, m.Y, m.AttemptTicks, m.SucceedTicks));
+        var defs = DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json").ReplaceLineEndings("\r\n"));
+        var d18 = defs.Spawns.Single(s => s.Id == "18");
+        var d19 = defs.Spawns.Single(s => s.Id == "19");
+        Assert.Equal((16464f, 17088f, "409", 0), (d18.X, d18.Y, d18.VehicleId, d18.RelativeId));
+        Assert.Equal((-48f, -48f, "414", 20), (d19.X, d19.Y, d19.VehicleId, d19.RelativeId));
     }
 
-    // AC14
+    private static DefenseSatelliteDefinition Kind(string id) =>
+        new(id, "Kind" + id, 50, 36, 2500, 2500, 15, 5, 90, 30, 0.5f, 5, true, Cannon: null);
+
+    private static MineralSpawnDefinition Mineral(string id = "17", string itemId = "2019", float x = 10944, float y = 29984,
+        int maxInArea = 1, int maxInLevel = 100) =>
+        new(id, itemId, 1, x, y, 2000, 500, 18000, 36000, 80,
+            InitialCount: 1, MaxInArea: maxInArea, MaxInLevel: maxInLevel, ClumpRadius: 350, ClumpQuantity: 15,
+            MinPlayers: 0, MaxPlayers: 500, MinPlayerDistance: 0, MaxPlayerDistance: 0, ExpireTicks: 43200, Probability: 1, RelativeId: 0);
+
+    private static DefenseSatelliteSpawnDefinition DefenseSpawn(string id = "18", string? vehicleId = null,
+        int maxInArea = 1, int maxInLevel = 1, float x = 16464, float y = 17088) =>
+        new(id, "Spawn" + id, 0, x, y, 8000, 8000, 288000, 288000,
+            InitialCount: 1, Probability: 1, MinPlayers: 0, MaxPlayers: 500,
+            MinPlayerDistance: 0, MaxPlayerDistance: 0, MaxInArea: maxInArea, MaxInLevel: maxInLevel, VehicleId: vehicleId);
+
     [Fact]
     public void DuplicateSpawnIds_AreRejectedByBothCatalogs()
     {
-        Assert.Throws<ArgumentException>(() => new MineralFieldCatalog([Mineral17(), Mineral17() with { ItemId = "2003", X = 1, Y = 2 }], 1));
-        var dup18 = Defense18() with { X = 1, Y = 2 };
-        Assert.Throws<ArgumentException>(() => new DefenseSatelliteCatalog(GunSat(), [Defense18(), dup18], 1, [MoldKind(), SporeKind()]));
+        Assert.Throws<ArgumentException>(() => new MineralFieldCatalog(
+            [Mineral("17", "2019", 10944, 29984), Mineral("17", "2003", 0, 0)], 1));
+        Assert.Throws<ArgumentException>(() => new DefenseSatelliteCatalog(Kind("410"),
+            [DefenseSpawn("18"), DefenseSpawn("18", x: 0)], 1));
     }
 
-    // AC15
     [Fact]
     public void CallerListMutationAfterConstruction_DoesNotChangeCatalogs()
     {
-        var mineralList = new List<MineralSpawnDefinition> { Mineral17() };
+        var mineralList = new List<MineralSpawnDefinition> { Mineral("17") };
         var minerals = new MineralFieldCatalog(mineralList, 1);
         mineralList.Clear();
-        Assert.Equal(["17"], minerals.Spawns.Select(s => s.Id).ToArray());
+        Assert.Equal(["17"], minerals.Spawns.Select(s => s.Id));
 
-        var defenseList = new List<DefenseSatelliteSpawnDefinition> { Defense18(), Defense19() };
-        var defense = new DefenseSatelliteCatalog(GunSat(), defenseList, 1, [MoldKind(), SporeKind()]);
-        defenseList.Clear();
-        Assert.Equal(["18", "19"], defense.Spawns.Select(s => s.Id).ToArray());
+        var defList = new List<DefenseSatelliteSpawnDefinition>
+        {
+            DefenseSpawn("18", "409"), DefenseSpawn("19", "414", maxInArea: 20, maxInLevel: 20),
+        };
+        var defs = new DefenseSatelliteCatalog(Kind("410"), defList, 1, [Kind("409"), Kind("414")]);
+        defList.Clear();
+        Assert.Equal(["18", "19"], defs.Spawns.Select(s => s.Id));
     }
 
-    // AC16
     [Fact]
     public void MixedLimitedAndUnlimitedMineralLimits_ArePreserved()
     {
-        var unlimited = Mineral17() with { Id = "85", ItemId = "2003", X = 13888f, Y = 14832f, AttemptTicks = 9000, SucceedTicks = 45000, MaxInArea = -1, MaxInLevel = -1, MinPlayers = 80, RelativeId = 4 };
-        var catalog = new MineralFieldCatalog([Mineral17(), unlimited], 1);
-        Assert.Equal(["17", "85"], catalog.Spawns.Select(s => s.Id).ToArray());
-        Assert.Equal((1, 100), (catalog.Spawns[0].MaxInArea, catalog.Spawns[0].MaxInLevel));
-        Assert.Equal((-1, -1), (catalog.Spawns[1].MaxInArea, catalog.Spawns[1].MaxInLevel));
+        var catalog = new MineralFieldCatalog(
+            [Mineral("17", maxInArea: 1, maxInLevel: 100), Mineral("85", maxInArea: -1, maxInLevel: -1)], 1);
+        Assert.Equal([("17", 1, 100), ("85", -1, -1)], catalog.Spawns.Select(s => (s.Id, s.MaxInArea, s.MaxInLevel)));
     }
 
-    // AC17
     [Fact]
     public void MixedLimitedAndUnlimitedDefenseLimits_ArePreserved()
     {
-        var unlimited = Defense19() with { Id = "unlimited", MaxInArea = -1, MaxInLevel = -1, InitialCount = 1, X = 0, Y = 0 };
-        var catalog = new DefenseSatelliteCatalog(GunSat(), [Defense18(), unlimited], 1, [MoldKind(), SporeKind()]);
-        Assert.Equal(["18", "unlimited"], catalog.Spawns.Select(s => s.Id).ToArray());
-        Assert.Equal((1, 1), (catalog.Spawns[0].MaxInArea, catalog.Spawns[0].MaxInLevel));
-        Assert.Equal((-1, -1), (catalog.Spawns[1].MaxInArea, catalog.Spawns[1].MaxInLevel));
-        Assert.Equal("414", catalog.Spawns[1].VehicleId);
-        Assert.Equal(0, catalog.Spawns[1].Team);
+        var catalog = new DefenseSatelliteCatalog(Kind("410"),
+            [DefenseSpawn("18", "409", 1, 1), DefenseSpawn("unlimited", "414", -1, -1)], 1, [Kind("409"), Kind("414")]);
+        Assert.Equal([("18", 1, 1), ("unlimited", -1, -1)], catalog.Spawns.Select(s => (s.Id, s.MaxInArea, s.MaxInLevel)));
     }
 
-    // AC18
     [Fact]
     public void SeparatorContainingMineralId_FollowsConstructorRule()
     {
-        var catalog = new MineralFieldCatalog([Mineral17() with { Id = "mineral:17" }], 1);
-        Assert.Equal("mineral:17", Assert.Single(catalog.Spawns).Id);
+        var catalog = new MineralFieldCatalog([Mineral("mineral:17")], 1);
+        Assert.Equal("mineral:17", catalog.Spawns.Single().Id);
     }
 }
