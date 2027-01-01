@@ -30,7 +30,7 @@ public sealed class OriginalPirateBaseLioTests
         Assert.Equal("48", row.Record.Value(2));
         Assert.Equal("Pirate Base", row.Record.Value(3));
         Assert.Equal(
-            (0, 0, 2000, 2000, 6, -3, 0, 48000, 48000, 1, 0, 500, 1000,              99999, 1, 1, -403, 0, 0),
+            (0, 0, 2000, 2000, 6, -3, 0, 48000, 48000, 1, 0, 500, 1000, 99999, 1, 1, -403, 0, 0),
             (row.Record.Int(4).Value, row.Record.Int(5).Value, row.Record.Int(6).Value, row.Record.Int(7).Value,
              row.Record.Int(8).Value, row.Record.Int(9).Value, row.Record.Int(10).Value, row.Record.Int(11).Value,
              row.Record.Int(12).Value, row.Record.Int(13).Value, row.Record.Int(14).Value, row.Record.Int(15).Value,
