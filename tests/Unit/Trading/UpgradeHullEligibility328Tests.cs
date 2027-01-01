@@ -313,6 +313,96 @@ public sealed class UpgradeHullEligibility328Tests
         Assert.Equal(RejectionReason.None, (await OpenInHullAsync(station, "2005", profileId: "f161-second-unpriced")).UpgradeRefusal("20"));
     }
 
+    [Fact]
+    public async Task NullHulls_IsUnrestrictedAndDoesNotThrow()
+    {
+        var station = SyntheticStation(new StationUpgrade("20", "Null Hulls", 20_000)
+        {
+            HeldCategory = 12,
+            Hulls = null!,
+            Effect = new UpgradeEffect { ExtraEnergy = 100 },
+        });
+        var session = await OpenInHullAsync(station, "2000");
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("20"));
+        // A no-effect upgrade with null Hulls reaches the effect check, not a crash.
+        var noEffect = SyntheticStation(new StationUpgrade("21", "Null Hulls No Effect", 15_000)
+        {
+            HeldCategory = 13,
+            Hulls = null!,
+            Effect = UpgradeEffect.None,
+        });
+        Assert.Equal(RejectionReason.UpgradeHasNoEffect, (await OpenInHullAsync(noEffect, "2000", profileId: "f161-null-no-effect")).UpgradeRefusal("21"));
+    }
+
+    [Fact]
+    public async Task DuplicateAcrossUpgradeAndWeapon_WeaponFirstWinsForPriceSellAndRefusal()
+    {
+        var station = new StationDefinition
+        {
+            StationId = "synthetic",
+            Name = "Synthetic",
+            X = 0,
+            Y = 0,
+            DockRadius = 150,
+            Upgrades = [new StationUpgrade("20", "Upgrade Twenty", 100)
+            {
+                HeldCategory = 12,
+                Hulls = [],
+                Sell = 50,
+                Effect = new UpgradeEffect { ExtraEnergy = 100 },
+            }],
+            Weapons = [new StationWeapon("20", "Weapon Twenty", 9999)
+            {
+                HeldCategory = 5,
+                Hulls = ["2005"],
+                Sell = 111,
+            }],
+        };
+        var prices = station.CreatePriceTable();
+        Assert.True(prices.TryGetUpgradePrice(station.StationId, "20", out var price));
+        Assert.Equal(9999L, price);
+        Assert.True(prices.TryGetUpgradeSellPrice(station.StationId, "20", out var resale));
+        Assert.Equal(111L, resale);
+        Assert.Equal("Weapon Twenty", station.NameOf("20"));
+        // The weapon's hulls gate the id even though the upgrade entry is unrestricted.
+        Assert.Equal(RejectionReason.WeaponNotForHull, (await OpenInHullAsync(station, "2000")).UpgradeRefusal("20"));
+        var eligible = await OpenInHullAsync(station, "2005", profileId: "f161-cross-eligible");
+        Assert.Equal(RejectionReason.None, eligible.UpgradeRefusal("20"));
+        Assert.Equal(111L, eligible.UpgradeResale("20"));
+    }
+
+    [Fact]
+    public async Task DuplicateAcrossUpgradeAndWeapon_NullWeaponSellBlocksUpgradeSell()
+    {
+        var station = new StationDefinition
+        {
+            StationId = "synthetic",
+            Name = "Synthetic",
+            X = 0,
+            Y = 0,
+            DockRadius = 150,
+            Upgrades = [new StationUpgrade("20", "Upgrade Twenty", 100)
+            {
+                HeldCategory = 12,
+                Hulls = [],
+                Sell = 50,
+                Effect = new UpgradeEffect { ExtraEnergy = 100 },
+            }],
+            Weapons = [new StationWeapon("20", "Weapon Twenty", 9999)
+            {
+                HeldCategory = 5,
+                Hulls = ["2005"],
+            }],
+        };
+        var prices = station.CreatePriceTable();
+        Assert.True(prices.TryGetUpgradePrice(station.StationId, "20", out var price));
+        Assert.Equal(9999L, price);
+        Assert.False(prices.TryGetUpgradeSellPrice(station.StationId, "20", out _));
+        var session = await OpenInHullAsync(station, "2005");
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("20"));
+        Assert.Null(session.UpgradeResale("20"));
+    }
+
     [RequiresOriginalAssetsFact]
     public void BuiltHulls_AreIndependentBetweenBuilds()
     {

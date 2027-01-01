@@ -373,11 +373,12 @@ public sealed class StationDefinition
         var stores = Ids(SiteServices.Store);
         // Built structures price their services under the id of their kind; a ship is only docked there while one stands.
         string[] WithBuilt(string service) => [.. Ids(service), .. Structures.Where(s => s.Service == service).Select(s => s.SiteId)];
-        // Duplicate upgrade/weapon ids are first-match, as every lookup of one (UpgradeRefusal, UpgradeResale) uses
-        // FirstOrDefault: deduplicate on the raw entries before any price or sell filter and keep the first raw
-        // entry for the id, so a station with a repeated id still builds its price table instead of refusing the
-        // whole station. A first entry priced 0 (not buyable) or with a null sell (not sellable) therefore
-        // blocks the later entries for that id, matching the first-match lookups. The price table itself still
+        // Duplicate upgrade/weapon ids are first-match in one order everywhere: weapons before upgrades, then
+        // first within each list, as UpgradeRefusal and UpgradeResale use FirstOrDefault in that order.
+        // Deduplicate on the raw entries before any price or sell filter and keep the first raw entry for the
+        // id, so a station with a repeated id still builds its price table instead of refusing the whole
+        // station. A first entry priced 0 (not buyable) or with a null sell (not sellable) therefore blocks
+        // the later entries for that id, matching the first-match lookups. The price table itself still
         // refuses a repeated id when a caller adds prices directly.
         static IEnumerable<(string Id, long Price)> FirstRawBuyPrice(IEnumerable<(string Id, long Price, bool Offered)> entries)
         {
@@ -396,9 +397,9 @@ public sealed class StationDefinition
             .WithRepairPrices(Repairs.Select(r => (r.Id, r.Price)), Ids(SiteServices.Repair))
             .WithRepairRemovals(Repairs.Where(r => r.RemovesUpgrade).Select(r => (r.Id, RemovalOrder(r))), Ids(SiteServices.Repair))
             // A raw buy of 0 means "cannot be bought" (emulator: buyPrice == 0 returns), so a free upgrade is never offered.
-            .WithUpgradePrices(FirstRawBuyPrice(Upgrades.Select(u => (u.Id, u.Price, u.Price > 0))
-                .Concat(Weapons.Select(w => (w.Id, w.Price, true)))), stores)
-            .WithUpgradeSellPrices(FirstRawSellPrice(Upgrades.Select(u => (u.Id, u.Sell)).Concat(Weapons.Select(w => (w.Id, w.Sell)))), stores)
+            .WithUpgradePrices(FirstRawBuyPrice(Weapons.Select(w => (w.Id, w.Price, true))
+                .Concat(Upgrades.Select(u => (u.Id, u.Price, u.Price > 0)))), stores)
+            .WithUpgradeSellPrices(FirstRawSellPrice(Weapons.Select(w => (w.Id, w.Sell)).Concat(Upgrades.Select(u => (u.Id, u.Sell)))), stores)
             .WithMaxQuantities(Goods.Where(g => g.MaxAllowed != 0).Select(g => (g.Id, Math.Abs(g.MaxAllowed))))
             .WithItemPrices(Munitions.Select(m => (m.Id, (long?)m.Buy, (long?)m.Sell)).Concat(Ammunition.Select(a => (a.Id, (long?)a.Buy, (long?)a.Sell)))
                 .Concat(Structures.Where(s => s.Buy > 0).Select(s => (s.Id, (long?)s.Buy, (long?)s.Sell)))
@@ -437,8 +438,8 @@ public sealed class StationDefinition
         ?? Ammunition.FirstOrDefault(a => a.Id == itemId)?.Name
         ?? Structures.FirstOrDefault(s => s.Id == itemId)?.Name
         ?? Tools.FirstOrDefault(t => t.Id == itemId)?.Name
-        ?? Upgrades.FirstOrDefault(u => u.Id == itemId)?.Name
         ?? Weapons.FirstOrDefault(w => w.Id == itemId)?.Name
+        ?? Upgrades.FirstOrDefault(u => u.Id == itemId)?.Name
         ?? Repairs.FirstOrDefault(r => r.Id == itemId)?.Name
         ?? Refinery?.Recipes.FirstOrDefault(r => r.Id == itemId)?.Name
         ?? Ships?.FirstOrDefault(h => h.HullId == itemId)?.Name
@@ -471,7 +472,9 @@ public sealed class StationDefinition
     public IReadOnlyList<string> RemovalOrder(StationRepair repair)
     {
         ArgumentNullException.ThrowIfNull(repair);
-        var price = Upgrades.ToDictionary(u => u.Id, u => u.Price, StringComparer.Ordinal);
+        var price = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var upgrade in Upgrades)
+            if (!price.ContainsKey(upgrade.Id)) price[upgrade.Id] = upgrade.Price; // duplicate ids: first entry wins
         return (repair.RemovesUpgrades ?? []).OrderByDescending(id => price.GetValueOrDefault(id)).ThenBy(id => id, StringComparer.Ordinal).ToList();
     }
 
