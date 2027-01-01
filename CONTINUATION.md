@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 37 scoped completions, 360 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 43 scoped completions, 354 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
@@ -43,11 +43,13 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 
 RT-F365–RT-F367 are pinned (card 214): LIO/Rogue.lio rows 79–81 (Global Iron SpawnC, Solar Mold Spawn, MoldSporeSpawn) field-by-field, raw and shipped (LIO minus 48, delays x6) in `tests/Unit/RtF365F367PinTests.cs`; no production code changed. RT-F062 prizes/explosions stay open.
 
+RT-F329–RT-F334 are pinned (card 207): LIO/Rogue.lio type 7 Sound rows 43–48 decoded by `OriginalLioSound` (f[10]..f[28] emulator labels only, f[29] preserved raw as `TrailingField` with no assigned meaning, box not a docking boundary). The `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`). Other type-7 rows stay open.
+
 RT-F293–RT-F296 are pinned (card 198): LIO/Rogue.lio warp rows 7–10 (Northern CrossA/B/C, HyperBuoyWarp) with derived centres LIO minus 48, and group 0 / group 10 resolver and recall behaviour. No production code changed; RT-F054 Hyper Beacon/buoy lifecycle stays open and the `data/original/sectors/IMPLEMENTATION_PLAN.md` rows could not be ticked (protected `data/original/`).
 
 The original zone can be entered locally with [start-local-original.ps1](scripts/compatibility/plan.d/local-original-zone.md), using the modern FreeInfantry 1.59 client with no public server. Use it to look up original behaviour as RECONSTRUCTED evidence. RT-F380/F384/F387/F393 stay open; desktop use still needs the owner present.
 
-RT-F287–RT-F291 typed data pin landed: `OriginalParallax` reads the five LIO/Rogue.lio type 9 rows with raw f[10]..f[20] preserved and uninterpreted (see `shared/RogueTrader.OriginalData/plan.d/rt-f287-f291.md`); rendering, sprite resolution and parallax motion (RT-F066) stay open. Registry is now 397/29/368.
+RT-F287–RT-F291 typed data pin landed: `OriginalParallax` reads the five LIO/Rogue.lio type 9 rows with raw f[10]..f[20] preserved and uninterpreted (see `shared/RogueTrader.OriginalData/plan.d/rt-f287-f291.md`); rendering, sprite resolution and parallax motion (RT-F066) stay open. Registry is now 397/40/357.
 
 Selected-hull sprite correction merged as [PR 123](https://github.com/RunDLL32-Steve/CosmicRift-Mshra/pull/123). All twelve canonical vehicle IDs now select their own atlas, and legacy/unmapped hulls retain the geometric fallback. Evidence: [dated evidence](docs/development-log/2026-11-04-selected-hull-sprite.md) and [client item plan](client/plan.d/selected-hull-sprite.md); do not count this binding fix as original hull/pose parity or change 397/22/375.
 
