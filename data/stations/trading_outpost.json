@@ -2441,7 +2441,9 @@
               "Energy hull damage: armour reduces it by its Energy protection like any other Energy hit (RT-F041)."
             ]
           },
-          "relativeId": 0
+          "relativeId": 0,
+          "dropItemId": 2008,
+          "dropItemQuantity": 1
         },
         "hulls": [],
         "useDelaySeconds": 0.5,
@@ -2572,7 +2574,9 @@
           "repairAmount": 0.5,
           "hullToOperate": 5,
           "obeyLos": false,
-          "relativeId": 0
+          "relativeId": 0,
+          "dropItemId": 0,
+          "dropItemQuantity": 0
         },
         "hulls": [],
         "useDelaySeconds": 0.5,
@@ -2634,7 +2638,9 @@
               "Energy hull damage: armour reduces it by its Energy protection like any other Energy hit (RT-F041)."
             ]
           },
-          "relativeId": 0
+          "relativeId": 0,
+          "dropItemId": 2008,
+          "dropItemQuantity": 1
         },
         "hulls": [],
         "useDelaySeconds": 0.5,
@@ -2695,7 +2701,9 @@
               "Energy hull damage: armour reduces it by its Energy protection like any other Energy hit (RT-F041)."
             ]
           },
-          "relativeId": 0
+          "relativeId": 0,
+          "dropItemId": 2008,
+          "dropItemQuantity": 1
         },
         "hulls": [],
         "useDelaySeconds": 0.5,
@@ -2735,7 +2743,9 @@
           "repairAmount": 0.5,
           "hullToOperate": 5,
           "obeyLos": false,
-          "relativeId": 0
+          "relativeId": 0,
+          "dropItemId": 0,
+          "dropItemQuantity": 0
         },
         "hulls": [],
         "useDelaySeconds": 0.5,
@@ -2815,7 +2825,9 @@
           "repairAmount": 0.25,
           "hullToOperate": 25,
           "obeyLos": false,
-          "relativeId": 0
+          "relativeId": 0,
+          "dropItemId": 66,
+          "dropItemQuantity": 1
         },
         "requiredItemId": "2023",
         "hulls": [],
@@ -2948,7 +2960,9 @@
           "repairAmount": 0.25,
           "hullToOperate": 25,
           "obeyLos": false,
-          "relativeId": 0
+          "relativeId": 0,
+          "dropItemId": 66,
+          "dropItemQuantity": 1
         },
         "requiredItemId": "2023",
         "hulls": [],
