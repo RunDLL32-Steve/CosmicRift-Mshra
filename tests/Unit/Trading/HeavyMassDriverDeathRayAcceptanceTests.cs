@@ -84,6 +84,18 @@ public sealed class HeavyMassDriverDeathRayAcceptanceTests
     }
 
     [Fact]
+    public async Task UpgradeRefusal_UnknownId_IsNone_AndLeavesProfileUnchanged()
+    {
+        var session = await FreshProfileAsync(Excelsior);
+        var wallet = session.Profile!.Wallet;
+        var upgrades = session.Profile.Upgrades.ToArray();
+
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("999999"));
+        Assert.Equal(wallet, session.Profile.Wallet);
+        Assert.Equal(upgrades, session.Profile.Upgrades.ToArray());
+    }
+
+    [Fact]
     public void ShippedNullKillStation_DeathRayCannon_MatchesRow95()
     {
         var catalog = ShippedSatellites();
