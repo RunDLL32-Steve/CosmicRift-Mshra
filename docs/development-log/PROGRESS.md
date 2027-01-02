@@ -1,6 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 47 scoped completions, 350 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 49 scoped completions, 348 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+
+Heavy Mass Driver and DeathRay weapon acceptance — December 31, 2026: shipped station weapon 1035 (ITM row 94) and Null Kill Station (VEH 405) cannon 1037 (row 95) pinned against the shipped derived data, including `UpgradeRefusal` hull eligibility and the absence of 1037 from the station offers (`tests/Unit/Trading/HeavyMassDriverDeathRayAcceptanceTests.cs`, plan [rt-f164-f165.md](../../server/RogueTrader.Trading/plan.d/rt-f164-f165.md)). Tests only; no production code changed; RT-F164–RT-F165 ticked, registry 397/49/348.
 
 RT-F160 Scrap Credits acceptance — December 31, 2026: `tests/Unit/Trading/ScrapCreditsAcceptanceTests.cs` pins raw item 19 (ITM row 90: mass 0, buy 0, sell -1, f[31] 300), asserts the shipped station has no `StationGood` id `19` and its `trade_wreckage` tuple, and trades 3 Wreckage for exactly 900 in one `TradeNowAsync` completion. Tests only; no production code changed. RT-F160 ticked, registry 397/47/350.
 
