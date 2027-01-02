@@ -1,6 +1,8 @@
 # Development progress — October 17, 2026
 
-Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 46 scoped completions, 351 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+Authority: [master §18](../../ROGUE_TRADER_2_PLAN.md#18-development-roadmap). Current handoff: [CONTINUATION.md](../../CONTINUATION.md). **397 feature entries, 47 scoped completions, 350 open.** No original feature or milestone acceptance flag changed in this documentation audit.
+
+RT-F160 Scrap Credits acceptance — December 31, 2026: `tests/Unit/Trading/ScrapCreditsAcceptanceTests.cs` pins raw item 19 (ITM row 90: mass 0, buy 0, sell -1, f[31] 300), asserts the shipped station has no `StationGood` id `19` and its `trade_wreckage` tuple, and trades 3 Wreckage for exactly 900 in one `TradeNowAsync` completion. Tests only; no production code changed. RT-F160 ticked, registry 397/47/350.
 
 Cassandra/Yankee defense satellites and Global Iron spawns pins — December 31, 2026: LIO/Rogue.lio rows 73–78 are pinned per-row through `OriginalDefenseSatellites.Load` / `OriginalMineralSpawns.Load` and the shipped `defense_satellites.json` / `mineral_spawns.json` (`tests/Unit/OriginalDefenseSatelliteRows73To76PinTests.cs`, `tests/Unit/Trading/OriginalIronSpawnRows77To78PinTests.cs`, plan [rt-f359-f364.md](../../server/RogueTrader.Trading/plan.d/rt-f359-f364.md)). No production code changed; RT-F359–RT-F364 ticked for the scoped pin, registry 397/46/351. Operational interpretation stays pending.
 
