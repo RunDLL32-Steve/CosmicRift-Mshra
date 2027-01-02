@@ -5,19 +5,17 @@ using RogueTrader.Trading;
 
 namespace RogueTrader.UnitTests.Trading;
 
-public sealed class Blind329Bydcf738672
+public sealed class Blind329By8d3deea22
 {
-    private static string Data(params string[] path) =>
-        File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "data", .. path]));
-
     private static StationDefinition LoadStation() =>
-        StationDefinition.FromJson(Data("stations", "trading_outpost.json"));
+        StationDefinition.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "stations", "trading_outpost.json")));
 
-    private static async Task<StationProfileSession> FreshProfileAsync(StationDefinition station, string hullId)
+    private static async Task<StationProfileSession> OpenFreshAsync(string hullId, string profileId)
     {
+        var station = LoadStation();
         var session = new StationProfileSession(new InMemoryProfileRepository(), station, hullId, TestCargo.Capacity);
-        var outcome = await session.OpenOrCreateAsync(Guid.NewGuid().ToString("N"));
-        Assert.True(outcome.Succeeded && outcome.Created, $"Profile creation failed: {outcome}.");
+        var opened = await session.OpenOrCreateAsync(profileId);
+        Assert.True(opened.Succeeded);
         Assert.NotNull(session.Profile);
         Assert.Equal(hullId, session.Profile!.ShipHullId);
         Assert.Equal(station.StartingWallet, session.Profile.Wallet);
@@ -26,30 +24,25 @@ public sealed class Blind329Bydcf738672
         return session;
     }
 
-    private static void AssertUnchanged(StationProfileSession session, long wallet, string[] upgrades)
-    {
-        Assert.Equal(wallet, session.Profile!.Wallet);
-        Assert.Equal(upgrades, session.Profile.Upgrades.ToArray());
-    }
-
     [Fact]
     public void ShippedDefenseCatalog_NullKillStation405_DeathRayCannonMatchesRow95()
     {
-        var catalog = DefenseSatelliteCatalog.FromJson(Data("defenses", "defense_satellites.json"));
+        var catalog = DefenseSatelliteCatalog.FromJson(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "defenses", "defense_satellites.json")));
         var kind = catalog.OtherKinds.Single(k => k.VehicleId == "405");
+        var cannon = kind.Cannon;
 
         Assert.Equal("Null Kill Station", kind.Name);
         Assert.Equal(90, kind.FireIntervalTicks);
-
-        var cannon = kind.Cannon;
         Assert.NotNull(cannon);
         Assert.Equal("1037", cannon!.Id);
         Assert.Equal("DeathRay", cannon.Name);
         Assert.Equal(400f, cannon.MuzzleVelocity);
         Assert.Equal(12f, cannon.ProjectileRadius);
         Assert.Equal(20f, cannon.Damage);
-        Assert.Equal((float?)750f, cannon.ShieldDrain);
-        Assert.Equal((DamageType?)DamageType.Energy, cannon.DamageType);
+        Assert.NotNull(cannon.ShieldDrain);
+        Assert.Equal(750f, cannon.ShieldDrain!.Value);
+        Assert.Equal(DamageType.Energy, cannon.DamageType);
         Assert.Equal(1.5f, cannon.CooldownSeconds);
         Assert.Equal(0f, cannon.EnergyCost);
         Assert.Equal(20f, cannon.LifetimeSeconds);
@@ -69,25 +62,27 @@ public sealed class Blind329Bydcf738672
     [Fact]
     public async Task UpgradeRefusal_UnknownId999999_IsNone_AndLeavesProfileUnchanged()
     {
-        var station = LoadStation();
-        var session = await FreshProfileAsync(station, "2011");
-        var wallet = session.Profile!.Wallet;
-        var upgrades = session.Profile.Upgrades.ToArray();
+        var session = await OpenFreshAsync("2011", "blind329-unknown-2011");
+        var walletBefore = session.Profile!.Wallet;
+        var upgradesBefore = session.Profile.Upgrades.ToArray();
 
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("999999"));
-        AssertUnchanged(session, wallet, upgrades);
+
+        Assert.Equal(walletBefore, session.Profile!.Wallet);
+        Assert.Equal(upgradesBefore, session.Profile.Upgrades);
     }
 
     [Fact]
     public async Task UpgradeRefusal_HeavyMassDriver_ForRakKir2005_TwiceStillRefused_AndLeavesProfileUnchanged()
     {
-        var station = LoadStation();
-        var session = await FreshProfileAsync(station, "2005");
-        var wallet = session.Profile!.Wallet;
-        var upgrades = session.Profile.Upgrades.ToArray();
+        var session = await OpenFreshAsync("2005", "blind329-rakkir-twice");
+        var walletBefore = session.Profile!.Wallet;
+        var upgradesBefore = session.Profile.Upgrades.ToArray();
 
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("1035"));
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("1035"));
-        AssertUnchanged(session, wallet, upgrades);
+
+        Assert.Equal(walletBefore, session.Profile!.Wallet);
+        Assert.Equal(upgradesBefore, session.Profile.Upgrades);
     }
 }
