@@ -64,13 +64,13 @@ public sealed class HeavyMassDriverDeathRayAcceptanceTests
     {
         var session = await FreshProfileAsync(hull);
         var wallet = session.Profile!.Wallet;
-        var upgrades = session.Profile.Upgrades;
+        var upgrades = session.Profile.Upgrades.ToArray();
 
         Assert.Equal(expected, session.UpgradeRefusal(HeavyMassDriver));
         // Repeated: the same call again gives the same answer and changes nothing.
         Assert.Equal(expected, session.UpgradeRefusal(HeavyMassDriver));
         Assert.Equal(wallet, session.Profile.Wallet);
-        Assert.Equal(upgrades, session.Profile.Upgrades);
+        Assert.Equal(upgrades, session.Profile.Upgrades.ToArray());
     }
 
     [Fact]
