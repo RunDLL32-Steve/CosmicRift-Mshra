@@ -1152,7 +1152,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 
 ### Original feature registry — current acceptance checkpoint
 
-397 entries;48 scoped completions,349 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
+397 entries;49 scoped completions,348 open. Source/acceptance:[FEATURE_CATALOG.md](docs/original-research/FEATURE_CATALOG.md). Completed audit entries remain checked;active queues contain unfinished work. Native playable entry remains unverified.
 
 -   [ ] RT-F001 - [Asp](docs/original-research/FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](docs/original-research/FEATURE_CATALOG.md#rt-f002)
@@ -1313,7 +1313,7 @@ These completed tasks do not establish original-content parity. The exact reprod
 -   [ ] RT-F157 - [Light Mass Driver](docs/original-research/FEATURE_CATALOG.md#rt-f157)
 -   [ ] RT-F158 - [LargeExplosion](docs/original-research/FEATURE_CATALOG.md#rt-f158)
 -   [ ] RT-F159 - [SpaceStationExplode](docs/original-research/FEATURE_CATALOG.md#rt-f159)
--   [ ] RT-F160 - [Scrap Credits](docs/original-research/FEATURE_CATALOG.md#rt-f160)
+-   [x] RT-F160 - [Scrap Credits](docs/original-research/FEATURE_CATALOG.md#rt-f160)
 -   [ ] RT-F161 - [Advanced Moltor Core](docs/original-research/FEATURE_CATALOG.md#rt-f161)
 -   [ ] RT-F162 - [Bio Repellor Pods](docs/original-research/FEATURE_CATALOG.md#rt-f162)
 -   [ ] RT-F163 - [Hyper Capacitor](docs/original-research/FEATURE_CATALOG.md#rt-f163)

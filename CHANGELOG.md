@@ -2,7 +2,11 @@
 
 ## Heavy Mass Driver and DeathRay weapon acceptance — December 31, 2026
 
--   RT-F164–RT-F165: shipped station weapon 1035 (ITM/Rogue_mp.itm row 94) and Null Kill Station (VEH 405) cannon 1037 (row 95) are pinned against the shipped derived data, including `UpgradeRefusal` hull eligibility for fresh profiles and the absence of 1037 from the station offers. Tests only; no production code changed. Registry is now 397/48/349.
+-   RT-F164–RT-F165: shipped station weapon 1035 (ITM/Rogue_mp.itm row 94) and Null Kill Station (VEH 405) cannon 1037 (row 95) are pinned against the shipped derived data, including `UpgradeRefusal` hull eligibility for fresh profiles and the absence of 1037 from the station offers. Tests only; no production code changed. Registry is now 397/49/348.
+
+## RT-F160 Scrap Credits multi-unit acceptance — December 31, 2026
+
+-   RT-F160: 3 Wreckage traded at a Trading Post pay exactly 900 (3 x 300 from ITM row 90 f[31]) in one completion, with no `2008` or credit-item `19` left in the inventory; the shipped station has no `StationGood` id `19` and raw item 19 (mass 0, buy 0, sell -1) is pinned via the asset-gated catalog. Tests only; no production code changed. Evidence: `tests/Unit/Trading/ScrapCreditsAcceptanceTests.cs`, plan [rt-f160.md](server/RogueTrader.Trading/plan.d/rt-f160.md). Registry is now 397/47/350.
 
 ## Cassandra/Yankee defense satellites and Global Iron spawns pins — December 31, 2026
 
