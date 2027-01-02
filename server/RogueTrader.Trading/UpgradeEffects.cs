@@ -16,7 +16,10 @@ public static class UpgradeEffects
         ArgumentNullException.ThrowIfNull(station);
         ArgumentNullException.ThrowIfNull(owned);
         var set = owned.ToHashSet(StringComparer.Ordinal);
+        // Duplicate ids are first-match, like CreatePriceTable and UpgradeRefusal: keep the first
+        // raw entry per id before the per-category best-price pick, or a later duplicate could win.
         return station.Upgrades.Where(u => set.Contains(u.Id))
+            .GroupBy(u => u.Id, StringComparer.Ordinal).Select(g => g.First())
             .GroupBy(u => u.HeldCategory == 0 || u.Effect.WarpAbility is not null ? "id:" + u.Id : "cat:" + u.HeldCategory)
             .Select(g => g.OrderByDescending(u => u.Price).ThenBy(u => u.Id, StringComparer.Ordinal).First())
             .OrderBy(u => u.Id, StringComparer.Ordinal)

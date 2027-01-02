@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 47 scoped completions, 350 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 50 scoped completions, 347 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
@@ -40,6 +40,8 @@ The testbed now sells original guns, energy bombs, beam weapons, missile launche
 C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified and merged**. All 89 pinned archives / 1,262 members were actually checked; the full unit run passed 1,043, failed zero and skipped five unrelated key supplementals. Decoder 10/10, staging 4/4 and foundational integrity 46/46 passed. The [contract](docs/original-research/C1_BLO_READER_CONTRACT.md) and [dated log](docs/development-log/2026-11-02-c1-blo-reader.md) define the evidence and boundaries. No extraction, pixels, reference resolution, native/gameplay verification or feature completion follows; 397/22/375 unchanged. PR 116 merged November 3, 2026.
 
 ## Next
+
+RT-F161–RT-F163 hull eligibility (card 328): `StationUpgrade.Hulls` is derived from ITM f[5] via `OriginalWeaponBuilder.HullsFor` for `OriginalUpgrade.All` rows and enforced in `StationProfileSession.UpgradeRefusal` (`WeaponNotForHull`); `data/stations/trading_outpost.json` regenerated. RECONSTRUCTED/NEW reading, see `server/RogueTrader.Trading/plan.d/rt-f161-f163.md`. Registry is now 397/50/347.
 
 RT-F359–RT-F364 are pinned (card 213): LIO/Rogue.lio rows 73–78 (CassandraDefSatC, YankeeDefStatA/B/C, Global Iron SpawnA/B) per-row, raw and shipped. No production code changed; operational interpretation stays pending. Registry is now 397/46/351.
 

@@ -254,7 +254,11 @@ public sealed class StationProfileSession
     }
 
     /// <summary>The credits an installed upgrade pays when sold back, or null when it cannot be sold (raw -1 or unknown).</summary>
-    public long? UpgradeResale(string upgradeId) => Station.Upgrades.FirstOrDefault(u => u.Id == upgradeId)?.Sell ?? Station.Weapons.FirstOrDefault(w => w.Id == upgradeId)?.Sell;
+    // Weapon-first, like UpgradeRefusal and CreatePriceTable: the first entry in that order wins, even when its
+    // Sell is null (a null sell blocks later entries, it does not fall through to them).
+    public long? UpgradeResale(string upgradeId) =>
+        Station.Weapons.FirstOrDefault(w => w.Id == upgradeId) is { } weapon ? weapon.Sell
+        : Station.Upgrades.FirstOrDefault(u => u.Id == upgradeId)?.Sell;
 
     /// <summary>Why buying this upgrade now would have no effect (<see cref="RejectionReason.None"/> when it would).</summary>
     public RejectionReason UpgradeRefusal(string upgradeId)
@@ -263,6 +267,7 @@ public sealed class StationProfileSession
         if (Station.Weapons.FirstOrDefault(w => w.Id == upgradeId) is { } weapon) return WeaponRefusal(profile, weapon);
         var upgrade = Station.Upgrades.FirstOrDefault(u => u.Id == upgradeId);
         if (profile is null || upgrade is null || profile.Upgrades.Contains(upgradeId)) return RejectionReason.None;
+        if (upgrade.Hulls is { Count: > 0 } && !upgrade.Hulls.Contains(profile.ShipHullId ?? "")) return RejectionReason.WeaponNotForHull;
         if (upgrade.Effect == UpgradeEffect.None) return RejectionReason.UpgradeHasNoEffect;
         var active = UpgradeEffects.Active(Station, profile.Upgrades.Append(upgradeId));
         return active.Any(u => u.Id == upgradeId) ? RejectionReason.None : RejectionReason.UpgradeSlotHeld;
@@ -273,7 +278,7 @@ public sealed class StationProfileSession
     {
         if (profile is null || profile.Upgrades.Contains(weapon.Id)) return RejectionReason.None;
         var hull = profile.ShipHullId ?? "";
-        if (!weapon.Hulls.Contains(hull)) return RejectionReason.WeaponNotForHull;
+        if (weapon.Hulls is null || !weapon.Hulls.Contains(hull)) return RejectionReason.WeaponNotForHull;
         // The new weapon counts as loaded, since its ammunition is bought after it; the owned ones count only if they can fire.
         var carried = profile.Inventory.ToDictionary(StringComparer.Ordinal);
         if (weapon.AmmoItemId is { } ammo) carried[ammo] = int.MaxValue;

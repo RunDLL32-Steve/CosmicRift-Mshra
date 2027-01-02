@@ -1,6 +1,6 @@
 # Original feature master checklist projection
 
-397 entries;47 scoped completions,350 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
+397 entries;50 scoped completions,347 open. Source/acceptance:[FEATURE_CATALOG.md](FEATURE_CATALOG.md). Native welcome does not verify arena entry.
 
 -   [ ] RT-F001 - [Asp](FEATURE_CATALOG.md#rt-f001)
 -   [ ] RT-F002 - [Excelsior](FEATURE_CATALOG.md#rt-f002)
@@ -162,9 +162,9 @@
 -   [ ] RT-F158 - [LargeExplosion](FEATURE_CATALOG.md#rt-f158)
 -   [ ] RT-F159 - [SpaceStationExplode](FEATURE_CATALOG.md#rt-f159)
 -   [x] RT-F160 - [Scrap Credits](FEATURE_CATALOG.md#rt-f160)
--   [ ] RT-F161 - [Advanced Moltor Core](FEATURE_CATALOG.md#rt-f161)
--   [ ] RT-F162 - [Bio Repellor Pods](FEATURE_CATALOG.md#rt-f162)
--   [ ] RT-F163 - [Hyper Capacitor](FEATURE_CATALOG.md#rt-f163)
+-   [x] RT-F161 - [Advanced Moltor Core](FEATURE_CATALOG.md#rt-f161)
+-   [x] RT-F162 - [Bio Repellor Pods](FEATURE_CATALOG.md#rt-f162)
+-   [x] RT-F163 - [Hyper Capacitor](FEATURE_CATALOG.md#rt-f163)
 -   [ ] RT-F164 - [Heavy Mass Driver](FEATURE_CATALOG.md#rt-f164)
 -   [ ] RT-F165 - [DeathRay](FEATURE_CATALOG.md#rt-f165)
 -   [ ] RT-F166 - [Dual Bio Cannon](FEATURE_CATALOG.md#rt-f166)

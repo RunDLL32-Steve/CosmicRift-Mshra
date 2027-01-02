@@ -233,7 +233,14 @@
         "extraEnergyPerSecond": -2.5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 80, f[43] Vehicle Hyper Top Speed 100, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -25; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 80, f[43] Vehicle Hyper Top Speed 100, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -25; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2011",
+        "2012",
+        "2001",
+        "2003",
+        "2009"
+      ]
     },
     {
       "id": "2",
@@ -260,7 +267,22 @@
         "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 50, f[43] Vehicle Hyper Top Speed 50, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 50, f[43] Vehicle Hyper Top Speed 50, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "3",
@@ -287,7 +309,12 @@
         "extraEnergyPerSecond": -3.5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 80, f[43] Vehicle Hyper Top Speed 150, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -35; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 80, f[43] Vehicle Hyper Top Speed 150, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -35; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2011",
+        "2001",
+        "2009"
+      ]
     },
     {
       "id": "7",
@@ -314,7 +341,22 @@
         "extraEnergyPerSecond": -1,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 50, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 50, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "8",
@@ -341,7 +383,16 @@
         "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 100, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 100, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2000",
+        "2004",
+        "2010",
+        "2005",
+        "2006",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "9",
@@ -368,7 +419,22 @@
         "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 150, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 150, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "10",
@@ -395,7 +461,22 @@
         "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 250, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 250, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "11",
@@ -422,7 +503,22 @@
         "extraEnergyPerSecond": 10,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 100; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 100; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "12",
@@ -449,7 +545,22 @@
         "extraEnergyPerSecond": 20,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 200; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 200; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "14",
@@ -476,7 +587,13 @@
         "extraEnergyPerSecond": -5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 100, f[43] Vehicle Hyper Top Speed 185, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -50; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 100, f[43] Vehicle Hyper Top Speed 185, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -50; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2001",
+        "2004",
+        "2010",
+        "2003"
+      ]
     },
     {
       "id": "15",
@@ -503,7 +620,13 @@
         "extraEnergyPerSecond": -2.5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 50, f[43] Vehicle Hyper Top Speed 135, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -25; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 50, f[43] Vehicle Hyper Top Speed 135, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -25; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2001",
+        "2004",
+        "2010",
+        "2003"
+      ]
     },
     {
       "id": "20",
@@ -530,7 +653,13 @@
         "extraEnergyPerSecond": 25,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 100, f[34] Recharge Rate 250; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 100, f[34] Recharge Rate 250; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2005",
+        "2006",
+        "2008",
+        "2009"
+      ]
     },
     {
       "id": "21",
@@ -557,7 +686,11 @@
         "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 150, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 150, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2004",
+        "2010"
+      ]
     },
     {
       "id": "22",
@@ -584,7 +717,12 @@
         "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 400, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 400, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2012",
+        "2003",
+        "2008"
+      ]
     },
     {
       "id": "25",
@@ -608,7 +746,22 @@
         "maximumHull": 0,
         "warpAbility": "HyperJump"
       },
-      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "2011",
@@ -632,7 +785,22 @@
         "maximumHull": 0,
         "warpAbility": "HyperCore"
       },
-      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "29",
@@ -656,7 +824,8 @@
         "maximumHull": 0,
         "warpAbility": "HyperBeacon"
       },
-      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot",
+      "hulls": []
     },
     {
       "id": "30",
@@ -680,7 +849,22 @@
         "maximumHull": 0,
         "warpAbility": "HyperControlled"
       },
-      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "31",
@@ -704,7 +888,22 @@
         "maximumHull": 0,
         "warpAbility": "HyperRecall"
       },
-      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "33",
@@ -728,7 +927,22 @@
         "maximumHull": 0,
         "warpAbility": "HyperGate"
       },
-      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot"
+      "effectBasis": "NEW: grants a key action, no ship statistic (RT-F054); owned once, outside the held-category slot",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "34",
@@ -755,7 +969,22 @@
         "extraEnergyPerSecond": -1,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 50, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 50, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "35",
@@ -782,7 +1011,16 @@
         "extraEnergyPerSecond": -1,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 100, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 100, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -10; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2000",
+        "2004",
+        "2010",
+        "2005",
+        "2006",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "36",
@@ -809,7 +1047,11 @@
         "extraEnergyPerSecond": -1.5,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 150, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 0, f[44] Vehicle Thrust 150, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate -15; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2004",
+        "2010"
+      ]
     },
     {
       "id": "61",
@@ -836,7 +1078,22 @@
         "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 75, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 75, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2002",
+        "2011",
+        "2012",
+        "2000",
+        "2001",
+        "2004",
+        "2010",
+        "2003",
+        "2005",
+        "2006",
+        "2008",
+        "2009",
+        "starter_interceptor"
+      ]
     },
     {
       "id": "62",
@@ -863,7 +1120,14 @@
         "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 125, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 125, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2011",
+        "2012",
+        "2001",
+        "2003",
+        "2009"
+      ]
     },
     {
       "id": "63",
@@ -890,7 +1154,12 @@
         "extraEnergyPerSecond": 0,
         "maximumHull": 0
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 180, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed 0, f[43] Vehicle Hyper Top Speed 180, f[44] Vehicle Thrust 0, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second",
+      "hulls": [
+        "2011",
+        "2001",
+        "2009"
+      ]
     },
     {
       "id": "4",
@@ -931,7 +1200,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -75, f[43] Vehicle Hyper Top Speed -75, f[44] Vehicle Thrust -20, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -75, f[43] Vehicle Hyper Top Speed -75, f[44] Vehicle Thrust -20, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "5",
@@ -972,7 +1242,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "6",
@@ -1013,7 +1284,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -50, f[43] Vehicle Hyper Top Speed -50, f[44] Vehicle Thrust -15, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -50, f[43] Vehicle Hyper Top Speed -50, f[44] Vehicle Thrust -15, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "13",
@@ -1054,7 +1326,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -60, f[43] Vehicle Hyper Top Speed -50, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -60, f[43] Vehicle Hyper Top Speed -50, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "16",
@@ -1095,7 +1368,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -35, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -35, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "23",
@@ -1136,7 +1410,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "24",
@@ -1177,7 +1452,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -25, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "37",
@@ -1218,7 +1494,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -75, f[43] Vehicle Hyper Top Speed -75, f[44] Vehicle Thrust -20, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -75, f[43] Vehicle Hyper Top Speed -75, f[44] Vehicle Thrust -20, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     },
     {
       "id": "38",
@@ -1259,7 +1536,8 @@
           }
         }
       },
-      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -35, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille"
+      "effectBasis": "ORIGINAL fields (emulator UtilityItem): f[42] Vehicle Top Speed -100, f[43] Vehicle Hyper Top Speed -100, f[44] Vehicle Thrust -35, f[45] Vehicle Rotate 0, f[33] Extra Capacity 0, f[34] Recharge Rate 0; NEW units: f[42..45] per mille of the hull's value, f[33] added energy, f[34] tenths of energy per second; ORIGINAL: protection from ITM f[52..57] (Kinetic, Explosive, Electronic = Energy Ignore/Percent pairs), Ignore / 1000 hull points, NEW: Percent read as per mille",
+      "hulls": []
     }
   ],
   "weapons": [

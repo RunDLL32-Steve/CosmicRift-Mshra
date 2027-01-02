@@ -1,6 +1,6 @@
 # Documentation folder plan
 
-Authority: [master](../ROGUE_TRADER_2_PLAN.md), [continuation](../CONTINUATION.md) and [progress](development-log/PROGRESS.md). Current registry: **397 feature entries, 47 scoped completions, 350 open**.
+Authority: [master](../ROGUE_TRADER_2_PLAN.md), [continuation](../CONTINUATION.md) and [progress](development-log/PROGRESS.md). Current registry: **397 feature entries, 50 scoped completions, 347 open**.
 
 Purpose: maintain architecture, original-source evidence, game design, balance, task assignments and development history. Start at the [documentation index](README.md).
 

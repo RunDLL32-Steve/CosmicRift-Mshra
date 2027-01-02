@@ -89,7 +89,7 @@ public static class OriginalStationBuilder
             OriginalShipBuilder.StationShips(hulls, items), [.. moreRefineries, .. Outposts(veh, lio, map, teams, produceRadius)],
             OriginalWeaponBuilder.StationWeapons(hulls, items), OriginalMineBuilder.StoreMines(hulls, items),
             OriginalStructureBuilder.Build(assetsRoot, items, Trades(recipes), refinery.Recipes, Repairs(repairDock), produceRadius),
-            heldCategoryLimits: heldLimits);
+            heldCategoryLimits: heldLimits, hulls: hulls);
     }
 
     /// <summary>
@@ -176,7 +176,7 @@ public static class OriginalStationBuilder
         RefineryDefinition? refinery = null, IReadOnlyList<OriginalRepairService>? repairDock = null, IReadOnlyList<StationShip>? ships = null,
         IReadOnlyList<ServiceSite>? outposts = null, IReadOnlyList<StationWeapon>? weapons = null,
         IReadOnlyList<StationMunition>? mines = null, IReadOnlyList<StationStructure>? structures = null,
-        IReadOnlyDictionary<int, int>? heldCategoryLimits = null)
+        IReadOnlyDictionary<int, int>? heldCategoryLimits = null, OriginalHullCatalog? hulls = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(recipes);
@@ -203,7 +203,7 @@ public static class OriginalStationBuilder
                 RestoresFullHull = true,
             }))
             .ToList();
-        var upgrades = OriginalUpgrade.All(items).Select(u => Upgrade(u.Item, u.Family))
+        var upgrades = OriginalUpgrade.All(items).Select(u => Upgrade(u.Item, u.Family, hulls))
             .Concat(OriginalArmor.All(items).Select(a => Upgrade(a.Item, OriginalArmor.ArmorCategory)))
             .ToList();
         mines ??= [];
@@ -278,7 +278,7 @@ public static class OriginalStationBuilder
         .Select(w => new WarpAbility(Key(w.Item.Id), AbilityKindOf(w.Item.Id)!, w.Item.Name, (int)w.WarpMode, w.WarpGroup,
             Key(w.RequiredItem), w.RequiredItemAmount, w.EnergyCostTerrain, w.FireDelay, w.EntryFireDelay)).ToList();
 
-    private static StationUpgrade Upgrade(OriginalItem item, string family)
+    private static StationUpgrade Upgrade(OriginalItem item, string family, OriginalHullCatalog? hulls = null)
     {
         var modifiers = item.RecordType == OriginalArmor.RecordType
             ? item.Record.Ints(OriginalArmor.ModifierA, 3).Select(m => m.Value).ToArray()
@@ -294,6 +294,10 @@ public static class OriginalStationBuilder
             MaxAllowed = item.MaxAllowed.Value,
             Effect = effect,
             EffectBasis = basis,
+            // RECONSTRUCTED/NEW hull gating for OriginalUpgrade.All rows only (RT-F161–RT-F163): f[5] evaluated against the
+            // hull catalog exactly as OriginalWeaponBuilder.HullsFor does for weapons. The armour path passes no catalog,
+            // and a null catalog (synthetic callers) leaves Hulls empty = unrestricted.
+            Hulls = hulls is null ? [] : OriginalWeaponBuilder.HullsFor(item, hulls),
         };
     }
 
