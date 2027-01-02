@@ -403,6 +403,43 @@ public sealed class UpgradeHullEligibility328Tests
         Assert.Null(session.UpgradeResale("20"));
     }
 
+    [Fact]
+    public void Active_DuplicateId_FirstEntryWinsOverHigherPricedDuplicate()
+    {
+        // Reviewer example: first "20" (100, +100 energy) vs second "20" (20000, +1 energy).
+        var station = SyntheticStation(
+            Synthetic("20", 100, 12, [], new UpgradeEffect { ExtraEnergy = 100 }),
+            Synthetic("20", 20_000, 12, [], new UpgradeEffect { ExtraEnergy = 1 }));
+        var active = UpgradeEffects.Active(station, ["20"]);
+        Assert.Single(active);
+        Assert.Equal(100L, active[0].Price);
+        var ship = new ShipDefinition { Reactor = new ShipReactor { MaximumEnergy = 1700 } };
+        Assert.Equal(1800f, UpgradeEffects.Apply(ship, station, ["20"]).Reactor.MaximumEnergy);
+    }
+
+    [Fact]
+    public void Active_DuplicateId_FirstEntryPriceDecidesAgainstOtherUpgradeInSlot()
+    {
+        // The later duplicate's 20000 must not steal the f[20]=12 slot from "22" (15000):
+        // the first "20" entry (100) loses to it.
+        var station = SyntheticStation(
+            Synthetic("20", 100, 12, [], new UpgradeEffect { ExtraEnergy = 100 }),
+            Synthetic("20", 20_000, 12, [], new UpgradeEffect { ExtraEnergy = 1 }),
+            Synthetic("22", 15_000, 12, [], new UpgradeEffect { ExtraEnergy = 400 }));
+        Assert.Equal(new[] { "22" }, UpgradeEffects.Active(station, ["20", "22"]).Select(u => u.Id));
+    }
+
+    [Fact]
+    public void Active_DuplicateIdInDifferentCategories_IsActiveOnlyOnce()
+    {
+        var station = SyntheticStation(
+            Synthetic("20", 100, 12, [], new UpgradeEffect { ExtraEnergy = 100 }),
+            Synthetic("20", 20_000, 13, [], new UpgradeEffect { ExtraEnergy = 1 }));
+        Assert.Single(UpgradeEffects.Active(station, ["20"]));
+        var ship = new ShipDefinition { Reactor = new ShipReactor { MaximumEnergy = 1700 } };
+        Assert.Equal(1800f, UpgradeEffects.Apply(ship, station, ["20"]).Reactor.MaximumEnergy);
+    }
+
     [RequiresOriginalAssetsFact]
     public void BuiltHulls_AreIndependentBetweenBuilds()
     {
