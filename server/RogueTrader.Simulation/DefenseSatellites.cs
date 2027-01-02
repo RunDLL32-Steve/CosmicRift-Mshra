@@ -61,9 +61,11 @@ public sealed record DefenseSatelliteSpawnDefinition(string Id, string Name, int
 /// <param name="ObeyLos">VEH f[214]: walls between the satellite and a pilot hide the pilot from it.</param>
 /// <param name="Cannon">The projectile it fires: id, speed, radius, life, hull damage and shield drain. Null for a structure that carries no weapon (the Solar Mold).</param>
 /// <param name="RelativeId">VEH f[137]: the id by which spawners find it (see <see cref="DefenseSatelliteSpawnDefinition.RelativeId"/>); 0 = none.</param>
+/// <param name="DropItemId">VEH f[68]: item left where the structure is destroyed; 0 = it drops nothing.</param>
+/// <param name="DropItemQuantity">VEH f[69]: how many of <paramref name="DropItemId"/> it drops; 0 = it drops nothing.</param>
 public sealed record DefenseSatelliteDefinition(string VehicleId, string Name, float MaximumHull, float Radius, float TrackingRadius,
     float FireRadius, int FireIntervalTicks, int ClipSize, int ReloadTicks, int RepairIntervalTicks, float RepairAmount, float HullToOperate,
-    bool ObeyLos, WeaponDefinition? Cannon, int RelativeId = 0);
+    bool ObeyLos, WeaponDefinition? Cannon, int RelativeId = 0, int DropItemId = 0, int DropItemQuantity = 0);
 
 /// <summary>The defense satellite spawners of one sector, the satellite they place, and the placement seed.</summary>
 public sealed class DefenseSatelliteCatalog
@@ -127,6 +129,7 @@ public sealed class DefenseSatelliteCatalog
         var c = satellite.Cannon;
         if (string.IsNullOrWhiteSpace(satellite.VehicleId) || !Positive(satellite.MaximumHull) || !Positive(satellite.Radius)
             || satellite.ClipSize < 0 || satellite.ReloadTicks < 0 || satellite.RepairIntervalTicks < 0
+            || satellite.DropItemId < 0 || satellite.DropItemQuantity < 0
             || !float.IsFinite(satellite.RepairAmount) || satellite.RepairAmount < 0
             || !float.IsFinite(satellite.HullToOperate) || satellite.HullToOperate < 0
             || c is not null && (!Positive(satellite.TrackingRadius) || !Positive(satellite.FireRadius) || satellite.FireIntervalTicks <= 0
@@ -457,6 +460,12 @@ public sealed partial class WorldSimulation
         _satellites.Remove(satellite);
         _satelliteKills.Add(new DefenseSatelliteDestroyed(_satelliteKills.Count, satellite.Id, satellite.SpawnId, satellite.Team,
             satellite.Position.X, satellite.Position.Y, TickNumber, ownerShipId, satellite.Kind.Name, satellite.HostileToAll));
+        // NEW (RT-F280..RT-F282): a destroyed structure drops its VEH f[68]/f[69] item through the hull-wreck
+        // path, unattributed (droppedBy: null); 0/0 drops nothing and an unknown item is silently skipped.
+        var kind = satellite.Kind;
+        if (kind.DropItemId > 0 && kind.DropItemQuantity > 0)
+            DropHullWreck($"sat:{_satelliteKills.Count - 1}", satellite.Position,
+                new ShipWreck { ItemId = kind.DropItemId.ToString(CultureInfo.InvariantCulture), Quantity = kind.DropItemQuantity }, droppedBy: null);
     }
 
     /// <summary>SplitMix64 in [0, 1), its own stream so satellite placement never shifts the mineral field or the meteors.</summary>

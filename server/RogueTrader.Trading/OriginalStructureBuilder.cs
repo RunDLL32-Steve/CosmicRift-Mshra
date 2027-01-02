@@ -168,7 +168,8 @@ public static class OriginalStructureBuilder
     }
 
     private static DefenseSatelliteDefinition Definition(DerivedDefenseSatellite d) => new(d.VehicleId, d.Name, d.MaximumHull, d.Radius, d.TrackingRadius,
-        d.FireRadius, d.FireIntervalTicks, d.ClipSize, d.ReloadTicks, d.RepairIntervalTicks, d.RepairAmount, d.HullToOperate, d.ObeyLos, d.Cannon, d.RelativeId ?? 0);
+        d.FireRadius, d.FireIntervalTicks, d.ClipSize, d.ReloadTicks, d.RepairIntervalTicks, d.RepairAmount, d.HullToOperate, d.ObeyLos, d.Cannon, d.RelativeId ?? 0,
+        d.DropItemId, d.DropItemQuantity);
 
     private static string Key(int id) => id.ToString(CultureInfo.InvariantCulture);
 }
