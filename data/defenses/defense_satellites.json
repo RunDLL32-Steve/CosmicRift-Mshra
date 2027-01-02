@@ -9,18 +9,18 @@
     "NEW line of sight: VEH ObeyLos=1 hides a pilot behind walls. The emulator walks LVL vision tiles; the map here only has blocked tiles, so a wall between the satellite and the pilot stands in for them.",
     "Repair: while its hull is at least HitpointsRequiredToOperate (5) it repairs RepairRate / 100 hull every RepairRate x 10 ms (0.5 every 0.5 s for the GunSat), as Computer.poll reads the field; below 5 hull it neither repairs nor fires. NEW (pending the owner's ruling, November 10, 2026): a satellite below 5 hull does not count toward its spawner's MaxTypeInArea/MaxTypeInLevel, and the spawner's next successful placement in its area replaces it. In the emulator it stays disabled and keeps blocking its own respawn for as long as the server runs. NEW: the emulator ties the repair step to its update-packet timer; here it is a steady interval. Repairs keep running in real time while the world does not tick, like every sector timer (owner rule, November 2, 2026).",
     "Damage: the player's shots take their hull damage off the satellite (it has no shield and no energy: VEH EnergyMax 0, ComputerEnergyMax 0). The player's shots pass through satellites of the player's own team. NEW: the satellite's own VEH armour is not applied to the player's shots yet (RT-F041). Ships fly through satellites (no ship collision yet).",
-    "Destruction: at 0 hull the satellite is removed and its spawner places a new one on a later attempt. NEW: no credits or bounty are paid for it, and its VEH ExplodeItemId (3004) and DropItemId (2008 Wreckage x1) are not applied yet; the drop is left to the RT-F043 drop work.",
+    "Destruction: at 0 hull the satellite is removed and its spawner places a new one on a later attempt. NEW: no credits or bounty are paid for it, and its VEH ExplodeItemId (3004) is not applied yet (no explosion-effect system for structures). Its VEH DropItemId/DropItemQuantity (f[68]/f[69], e.g. 2008 Wreckage x1) are now applied as a hull-wreck pile through DropHullWreck with droppedBy null (NEW: the destruction path knows the shooting ship id, not a pilot profile id).",
     "Cannon speed, life and damage from ITM 1038 through OriginalWeaponBuilder, in the emulator's projectile units like the player's cannons (G10 W2/W3, RECONSTRUCTED): muzzleVelocity 4000 thousandths of a pixel per 10 ms = 400 px/s and aliveTime 550 x 10 ms = 5.5 s, so a shot reaches 2,200 px and a pilot between 2,200 and 2,500 px is fired at but not hit, as in the emulator. Its hull damage keeps its ITM damage type, and armour reduces it like any other hit of that type (RT-F041). NEW: its hit radius is its proximity radius scaled by the factor that gives the player's Plasma Cannon (ITM 1004) its provisional radius, as the meteor showers do.",
     "Safe zones (RT-F065): a satellite does not fire at a pilot inside a safe zone, and its shots do not hurt one, like every shot.",
     "Null structures (RT-F059): LIO rows 19 DeathOrbSpawn (f[20] -401) and 23 KillStationSpawn (f[20] -405) place VEH 401 Null Death Orb and VEH 405 Null Kill Station through the same hide loop and turret rules as the GunSat. Their f[25] AssignFrequency is 9999, which is no CFG team, so the emulator's team check never matches: they fire at every pilot and the player's shots always hit them (RECONSTRUCTED).",
     "The warning in f[23] ('Attention! A Null Death Orb has been detected! All pilots on alert!' and the Kill Station twin) is announced to every pilot when a structure is placed. NEW: the client shows it as a message; the original delivery (zone-wide chat line) is not pinned.",
     "Both rows have f[8] RelativeId 4 and no position of their own: the emulator (ArenaLio.hideSpawn/findRelativeID) places them in a 2000 x 2000 area around an unowned object with that relative id and does nothing while there is none. Only the drops of LIO row 54 Global Tellerium SpawnG (f[24] RelativeId 4) have it, and that row needs 80 players in the sector (f[14]), so the Null come only to a crowded sector. MinPlayerDistance 1000, MaxTypeInArea 2 (Orb) or 1 (Station), MaxTypeInLevel 1 and 4800 s (48000 tenths of a second) between attempts, with InitialCount 0, so nothing stands until the first attempt 80 minutes after the sector starts.",
     "Weapons: ITM 1014 DeathOrbCannon (Energy hull damage 20, drain 750, muzzle 350 px/s, 20 s, one shot every 1.5 s, no clip) and ITM 1037 DeathRay (same damage and drain, 400 px/s, 1.5 s between shots). Their long lives let a shot cross the whole 2,500 px FireRadius. NEW: hit radius scaled by the Plasma Cannon factor like every hazard shot, and no shot bounces or travels as a beam.",
-    "Not done (RT-F059 stays open): Null Wreckage (NWS 268, no ITM row is named that; both rows drop ordinary Wreckage x1), explosion and drop on destruction, 'large amount of wreckage' (NWS 340), the Pirate Base row (-403) and native verification. The Pirate Base row 20 looks for relative id 6, which no LIO, VEH or ITM record of the pinned zone has, so the emulator never places it and neither does this catalog.",
+    "Not done (RT-F059 stays open): Null Wreckage (NWS 268, no ITM row is named that; both rows drop ordinary Wreckage x1, now applied on destruction), explosion on destruction (f[64] 3004), 'large amount of wreckage' (NWS 340), the Pirate Base row (-403) and native verification. The Pirate Base row 20 looks for relative id 6, which no LIO, VEH or ITM record of the pinned zone has, so the emulator never places it and neither does this catalog.",
     "Solar Mold (RT-F062): LIO row 80 (f[20] -409) places one VEH 409 Solar Mold in its 8000 x 8000 area when the sector starts (InitialCount 1) and another 4800 s after an attempt once it is gone (MaxTypeInLevel 1), at least 1000 px from a pilot, with the announcement 'Solar Mold infestation reported!'. It has 500 hull, repairs 1 hull a second (RepairRate 100) and carries no weapon.",
     "Mold Spores: LIO row 81 (f[20] -414) has f[8] RelativeId 20, the Solar Mold's VEH f[137] RelativeId, so the emulator places each spore in a 500 x 500 area around a standing mold: one every 50 s (f[12]), at most 20 in the area and in the sector. Without a mold no spore appears; spores already out stay until destroyed. f[9] HuntFrequency -3 with no pilot asking means only unowned objects count (AssignFrequency 9999 or -1).",
     "A spore is a turret like the GunSat: 75 hull, FireRadius 2500, and ITM 1088 MoldSporeBeam (Energy hull damage 6, drain 300, 500 px/s, 5.5 s, one shot every 0.35 s, 2 s reload after 3 shots). Mold and spores belong to no team: every pilot is a target and the player's shots always hit them.",
-    "Not done (RT-F062 stays open): 'Mold Spores drop prizes' (NWS 336; the emulator drops nothing for a turret), 'more than 1 Solar Mold' (NWS 278; this LIO allows one), 35 hull (NWS 337; this VEH says 75), VEH density limits (player-built structures only), explosions and native verification."
+    "Not done (RT-F062 stays open): 'Mold Spores drop prizes' (NWS 336; the spore's VEH f[68]/f[69] Wreckage x1 drop is now applied on destruction, as for every structure, but whether that is the prize is unproven; the Solar Mold 409 drops nothing, f[68]=0), 'more than 1 Solar Mold' (NWS 278; this LIO allows one), 35 hull (NWS 337; this VEH says 75), VEH density limits (player-built structures only), explosions and native verification."
   ],
   "seed": 5932471355978437441,
   "satellite": {
@@ -89,7 +89,9 @@
         "itmProximityRadius": 4,
         "itmBounceCount": 20
       }
-    }
+    },
+    "dropItemId": 2008,
+    "dropItemQuantity": 1
   },
   "otherSatellites": [
     {
@@ -158,7 +160,9 @@
           "itmProximityRadius": 56,
           "itmBounceCount": 0
         }
-      }
+      },
+      "dropItemId": 2008,
+      "dropItemQuantity": 1
     },
     {
       "vehicleId": "405",
@@ -226,7 +230,9 @@
           "itmProximityRadius": 16,
           "itmBounceCount": 0
         }
-      }
+      },
+      "dropItemId": 2008,
+      "dropItemQuantity": 1
     },
     {
       "vehicleId": "409",
@@ -250,10 +256,14 @@
           "vehRepairRate": 100,
           "vehHitpointsRequiredToOperate": 0,
           "vehDestroyable": 1,
-          "vehRelativeId": 20
+          "vehRelativeId": 20,
+          "vehDropItemId": 0,
+          "vehDropItemQuantity": 0
         }
       },
-      "relativeId": 20
+      "relativeId": 20,
+      "dropItemId": 0,
+      "dropItemQuantity": 0
     },
     {
       "vehicleId": "414",
@@ -321,7 +331,9 @@
           "itmProximityRadius": 8,
           "itmBounceCount": 2
         }
-      }
+      },
+      "dropItemId": 2008,
+      "dropItemQuantity": 1
     }
   ],
   "spawns": [
