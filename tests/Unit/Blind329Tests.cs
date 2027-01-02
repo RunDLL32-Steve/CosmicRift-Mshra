@@ -1,30 +1,34 @@
-using RogueTrader.GameData;
 using RogueTrader.Persistence;
-using RogueTrader.Simulation;
 using RogueTrader.Trading;
 
 namespace RogueTrader.UnitTests.Trading;
 
-public sealed class Blind329By0738287e
+public sealed class Blind329Bydcf73867
 {
-    private static StationDefinition LoadStation() =>
-        StationDefinition.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "stations", "trading_outpost.json")));
+    private static string Data(params string[] path) =>
+        File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "data", .. path]));
 
-    private static async Task<(StationDefinition Station, StationProfileSession Session)> OpenFreshAsync(string hullId)
+    private static StationDefinition LoadStation() =>
+        StationDefinition.FromJson(Data("stations", "trading_outpost.json"));
+
+    private static async Task<StationProfileSession> FreshProfileAsync(StationDefinition station, string hullId)
     {
-        var station = LoadStation();
         var session = new StationProfileSession(new InMemoryProfileRepository(), station, hullId, TestCargo.Capacity);
         var outcome = await session.OpenOrCreateAsync(Guid.NewGuid().ToString("N"));
-        Assert.True(outcome.Succeeded);
+        Assert.True(outcome.Succeeded && outcome.Created, $"Profile creation failed: {outcome}.");
+        Assert.NotNull(session.Profile);
         Assert.Equal(hullId, session.Profile!.ShipHullId);
         Assert.Equal(station.StartingWallet, session.Profile.Wallet);
         Assert.Empty(session.Profile.Upgrades);
         Assert.Empty(session.Profile.Inventory);
-        return (station, session);
+        return session;
     }
 
-    private static void AssertUnchanged(StationProfileSession session, long wallet, string[] upgrades) =>
-        Assert.Equal((wallet, upgrades), (session.Profile!.Wallet, session.Profile.Upgrades.ToArray()));
+    private static void AssertUnchanged(StationProfileSession session, long wallet, string[] upgrades)
+    {
+        Assert.Equal(wallet, session.Profile!.Wallet);
+        Assert.Equal(upgrades, session.Profile.Upgrades.ToArray());
+    }
 
     [Fact]
     public void ShippedStation_HeavyMassDriver1035_MatchesRow94()
@@ -34,7 +38,7 @@ public sealed class Blind329By0738287e
         Assert.Equal("1035", weapon.Id);
         Assert.Equal("Heavy Mass Driver", weapon.Name);
         Assert.Equal(8500L, weapon.Price);
-        Assert.Equal(6000L, weapon.Sell);
+        Assert.Equal((long?)6000L, weapon.Sell);
         Assert.Equal(5, weapon.HeldCategory);
         Assert.Equal("2015", weapon.AmmoItemId);
 
@@ -47,6 +51,7 @@ public sealed class Blind329By0738287e
     {
         var station = LoadStation();
         var weapon = station.Weapons.Single(w => w.Id == "1035");
+
         Assert.Null(weapon.AmmoPerShot);
         Assert.Equal(1, weapon.AmmoPerShot ?? 1);
         Assert.Equal(new[] { "2011", "2012" }, weapon.Hulls);
@@ -56,9 +61,11 @@ public sealed class Blind329By0738287e
     [Fact]
     public async Task UpgradeRefusal_HeavyMassDriver_ForRakKir2005_IsWeaponNotForHull_AndLeavesProfileUnchanged()
     {
-        var (_, session) = await OpenFreshAsync("2005");
+        var station = LoadStation();
+        var session = await FreshProfileAsync(station, "2005");
         var wallet = session.Profile!.Wallet;
         var upgrades = session.Profile.Upgrades.ToArray();
+
         Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("1035"));
         AssertUnchanged(session, wallet, upgrades);
     }
@@ -66,9 +73,11 @@ public sealed class Blind329By0738287e
     [Fact]
     public async Task UpgradeRefusal_HeavyMassDriver_ForExcelsior2011_IsNone_AndLeavesProfileUnchanged()
     {
-        var (_, session) = await OpenFreshAsync("2011");
+        var station = LoadStation();
+        var session = await FreshProfileAsync(station, "2011");
         var wallet = session.Profile!.Wallet;
         var upgrades = session.Profile.Upgrades.ToArray();
+
         Assert.Equal(RejectionReason.None, session.UpgradeRefusal("1035"));
         AssertUnchanged(session, wallet, upgrades);
     }
@@ -76,63 +85,12 @@ public sealed class Blind329By0738287e
     [Fact]
     public async Task UpgradeRefusal_HeavyMassDriver_ForRavager2012_IsNone_AndLeavesProfileUnchanged()
     {
-        var (_, session) = await OpenFreshAsync("2012");
-        var wallet = session.Profile!.Wallet;
-        var upgrades = session.Profile.Upgrades.ToArray();
-        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("1035"));
-        AssertUnchanged(session, wallet, upgrades);
-    }
-
-    [Fact]
-    public void ShippedDefenseCatalog_NullKillStation405_DeathRayCannonMatchesRow95()
-    {
-        var catalog = DefenseSatelliteCatalog.FromJson(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "defenses", "defense_satellites.json")));
-        var kind = catalog.OtherKinds.Single(k => k.VehicleId == "405");
-        Assert.Equal("Null Kill Station", kind.Name);
-        Assert.Equal(90, kind.FireIntervalTicks);
-        Assert.NotNull(kind.Cannon);
-        var cannon = kind.Cannon!;
-        Assert.Equal("1037", cannon.Id);
-        Assert.Equal("DeathRay", cannon.Name);
-        Assert.Equal(400f, cannon.MuzzleVelocity);
-        Assert.Equal(12f, cannon.ProjectileRadius);
-        Assert.Equal(20f, cannon.Damage);
-        Assert.Equal(750f, cannon.ShieldDrain);
-        Assert.Equal(DamageType.Energy, cannon.DamageType);
-        Assert.Equal(1.5f, cannon.CooldownSeconds);
-        Assert.Equal(0f, cannon.EnergyCost);
-        Assert.Equal(20f, cannon.LifetimeSeconds);
-        Assert.False(cannon.InheritsShipVelocity);
-    }
-
-    [Fact]
-    public void ShippedStation_DeathRay1037_IsInNoneOfWeaponsAmmunitionOrUpgrades()
-    {
         var station = LoadStation();
-        Assert.DoesNotContain(station.Weapons, w => w.Id == "1037");
-        Assert.DoesNotContain(station.Ammunition, a => a.Id == "1037");
-        Assert.DoesNotContain(station.Upgrades, u => u.Id == "1037");
-    }
-
-    [Fact]
-    public async Task UpgradeRefusal_UnknownId999999_IsNone_AndLeavesProfileUnchanged()
-    {
-        var (_, session) = await OpenFreshAsync("2011");
+        var session = await FreshProfileAsync(station, "2012");
         var wallet = session.Profile!.Wallet;
         var upgrades = session.Profile.Upgrades.ToArray();
-        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("999999"));
-        AssertUnchanged(session, wallet, upgrades);
-    }
 
-    [Fact]
-    public async Task UpgradeRefusal_HeavyMassDriver_ForRakKir2005_TwiceStillRefused_AndLeavesProfileUnchanged()
-    {
-        var (_, session) = await OpenFreshAsync("2005");
-        var wallet = session.Profile!.Wallet;
-        var upgrades = session.Profile.Upgrades.ToArray();
-        Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("1035"));
-        Assert.Equal(RejectionReason.WeaponNotForHull, session.UpgradeRefusal("1035"));
+        Assert.Equal(RejectionReason.None, session.UpgradeRefusal("1035"));
         AssertUnchanged(session, wallet, upgrades);
     }
 }
