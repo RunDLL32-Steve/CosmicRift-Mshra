@@ -2,7 +2,11 @@
 
 ## Upgrade hull eligibility — December 31, 2026
 
--   RT-F161–RT-F163: Advanced Moltor Core, Bio Repellor Pods and Hyper Capacitor now carry their ITM f[5] hull lists and `UpgradeRefusal` refuses hulls outside them (`WeaponNotForHull`). RECONSTRUCTED/NEW reading; `data/stations/trading_outpost.json` regenerated. Registry is now 397/49/348.
+-   RT-F161–RT-F163: Advanced Moltor Core, Bio Repellor Pods and Hyper Capacitor now carry their ITM f[5] hull lists and `UpgradeRefusal` refuses hulls outside them (`WeaponNotForHull`). RECONSTRUCTED/NEW reading; `data/stations/trading_outpost.json` regenerated. Registry is now 397/50/347.
+
+## RT-F160 Scrap Credits multi-unit acceptance — December 31, 2026
+
+-   RT-F160: 3 Wreckage traded at a Trading Post pay exactly 900 (3 x 300 from ITM row 90 f[31]) in one completion, with no `2008` or credit-item `19` left in the inventory; the shipped station has no `StationGood` id `19` and raw item 19 (mass 0, buy 0, sell -1) is pinned via the asset-gated catalog. Tests only; no production code changed. Evidence: `tests/Unit/Trading/ScrapCreditsAcceptanceTests.cs`, plan [rt-f160.md](server/RogueTrader.Trading/plan.d/rt-f160.md). Registry is now 397/50/347.
 
 ## Cassandra/Yankee defense satellites and Global Iron spawns pins — December 31, 2026
 

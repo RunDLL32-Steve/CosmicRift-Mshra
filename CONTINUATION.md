@@ -1,6 +1,6 @@
 # Current continuation — October 17, 2026
 
-Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 49 scoped completions, 348 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
+Read [PROJECT_START.md](PROJECT_START.md), [AGENTS.md](AGENTS.md), the complete [master](ROGUE_TRADER_2_PLAN.md), and the selected task's folder plan. **397 feature entries, 50 scoped completions, 347 open.** The source/documentation audit baseline is `d14df02` from `origin/main`; later remote changes require reconciliation.
 
 ## Current implementation
 
@@ -41,7 +41,7 @@ C1 raw BLO directory/member reader has **scoped raw-reader acceptance verified a
 
 ## Next
 
-RT-F161–RT-F163 hull eligibility (card 328): `StationUpgrade.Hulls` is derived from ITM f[5] via `OriginalWeaponBuilder.HullsFor` for `OriginalUpgrade.All` rows and enforced in `StationProfileSession.UpgradeRefusal` (`WeaponNotForHull`); `data/stations/trading_outpost.json` regenerated. RECONSTRUCTED/NEW reading, see `server/RogueTrader.Trading/plan.d/rt-f161-f163.md`. Registry is now 397/49/348.
+RT-F161–RT-F163 hull eligibility (card 328): `StationUpgrade.Hulls` is derived from ITM f[5] via `OriginalWeaponBuilder.HullsFor` for `OriginalUpgrade.All` rows and enforced in `StationProfileSession.UpgradeRefusal` (`WeaponNotForHull`); `data/stations/trading_outpost.json` regenerated. RECONSTRUCTED/NEW reading, see `server/RogueTrader.Trading/plan.d/rt-f161-f163.md`. Registry is now 397/50/347.
 
 RT-F359–RT-F364 are pinned (card 213): LIO/Rogue.lio rows 73–78 (CassandraDefSatC, YankeeDefStatA/B/C, Global Iron SpawnA/B) per-row, raw and shipped. No production code changed; operational interpretation stays pending. Registry is now 397/46/351.
 
