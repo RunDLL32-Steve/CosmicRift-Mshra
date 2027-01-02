@@ -84,6 +84,221 @@ public sealed class OwnedShipSessionTests
         Assert.Equal("2005", session.Profile!.ShipHullId);
     }
 
+    /// <summary>A Terran pilot with everything a pilot can have: bought items, a second ship, a team, bounty, reputation, a parked ship.</summary>
+    private static async Task<(StationProfileSession Session, StationDefinition Station, ShipRoster Roster)> VeteranAsync(IProfileRepository repo, TimeProvider? time = null)
+    {
+        var station = StationDefinition.FromJson(File.ReadAllText(DataFile("stations", "trading_outpost.json")));
+        var veteran = PlayerProfile.CreateNew(Profile, 50_000, "2002") with { ChosenTeam = 4, Bounty = 700, Ship = new ShipCondition(20, 100, 200, 0) };
+        veteran = veteran with
+        {
+            Inventory = veteran.Inventory.Add("2003", 5),
+            Upgrades = veteran.Upgrades.Add(station.Upgrades[0].Id),
+            Reputation = veteran.Reputation.Add("pirates", -3),
+            OwnedShips = veteran.OwnedShips.Add("2001", new ShipCondition(10, 0, 0, 0)),
+        };
+        Assert.Equal(ProfileSaveStatus.Saved, (await repo.CreateAsync(veteran)).Status);
+        var session = new StationProfileSession(repo, station, "2002", TestCargo.Capacity, time: time);
+        Assert.True((await session.OpenAsync(Profile)).Succeeded);
+        return (session, station, ShipRoster.FromJson(File.ReadAllText(DataFile("ships", "roster.json"))));
+    }
+
+    private static void AssertNewPilot(PlayerProfile profile, StationDefinition station, string hull)
+    {
+        Assert.Equal((hull, station.StartingWallet, 0L), (profile.ShipHullId, profile.Wallet, profile.Bounty));
+        Assert.Equal(new[] { hull }, profile.OwnedShips.Keys);
+        Assert.Null(profile.OwnedShips[hull]);
+        Assert.Null(profile.Ship);
+        Assert.Null(profile.ChosenTeam);
+        Assert.Empty(profile.Inventory);
+        Assert.Empty(profile.Upgrades);
+        Assert.Empty(profile.Reputation);
+    }
+
+    [Fact]
+    public async Task StartingOverMakesTheProfileANewPilotsInTheChosenShip_AndSurvivesARelaunch()
+    {
+        using var folder = new RogueTrader.UnitTests.Persistence.TempDirectory();
+        StationDefinition station;
+        long revision;
+        using (var repo = FileProfileRepository.Open(folder.Path, new PersistenceOptions(), ProfileSchemaMigrations.BuiltIn))
+        {
+            var (session, definition, roster) = await VeteranAsync(repo);
+            station = definition;
+            var before = session.Profile!;
+            // Only an original starting ship can be chosen, and a refusal changes nothing.
+            foreach (var refused in new[] { Starter, "9999", "" }) Assert.Equal(RejectionReason.InvalidRequest, (await session.StartOverAsync(refused, roster)).Reason);
+            Assert.Same(before, session.Profile);
+
+            Assert.True((await session.StartOverAsync("2005", roster)).Saved);
+            AssertNewPilot(session.Profile!, station, "2005");
+            revision = session.Profile!.Revision;
+            Assert.Equal(before.Revision + 1, revision);
+            var entry = session.Profile.Ledger[^1];
+            Assert.Equal((TransactionKind.StartOver, station.StartingWallet - 50_000, station.StartingWallet), (entry.Kind, entry.Delta, entry.BalanceAfter));
+            Assert.Equal(RejectionReason.None, session.MunitionRefusal("1044")); // the new race decides what the stores sell
+        }
+        using var reopened = FileProfileRepository.Open(folder.Path, new PersistenceOptions(), ProfileSchemaMigrations.BuiltIn);
+        var next = new StationProfileSession(reopened, station, "2002", TestCargo.Capacity);
+        Assert.True((await next.OpenAsync(Profile)).Succeeded);
+        AssertNewPilot(next.Profile!, station, "2005");
+        Assert.Equal(revision, next.Profile!.Revision);
+    }
+
+    [Fact]
+    public async Task AFailedStartOverKeepsTheOldPilotWhole()
+    {
+        var repo = new RogueTrader.UnitTests.Persistence.FaultInjectingProfileRepository(new InMemoryProfileRepository());
+        var (session, _, roster) = await VeteranAsync(repo);
+        var before = session.Profile!;
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.FailBeforeWrite;
+        Assert.Equal(RejectionReason.PersistenceFailed, (await session.StartOverAsync("2005", roster)).Reason);
+        repo.Mode = RogueTrader.UnitTests.Persistence.FaultMode.None;
+        Assert.True((await session.ReloadAsync()).Succeeded);
+        RogueTrader.UnitTests.Persistence.ProfileAssert.Equivalent(before, session.Profile!);
+    }
+
+    /// <summary>The save is stored and still throws (#160 R2-1): the reset is found by its id, once, whether the profile can be read back at once or not.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStartOverThatWasStoredButReportedAFailureIsFoundAndFinished(bool unreadableAtFirst)
+    {
+        var clock = new RogueTrader.UnitTests.Persistence.FixedTimeProvider(new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero));
+        var inner = new InMemoryProfileRepository();
+        var faults = new RogueTrader.UnitTests.Persistence.FaultInjectingProfileRepository(inner);
+        var repo = new UnreadableRepository(faults);
+        var (session, station, roster) = await VeteranAsync(repo, clock);
+        var before = session.Profile!;
+        var refinery = station.SitesOffering(SiteServices.Refine)[0];
+        Assert.Equal(RejectionReason.None, session.OrderRefine(station.Refinery!.Recipes.First(r => r.InputItemId == "2003").Id, refinery.X, refinery.Y));
+
+        faults.Mode = RogueTrader.UnitTests.Persistence.FaultMode.ThrowAfterWrite;
+        repo.Unreadable = unreadableAtFirst;
+        var result = await session.StartOverAsync("2005", roster);
+        faults.Mode = RogueTrader.UnitTests.Persistence.FaultMode.None;
+        if (unreadableAtFirst)
+        {
+            Assert.False(result.Saved);
+            Assert.True(session.StartOverUnconfirmed);
+            Assert.False((await session.ConfirmStartOverAsync()).Saved);
+            Assert.True(session.StartOverUnconfirmed);
+            Assert.False((await session.SaveShipAsync(20, 100, 200, 0)).Saved); // nothing of the old ship reaches the new pilot
+            // The file is readable again when the window is closed (#160 R3-1): the old ship, its cargo and a reload are still refused.
+            repo.Unreadable = false;
+            Assert.False((await session.SaveShipAsync(20, 100, 200, 0)).Saved);
+            Assert.NotEqual(TransactionStatus.Applied, (await session.GrantPickupAsync("world", new CargoPickup(1, "pile", "2008", 2, 9))).Status);
+            Assert.False((await session.ReloadAsync()).Succeeded);
+            Assert.False((await session.SaveShipAsync(20, 100, 200, 0)).Saved);
+            Assert.True(session.StartOverUnconfirmed);
+            var closed = new StationProfileSession(inner, station, "2002", TestCargo.Capacity);
+            Assert.True((await closed.OpenAsync(Profile)).Succeeded);
+            AssertNewPilot(closed.Profile!, station, "2005"); // no ship condition, no cargo
+            result = await session.StartOverAsync("2001", roster); // settles the first reset and does not start another
+        }
+        Assert.True(result.Saved);
+        Assert.False(session.StartOverUnconfirmed);
+        AssertNewPilot(session.Profile!, station, "2005");
+        Assert.Equal(before.Revision + 1, session.Profile!.Revision);
+        Assert.Single(session.Profile.Ledger, e => e.Kind == TransactionKind.StartOver);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Empty(session.RefineOrders);
+        Assert.False(session.RefineOrderDue);
+
+        var relaunched = new StationProfileSession(inner, station, "2002", TestCargo.Capacity);
+        Assert.True((await relaunched.OpenAsync(Profile)).Succeeded);
+        AssertNewPilot(relaunched.Profile!, station, "2005");
+        Assert.Empty(relaunched.RefineOrders);
+    }
+
+    [Fact]
+    public async Task AnUnconfirmedStartOverThatWasNotStoredLeavesTheOldPilotAndTheirOrders()
+    {
+        var faults = new RogueTrader.UnitTests.Persistence.FaultInjectingProfileRepository(new InMemoryProfileRepository());
+        var repo = new UnreadableRepository(faults);
+        var (session, station, roster) = await VeteranAsync(repo);
+        var before = session.Profile!;
+        var refinery = station.SitesOffering(SiteServices.Refine)[0];
+        Assert.Equal(RejectionReason.None, session.OrderRefine(station.Refinery!.Recipes.First(r => r.InputItemId == "2003").Id, refinery.X, refinery.Y));
+        faults.Mode = RogueTrader.UnitTests.Persistence.FaultMode.FailBeforeWrite;
+        repo.Unreadable = true;
+        Assert.False((await session.StartOverAsync("2005", roster)).Saved);
+        Assert.True(session.StartOverUnconfirmed);
+        repo.Unreadable = false;
+        Assert.False((await session.ConfirmStartOverAsync()).Saved);
+        Assert.False(session.StartOverUnconfirmed);
+        RogueTrader.UnitTests.Persistence.ProfileAssert.Equivalent(before, session.Profile!);
+        Assert.Single(session.RefineOrders);
+    }
+
+    /// <summary>A repository whose reads fail while <see cref="Unreadable"/> is set, as a locked save file does.</summary>
+    private sealed class UnreadableRepository(IProfileRepository inner) : IProfileRepository
+    {
+        public bool Unreadable { get; set; }
+        public Task<ProfileLoadResult> LoadAsync(string profileId, CancellationToken ct = default) =>
+            Unreadable ? Task.FromResult(new ProfileLoadResult(ProfileLoadStatus.IoError, null, [])) : inner.LoadAsync(profileId, ct);
+        public Task<ProfileSaveResult> CreateAsync(PlayerProfile initial, CancellationToken ct = default) => inner.CreateAsync(initial, ct);
+        public Task<ProfileSaveResult> SaveAsync(PlayerProfile next, long expectedRevision, CancellationToken ct = default) => inner.SaveAsync(next, expectedRevision, ct);
+    }
+
+    /// <summary>
+    /// The profile remembers only its latest transaction ids, so a reward older than that is no duplicate any more (#160 R2-2). What keeps it
+    /// from the new pilot is that the client saves the sector twice without it first: then neither the file nor its backup lists it.
+    /// </summary>
+    [Fact]
+    public async Task ARewardTooOldToBeADuplicateIsInNeitherSectorFileOnceTheOldPilotIsSettled()
+    {
+        using var folder = new RogueTrader.UnitTests.Persistence.TempDirectory();
+        var station = StationDefinition.FromJson(File.ReadAllText(DataFile("stations", "trading_outpost.json")));
+        var roster = ShipRoster.FromJson(File.ReadAllText(DataFile("ships", "roster.json")));
+        var session = new StationProfileSession(new InMemoryProfileRepository(), station, "2002", TestCargo.Capacity, new PersistenceOptions { IdempotencyWindow = 1 });
+        Assert.True((await session.CreateInShipAsync(Profile, "2002", roster)).Succeeded);
+        var (first, second) = (new CargoPickup(1, "pile", "2008", 2, 9), new CargoPickup(2, "pile", "2008", 1, 10));
+        var store = new SectorStateStore(folder.Path);
+        var world = new RogueTrader.Simulation.WorldSimulation(TestWorld.ExternalCatalog());
+        void SaveSector(params CargoPickup[] owed) => store.Save(new SectorStateDocument("sector", store.UtcNow, world.CaptureSector(),
+            owed.Select(p => new PendingPickupGrant(Profile, "world", p)).ToArray(), []));
+
+        SaveSector(first, second);
+        foreach (var pickup in new[] { first, second }) Assert.Equal(TransactionStatus.Applied, (await session.GrantPickupAsync("world", pickup)).Status);
+        SaveSector();
+        SaveSector();
+        Assert.True((await session.StartOverAsync("2005", roster)).Saved);
+
+        var sector = world.CaptureSector().SectorId;
+        Assert.Empty(store.Load(sector).Document!.PendingPickups);
+        var primary = Directory.GetFiles(folder.Path, "*.sector.json", SearchOption.AllDirectories).Single();
+        File.WriteAllText(primary, "broken");
+        var recovered = store.Load(sector);
+        Assert.Equal(SectorStateLoadStatus.RecoveredFromBackup, recovered.Status);
+        Assert.Empty(recovered.Document!.PendingPickups);
+
+        // Why that matters: the newest id is still a duplicate, the evicted one would be paid.
+        Assert.True((await session.GrantPickupAsync("world", second)).IsReplay);
+        Assert.False((await session.GrantPickupAsync("world", first)).IsReplay);
+    }
+
+    [Fact]
+    public async Task NothingTheOldPilotEarnedOrOrderedReachesTheNewOne()
+    {
+        var clock = new RogueTrader.UnitTests.Persistence.FixedTimeProvider(new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero));
+        var (session, station, roster) = await VeteranAsync(new InMemoryProfileRepository(), clock);
+        // A pickup already saved to the old pilot, and a refinery order still running.
+        var pickup = new CargoPickup(1, "pile", "2008", 2, 9);
+        Assert.Equal(TransactionStatus.Applied, (await session.GrantPickupAsync("world", pickup)).Status);
+        var refinery = station.SitesOffering(SiteServices.Refine)[0];
+        var timed = station.Refinery!.Recipes.First(r => r.InputItemId == "2003");
+        Assert.Equal(RejectionReason.None, session.OrderRefine(timed.Id, refinery.X, refinery.Y));
+
+        Assert.True((await session.StartOverAsync("2005", roster)).Saved);
+
+        // A saved pickup whose id the profile still remembers stays a duplicate.
+        Assert.True((await session.GrantPickupAsync("world", pickup)).IsReplay);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(session.RefineOrderDue);
+        Assert.Empty(session.RefineOrders);
+        AssertNewPilot(session.Profile!, station, "2005");
+    }
+
     [Theory]
     [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" } ], "startingShips": [ { "hullId": "b", "race": "R", "description": "D" } ] }""")]
     [InlineData("""{ "starterHullId": "a", "ships": [ { "hullId": "a", "definition": "a.json" } ], "startingShips": [ { "hullId": "a", "race": "", "description": "D" } ] }""")]

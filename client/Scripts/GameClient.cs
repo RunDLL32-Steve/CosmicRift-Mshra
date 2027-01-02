@@ -91,6 +91,9 @@ public partial class GameClient : Node2D
     private readonly Dictionary<string, WeaponDefinition> _weapons = new(StringComparer.Ordinal);
     private ShipPicker _shipPicker = null!;
     private bool _shipPickerVisible;
+    /// <summary>The picker is asking which ship to start over in; <see cref="_startOverHull"/> is the one pressed once.</summary>
+    private bool _startingOver;
+    private string? _startOverHull;
     /// <summary>The open session of a pilot who has no profile yet; it becomes <see cref="_session"/> once they choose their first ship.</summary>
     private StationProfileSession? _newPilot;
     private (string WorldInstanceId, long Tick)? _pendingDestruction;
@@ -199,6 +202,7 @@ public partial class GameClient : Node2D
             _hud.KeyListingRequested += () => SetKeyHelpVisible(true);
             _hud.ReloadProfileRequested += () => ReloadProfile();
             _hud.FreeTradersTeam = FreeTradersTeam ?? -1;
+            _hud.StartOverRequested += () => ShowStartOver();
             _hud.JoinTeamRequested += team => SwitchTeam(team < 0 ? null : team);
             AddChild(_hud);
             _minimap = new MinimapView(_map, _view.Station, _view.Refinery, RadarLook.FromJson(ReadDefinition("ui/radar.json")),
@@ -250,6 +254,7 @@ public partial class GameClient : Node2D
             AddChild(_keyHelp);
             _shipPicker = new ShipPicker { Visible = false };
             _shipPicker.ShipChosen += ChooseShip;
+            _shipPicker.StartOverCancelled += CancelStartOver;
             AddChild(_shipPicker);
             _hud.Update(_world, _playCatalog);
             RefreshProfileViews();
@@ -445,7 +450,16 @@ public partial class GameClient : Node2D
             }
             return;
         }
-        if (_shipPickerVisible) return; // the picker's buttons take the keyboard; a ship must be chosen to fly
+        if (_shipPickerVisible)
+        {
+            // The picker's buttons take the keyboard; a ship must be chosen to fly, except that starting over can be called off.
+            if (_startingOver && key.PhysicalKeycode == Key.Escape)
+            {
+                CancelStartOver();
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
         if (_stationVisible)
         {
             if (key.PhysicalKeycode == Key.Escape || input.IsActionPressed("flight_pause") || input.IsActionPressed("station_dock"))
@@ -1325,6 +1339,8 @@ public partial class GameClient : Node2D
 
     public void ShowShipPicker()
     {
+        _startingOver = false;
+        _startOverHull = null;
         ShipDefinition? DefinitionOf(string id) => _shipCatalogs.TryGetValue(id, out var c) ? c.Ship : null;
         if (_newPilot is not null)
         {
@@ -1350,6 +1366,11 @@ public partial class GameClient : Node2D
         if (_newPilot is not null)
         {
             StartNewPilot(hullId);
+            return;
+        }
+        if (_startingOver)
+        {
+            StartOver(hullId);
             return;
         }
         if (_session?.Profile is null) return;
@@ -1421,6 +1442,114 @@ public partial class GameClient : Node2D
         _hud.Visible = !_stationVisible && !_inspectionVisible;
         RefreshProfileViews();
         Notice($"Welcome, pilot. Flying the {_catalog.Ship.Name}.");
+    }
+
+    /// <summary>
+    /// Opens the starting ship choice for the pilot who is playing (RT-F035, the original <c>?wipecharacter</c>). Nothing changes until a
+    /// ship is pressed twice.
+    /// </summary>
+    public bool ShowStartOver()
+    {
+        if (_shipPickerVisible || _stationVisible || _inspectionVisible || _keyHelpVisible || _messagingHelp.Visible) return false;
+        if (StartOverRefusal() is { } refusal)
+        {
+            Notice(refusal, warning: true);
+            return false;
+        }
+        SetSectorMapVisible(false);
+        _shipPicker.ShowStartingShips(_roster, id => _shipCatalogs.TryGetValue(id, out var c) ? c.Ship : null, startingOver: true);
+        _startingOver = true;
+        _startOverHull = null;
+        _shipPickerVisible = true;
+        _hud.Visible = false;
+        return true;
+    }
+
+    private string? StartOverRefusal() =>
+        _session?.Profile is null ? "Starting over needs the saved profile; station services are offline."
+        : _world.Player.IsDestroyed || _pendingDestruction is not null ? "Refused: the ship's destruction must be saved first."
+        : null;
+
+    /// <summary>Closes the start-over choice; the pilot is unchanged and the pause menu, if it was open, is back.</summary>
+    public void CancelStartOver()
+    {
+        if (!_startingOver) return;
+        if (_session?.StartOverUnconfirmed == true)
+        {
+            // The profile may already be the new pilot's: the old ship must not fly on against it.
+            FinishStartOver(Await(_session.ConfirmStartOverAsync()));
+            if (!_startingOver || _session?.StartOverUnconfirmed == true) return;
+        }
+        CloseShipPicker();
+        Notice("Nothing was changed.");
+    }
+
+    private void CloseShipPicker()
+    {
+        _startingOver = false;
+        _startOverHull = null;
+        _shipPickerVisible = false;
+        _shipPicker.Visible = false;
+        _hud.Visible = !_stationVisible && !_inspectionVisible;
+    }
+
+    /// <summary>The first press names the ship and asks again; the second press of the same ship starts over in it.</summary>
+    private void StartOver(string hullId)
+    {
+        if (_session?.StartOverUnconfirmed == true)
+        {
+            FinishStartOver(Await(_session.ConfirmStartOverAsync()));
+            return;
+        }
+        if (StartOverRefusal() is { } refusal)
+        {
+            _shipPicker.SetStatus(refusal, error: true);
+            return;
+        }
+        if (_startOverHull != hullId)
+        {
+            _startOverHull = hullId;
+            var name = _shipCatalogs.TryGetValue(hullId, out var chosen) ? chosen.Ship.Name : hullId;
+            _shipPicker.SetStatus($"Delete this pilot and start over in the {name}? Press {name} again to confirm.", error: true);
+            return;
+        }
+        // What the old pilot is owed or has used is settled on the old pilot, so nothing late reaches the new one.
+        CommitKills(force: true);
+        CommitPickups(force: true);
+        // Saved twice, so that neither the sector file nor its backup still lists a reward of the old pilot: the profile remembers only
+        // its latest transactions, and an older reward read back from either file would be paid to the new pilot.
+        if (!SaveSector() || !SaveSector() || _pickups.Count > 0 || _pendingKills.Count > 0)
+        {
+            _shipPicker.SetStatus("Refused: collected cargo or a reward is not saved yet; try again in a moment.", error: true);
+            return;
+        }
+        FinishStartOver(Await(_session!.StartOverAsync(hullId, _roster)));
+    }
+
+    /// <summary>Moves into the new pilot's world once the start over is known to be saved; otherwise says where things stand.</summary>
+    private void FinishStartOver(ShipConditionResult result)
+    {
+        if (!result.Saved)
+        {
+            _startOverHull = null;
+            _shipPicker.SetStatus(_session!.StartOverUnconfirmed
+                ? "The save could not be checked, so it is not known yet whether this pilot was replaced. Press any button to check again."
+                : $"Could not start over: {Describe(result.Reason)} This pilot is unchanged.", error: true);
+            return;
+        }
+        // A new pilot has chosen no team: back to the balance rule, and in through that team's entry warp.
+        _teams = new TeamRoster(_teams.Teams);
+        AssignTeam(TeamSwitch.Restore(_teams, LocalProfileId, null));
+        FlyActiveShip();
+        _world = NewWorld(restoreSavedShip: true, loadSector: false);
+        _view.SetWorld(_world);
+        _paused = false;
+        _hud.SetMenuVisible(false);
+        CloseShipPicker();
+        SaveSector();
+        SaveShip();
+        RefreshProfileViews();
+        Notice($"Started over. Flying the {_catalog.Ship.Name}.");
     }
 
     /// <summary>

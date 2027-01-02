@@ -40,6 +40,9 @@ public sealed record PlayerProfile
     public ImmutableList<WalletLedgerEntry> Ledger { get; init; } = ImmutableList<WalletLedgerEntry>.Empty;
     public long NextLedgerSequence { get; init; } = 1;
 
+    /// <summary>True when the start over with this id was saved; its wallet ledger entry is the record (RT-F035).</summary>
+    public bool HasStartedOver(string resetId) => Ledger.Any(e => e.Kind == TransactionKind.StartOver && e.TransactionId == resetId);
+
     public static PlayerProfile CreateNew(string profileId, long initialWallet, string? shipHullId) => new()
     {
         ProfileId = profileId,

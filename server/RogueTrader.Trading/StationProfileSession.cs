@@ -165,6 +165,62 @@ public sealed class StationProfileSession
             : Task.FromResult(new ProfileOpenOutcome(false, false, ProfileLoadStatus.NotFound, -1, $"A new pilot cannot start in hull '{hullId}'."));
     }
 
+    /// <summary>
+    /// Starts over with another first ship (RT-F035, NWS/Rogue.nws 26-29 <c>?wipecharacter</c>; CFG [Event] SelfWipe wipes score,
+    /// inventory, cash and skills): the open profile becomes a new pilot's in one save, so leaving before the choice, or a failed save,
+    /// keeps the old pilot whole. Orders the old pilot placed are dropped, since a timed one would charge the new pilot. The caller saves
+    /// what the old pilot is still owed first, and the sector without it. A save can be stored and still report a failure, so a failure is
+    /// checked by reading the profile back; when that fails too, <see cref="StartOverUnconfirmed"/> stays true and
+    /// <see cref="ConfirmStartOverAsync"/> must settle it before anyone flies on.
+    /// </summary>
+    public async Task<ShipConditionResult> StartOverAsync(string hullId, ShipRoster roster, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        var profileId = RequireProfile();
+        if (roster.StartingShips.All(s => s.HullId != hullId)) return new ShipConditionResult(false, RejectionReason.InvalidRequest, Profile?.Revision ?? -1);
+        if (_unconfirmedStartOver is not null) return await ConfirmStartOverAsync(ct).ConfigureAwait(false);
+        var resetId = NewId();
+        var result = await _processor.StartOverAsync(new TransactionContext(profileId, StationAccessVerified: false), profileId, resetId, hullId, Station.StartingWallet, ct)
+            .ConfigureAwait(false);
+        if (result.Saved)
+        {
+            ClearOrders();
+            return result;
+        }
+        if (result.Reason is not (RejectionReason.PersistenceFailed or RejectionReason.PersistenceConflict)) return result;
+        _unconfirmedStartOver = resetId;
+        return await ConfirmStartOverAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The id of a start over whose save failed and whose profile could not be read back yet.</summary>
+    private string? _unconfirmedStartOver;
+
+    /// <summary>True while nobody knows whether the last start over was saved. Until it is settled nothing else is saved or reloaded.</summary>
+    public bool StartOverUnconfirmed => _unconfirmedStartOver is not null;
+
+    /// <summary>
+    /// Reads the profile back to learn whether an unconfirmed start over was saved. Saved: the new pilot is open and the old pilot's
+    /// orders are gone. Not saved with <see cref="StartOverUnconfirmed"/> false: the old pilot is open, unchanged. Still true: try again.
+    /// </summary>
+    public async Task<ShipConditionResult> ConfirmStartOverAsync(CancellationToken ct = default)
+    {
+        if (_unconfirmedStartOver is not { } resetId) return new ShipConditionResult(false, RejectionReason.InvalidRequest, Profile?.Revision ?? -1);
+        var read = Describe(await _processor.OpenProfileAsync(ProfileId!, ct).ConfigureAwait(false), created: false);
+        if (!read.Succeeded) return new ShipConditionResult(false, RejectionReason.PersistenceFailed, -1);
+        _unconfirmedStartOver = null;
+        if (!Profile!.HasStartedOver(resetId)) return new ShipConditionResult(false, RejectionReason.PersistenceFailed, Profile.Revision);
+        ClearOrders();
+        return new ShipConditionResult(true, RejectionReason.None, Profile.Revision);
+    }
+
+    private void ClearOrders()
+    {
+        _refineOrders.Clear();
+        _tradeOrders.Clear();
+        _repairOrders.Clear();
+        _productOrders.Clear();
+    }
+
     private async Task<ProfileOpenOutcome> CreateAsync(string profileId, string? hullId, CancellationToken ct)
     {
         ProfileId = profileId;
@@ -178,6 +234,9 @@ public sealed class StationProfileSession
     public async Task<ProfileOpenOutcome> ReloadAsync(CancellationToken ct = default)
     {
         if (ProfileId is null) throw new InvalidOperationException("No profile has been opened.");
+        // While a start over is unconfirmed the profile stays closed to everyone but ConfirmStartOverAsync: a save that reloads and tries
+        // again, as closing the window does, would write the old pilot's ship, cargo or rewards into the new pilot's profile.
+        if (StartOverUnconfirmed) return new ProfileOpenOutcome(false, false, ProfileLoadStatus.IoError, -1, "It is not known yet whether the pilot was replaced.");
         return Describe(await _processor.OpenProfileAsync(ProfileId, ct).ConfigureAwait(false), created: false);
     }
 
